@@ -679,7 +679,35 @@ nav .nb{position:absolute;top:4px;right:calc(50% - 20px);background:var(--mag);c
   background:var(--dim);transition:left .18s,background .18s}
 .toggle.on .sw{background:var(--mag);border-color:transparent}
 .toggle.on .sw::after{left:21px;background:#fff}
+/* Framing a profile picture. Sits above the sheet it was opened from,
+   so the circle is never half-hidden behind it. */
+.cropwrap{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;padding:20px;
+  padding-top:max(20px,env(safe-area-inset-top,0px));
+  padding-bottom:max(20px,env(safe-area-inset-bottom,0px));
+  background:rgba(8,8,12,.86);backdrop-filter:blur(6px)}
+.cropbox{position:relative;width:264px;height:264px;max-width:80vw;max-height:80vw;
+  overflow:hidden;border-radius:18px;background:#000;touch-action:none;cursor:grab}
+.cropbox:active{cursor:grabbing}
+.cropbox img{position:absolute;user-select:none;-webkit-user-drag:none;pointer-events:none}
+/* the circle: a ring of shadow rather than a clip, so the parts being
+   cropped away stay faintly visible while you aim */
+.cropmask{position:absolute;inset:0;border-radius:18px;pointer-events:none;
+  box-shadow:0 0 0 999px rgba(8,8,12,.62) inset;
+  -webkit-mask:radial-gradient(circle at 50% 50%,transparent 49.5%,#000 50%);
+  mask:radial-gradient(circle at 50% 50%,transparent 49.5%,#000 50%)}
+.cropzoom{display:flex;align-items:center;gap:10px;width:264px;max-width:80vw;color:#fff}
+.cropzoom span{font-size:12px;opacity:.75;flex:none}
+.cropzoom input{flex:1;accent-color:var(--mag)}
+.croprow{display:flex;gap:9px;width:264px;max-width:80vw}
 .venn{display:block;width:100%;max-width:260px;margin:6px auto 2px}
+/* The Venn's words, in HTML rather than SVG text, so they wrap instead
+   of hanging off the sides of the circles. Wraps to two rows on a
+   narrow phone and still reads correctly. */
+.vennkey{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin:2px 0 8px}
+.vennkey .vk{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--dim);white-space:nowrap}
+.vennkey .vk i{width:9px;height:9px;border-radius:3px;flex:none}
+.vennkey .vk i.both{background:linear-gradient(90deg,var(--mag),var(--amber))}
 
 /* ---------- radio ---------- */
 .nowplaying{margin:14px 16px 0;border-radius:22px;overflow:hidden;position:relative;background:var(--surface);border:1px solid var(--line)}
@@ -822,7 +850,14 @@ nav .nb{position:absolute;top:4px;right:calc(50% - 20px);background:var(--mag);c
 #sheet{background:rgba(6,2,8,.6);backdrop-filter:blur(6px);justify-content:flex-end}
 .sheetbody{background:var(--bg);border-radius:24px 24px 0 0;border-top:1px solid var(--line);padding:8px 16px 20px;
   max-height:88%;overflow-y:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
-.grabber{width:40px;height:4px;border-radius:2px;background:var(--line);margin:6px auto 12px}
+/* The drag handle. The bar itself stays 40x4, but the thing you can
+   grab is the full-width strip around it — a 4px target is a target
+   nobody can hit. touch-action:none so the browser hands us the
+   gesture instead of trying to scroll the sheet with it. */
+.grabber{width:100%;height:22px;margin:0 auto 8px;cursor:grab;touch-action:none;
+  display:flex;align-items:center;justify-content:center}
+.grabber::after{content:"";width:40px;height:4px;border-radius:2px;background:var(--line)}
+.grabber:active{cursor:grabbing}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:12.5px;font-weight:600;color:var(--dim);margin-bottom:5px}
 .field input,.field textarea,.field select{width:100%;background-color:var(--surface);
@@ -1138,12 +1173,37 @@ function art(seed,label,opts){
   if(label!==false)s+=`<text x="200" y="245" text-anchor="middle" font-family="Bricolage Grotesque,Impact,sans-serif" font-weight="800" font-size="${opts.size||150}" fill="#fff" fill-opacity=".9" letter-spacing="-6">${esc(label||"")}</text>`;
   return s+`</svg>`;
 }
+/*  Turn whatever we are holding into something an <img> can load.
+
+    Profiles come back from the server carrying photo_path — a path
+    inside the storage bucket, like "<id>/avatar/<uuid>.jpg" — not a
+    URL. Putting that straight into src gives a broken image, which is
+    half of why profile pictures never appeared.
+
+    A freshly cropped photo is a data: URL and already usable, and an
+    http(s) URL is too, so those pass through untouched. */
+function photoSrc(p){
+  if(!p)return null;
+  if(/^(data:|blob:|https?:)/.test(p))return p;
+  return (LIVE&&DB.photoUrl)?DB.photoUrl(p):null;
+}
+
+/*  Somebody's picture if they have one, generated artwork if not.
+
+    This used to go straight to the artwork every time and never look
+    at the photo at all — so even people who HAD uploaded one appeared
+    as coloured initials to everybody else, everywhere in the app. The
+    photos screen tells people "a real photo gets far more replies",
+    and then no one could see it. */
 function avatarOf(p){
   if(!p)return art(hash("unknown"),"?",{size:150,k:"a"});
+  const src=photoSrc(p.photo||p.photo_path);
+  if(src)return `<img src="${esc(src)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`;
   return art(hash(p.id||p.name||"unknown"),initials(p.name||"?"),{size:150,k:"a"});
 }
 function meAvatar(px){
-  if(S.me.photo)return `<img src="${esc(S.me.photo)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
+  const src=photoSrc(S.me.photo);
+  if(src)return `<img src="${esc(src)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
   return art(hash((S.me.name||"You")+"me"),initials(S.me.name||"You"),{k:"a",size:px?px*4:150});
 }
 
@@ -1769,7 +1829,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-27c";
+const BUILD="2026-11-28a";
 
 const POOL=()=>LIVE?LIVEPOOL:ARTISTS;
 const A=id=>POOL().find(x=>x.id===id)||KNOWN.get(id)||ARTISTS.find(x=>x.id===id)||
@@ -2085,6 +2145,66 @@ function cssEsc(v){
    this in data-play, and play() sets nowPlaying to it, so the two have to
    be worked out the same way — otherwise the button's icon never flips to
    pause. A real track has an id; the invented demo ones only have a title. */
+/*  Somebody's recordings, drawn only from what they actually uploaded.
+
+    The three states are deliberately different, because conflating
+    them is how a man who had uploaded nothing ended up with a song on
+    his profile:
+
+      still asking the server   "Loading recordings…"
+      asked, and there are none "X hasn't uploaded any recordings yet."
+      asked, and there are some the real rows
+
+    An empty list is never dressed up as anything else. */
+function trackRows(p){
+  if(!p.tracks||!p.tracks.length){
+    const asked=p.tracksLoaded||!LIVE;
+    return `<p class="dimtext" style="font-size:13px;margin:0">${
+      asked?esc(String(p.name||"They").split(" ")[0])+" hasn't uploaded any recordings yet."
+           :"Loading recordings…"}</p>`;
+  }
+  return p.tracks.map((t,i)=>{
+    const uid=trackUid(t,p);
+    /* key and tempo are optional on a real upload, so show only what
+       was actually given rather than printing "null · 0 bpm" */
+    const bits=[t.key,t.bpm?t.bpm+" bpm":"",
+                nfmt((t.plays||0)+(S.plays[uid]||0))+" plays"].filter(Boolean);
+    return `<div class="trow"><div class="cov">${art(hash(uid),"",{k:"t"})}</div>
+      <div class="t"><b>${esc(t.title)}</b><span>${esc(bits.join(" · "))}</span></div>
+      <button class="pbtn" data-play="${esc(uid)}" data-ptrack="${esc(p.id)}|${i}">${
+        nowPlaying===uid?ICON_PAUSE:ICON_PLAY}</button></div>`;
+  }).join("");
+}
+
+function bindTrackRows(root){
+  (root||document).querySelectorAll("[data-ptrack]").forEach(btn=>btn.onclick=()=>{
+    const[aid,ix]=btn.dataset.ptrack.split("|");
+    const who=A(aid); if(!who||!who.tracks)return;
+    const t=who.tracks[+ix]; if(!t)return;
+    play(t,who);
+  });
+}
+
+/*  Ask the server what this person actually uploaded.
+
+    Nothing used to ask. rowToArtist() filled the gap with a made-up
+    track, which is the whole bug. This asks once per person per
+    session and leaves the list empty when the answer is nothing. */
+async function loadTracksFor(p){
+  if(!LIVE||!p||p.tracksLoaded||p.unknown)return;
+  const r=await DB.tracksOf(p.id);
+  p.tracksLoaded=true;
+  if(!r.error&&Array.isArray(r.data)){
+    p.tracks=r.data.map(t=>({
+      id:t.id, title:t.title, key:t.key||"", bpm:t.bpm||0,
+      plays:Number(t.plays)||0, path:t.audio_path||null,
+    }));
+  }
+  /* the sheet may have been closed, or moved on to somebody else */
+  const box=$("#pf-tracks");
+  if(box&&box.dataset.for===p.id){box.innerHTML=trackRows(p);bindTrackRows(box)}
+}
+
 function trackUid(track,artist){
   return (track&&track.id)?("t:"+track.id):((artist&&artist.id||"me")+":"+(track&&track.title||""));
 }
@@ -2640,29 +2760,49 @@ function renderFeed(){
   }
   renderStories();
 }
+/*  One like, one place.
+
+    There were two like handlers — one on the feed that saved properly
+    and one on your own profile that only flipped a local flag — and
+    they had already drifted apart. Both now call this.
+
+    inFlight guards the double tap. toggle_like() on the server is a
+    toggle, so two calls for one post undo each other and the like
+    silently fails to stick; post_likes has a primary key on
+    (post_id, user_id), so the database can never hold two hearts for
+    one person, but the app could certainly ask twice and end up with
+    none. Until the first answer arrives, further taps are ignored. */
+const likesInFlight=new Set();
+function likePost(id,after){
+  if(!id||likesInFlight.has(id))return;
+  const was=!!S.likes[id], next=!was;
+  /* Paint immediately — a like that waits on a round trip feels broken.
+     The number has to move with the heart too: a heart that fills while
+     the count stays put reads as not having worked. */
+  const row=LIVEPOSTS.find(p=>p.id===id), before=row?row.likes:0;
+  if(row)row.likes=Math.max(0,(row.likes||0)+(next?1:-1));
+  S.likes[id]=next;save();
+  const redraw=()=>{renderFeed();if(after)after()};
+  redraw();
+  likesInFlight.add(id);
+  DB.toggleLike(id,next).then(r=>{
+    likesInFlight.delete(id);
+    if(r.error){
+      if(row)row.likes=before;
+      S.likes[id]=was;save();redraw();
+      toast("Couldn't save that like — check your connection");
+    }else{
+      const d=Array.isArray(r.data)?r.data[0]:r.data;   /* the server's count is the real one */
+      if(row&&d&&typeof d.like_count==="number")row.likes=d.like_count;
+      if(d&&typeof d.liked==="boolean"){S.likes[id]=d.liked;save()}
+      redraw();
+    }
+  },()=>{likesInFlight.delete(id)});
+}
+
 $("#feed").addEventListener("click",e=>{
   const lk=e.target.closest("[data-like]");
-  if(lk){
-    const id=lk.dataset.like, was=!!S.likes[id], next=!was;
-    /* Paint immediately — a like that waits on a round trip feels broken.
-       The number has to move with the heart too: a heart that fills while
-       the count stays put reads as not having worked. */
-    const row=LIVEPOSTS.find(p=>p.id===id), before=row?row.likes:0;
-    if(row)row.likes=Math.max(0,(row.likes||0)+(next?1:-1));
-    S.likes[id]=next;save();renderFeed();
-    DB.toggleLike(id,next).then(r=>{
-      if(r.error){
-        if(row)row.likes=before;
-        S.likes[id]=was;save();renderFeed();
-        toast("Couldn't save that like — check your connection");
-      }else{
-        const d=Array.isArray(r.data)?r.data[0]:r.data;   /* the server's count is the real one */
-        if(row&&d&&typeof d.like_count==="number")row.likes=d.like_count;
-        renderFeed();
-      }
-    });
-    return;
-  }
+  if(lk){likePost(lk.dataset.like);return}
   const cm=e.target.closest("[data-cm]");
   if(cm){openComments(cm.dataset.cm);return}
   const cn=e.target.closest("[data-conn]");
@@ -3053,6 +3193,65 @@ $("#fab-you").onclick=()=>openComposer();
 $("#sheet").addEventListener("click",e=>{
   if(e.target.id==="sheet"){$("#sheet").classList.remove("on");closeComments()}
 });
+
+/*  Dragging the sheet down to close it.
+
+    Every sheet in the app is topped by a little horizontal bar. That
+    bar is the universal "drag me" handle — it is on every bottom
+    sheet on both phone platforms, and it means one thing. Here it
+    meant nothing at all: it was decoration, and the only way out of a
+    sheet was to tap the dimmed area above it. Stella hit this on the
+    post menu, which is tall enough that the dimmed strip above it is
+    a thin target.
+
+    A handle that looks draggable and is not is a worse lie than no
+    handle, so now it drags.
+
+    Only the handle starts a drag, deliberately. The sheet's body
+    scrolls, and a drag that started anywhere in it would fight the
+    scrolling — the familiar bug where a list refuses to scroll
+    because the sheet keeps grabbing the gesture. */
+(function sheetDrag(){
+  const sheet=$("#sheet"),body=$("#sheetbody");
+  if(!sheet||!body)return;
+  let from=null,dy=0;
+
+  body.addEventListener("pointerdown",e=>{
+    const grab=e.target.closest(".grabber");
+    if(!grab)return;
+    from=e.clientY;dy=0;
+    body.setPointerCapture(e.pointerId);
+    body.style.transition="none";
+  });
+
+  body.addEventListener("pointermove",e=>{
+    if(from===null)return;
+    /* downward only: dragging up must not lift the sheet off the
+       bottom of the screen and show a gap under it */
+    dy=Math.max(0,e.clientY-from);
+    body.style.transform="translateY("+dy+"px)";
+  });
+
+  function end(){
+    if(from===null)return;
+    const far=dy>90;
+    from=null;
+    body.style.transition="transform .18s ease";
+    body.style.transform=far?"translateY(100%)":"";
+    if(far){
+      /* wait for the slide to finish, or the sheet blinks out */
+      setTimeout(()=>{
+        sheet.classList.remove("on");closeComments();
+        body.style.transition="";body.style.transform="";
+      },170);
+    }else{
+      setTimeout(()=>{body.style.transition=""},190);
+    }
+    dy=0;
+  }
+  body.addEventListener("pointerup",end);
+  body.addEventListener("pointercancel",end);
+})();
 
 /* ============ discover ============ */
 /* ---------- filtering ---------- */
@@ -3594,6 +3793,7 @@ function openFilters(){
         <button class="pick${f.genreMode==="all"?" on":""}" data-g="all">All of mine</button></div></div>
 
     <svg aria-hidden="true" class="venn" viewBox="0 0 260 120" id="f-venn"></svg>
+    <div class="vennkey" id="f-vennkey"></div>
     <p class="dimtext" style="font-size:12px;text-align:center;margin:0 0 14px" id="f-vennlabel"></p>
 
     <button class="btn" id="f-apply" style="width:100%">Show matches</button>
@@ -3622,15 +3822,28 @@ function openFilters(){
     const genreN=POOL().filter(a=>!S.seen[a.id]&&overlap(a).sharedGenres.length>0).length;
     S.filters=keep;
     const v=$("#f-venn");
+    /*  The words used to live inside the circles, at a fixed x, and
+        they hung off the sides: "IN RANGE" was centred on x=62 where
+        the circle only reaches x=64, and "SHARE GENRES" ran out past
+        the right edge. SVG text does not wrap and does not know how
+        wide it is, so any wording long enough to be clear was always
+        going to spill.
+
+        So the circles now carry only numbers, which are short and sit
+        comfortably in the middle of each lobe, and the words moved to
+        a legend underneath in ordinary HTML — where they wrap, stay
+        inside the card at any width, and can be read out properly
+        instead of being shouted in eight-pixel capitals. */
     v.innerHTML=`
       <circle cx="98" cy="60" r="48" fill="var(--mag)" fill-opacity=".16" stroke="var(--mag)" stroke-opacity=".5"/>
       <circle cx="162" cy="60" r="48" fill="var(--amber)" fill-opacity=".16" stroke="var(--amber)" stroke-opacity=".5"/>
-      <text x="62" y="26" font-size="9" fill="var(--mag)" text-anchor="middle" font-weight="700">IN RANGE</text>
-      <text x="62" y="64" font-size="15" fill="var(--text)" text-anchor="middle" font-weight="700" font-family="Bricolage Grotesque">${inRing}</text>
-      <text x="198" y="26" font-size="9" fill="var(--amber)" text-anchor="middle" font-weight="700">SHARE GENRES</text>
-      <text x="198" y="64" font-size="15" fill="var(--text)" text-anchor="middle" font-weight="700" font-family="Bricolage Grotesque">${genreN}</text>
-      <text x="130" y="56" font-size="20" fill="var(--text)" text-anchor="middle" font-weight="800" font-family="Bricolage Grotesque">${n}</text>
-      <text x="130" y="70" font-size="8" fill="var(--dim)" text-anchor="middle">BOTH</text>`;
+      <text x="80" y="68" font-size="17" fill="var(--text)" text-anchor="middle" font-weight="700" font-family="Bricolage Grotesque">${inRing}</text>
+      <text x="180" y="68" font-size="17" fill="var(--text)" text-anchor="middle" font-weight="700" font-family="Bricolage Grotesque">${genreN}</text>
+      <text x="130" y="68" font-size="21" fill="var(--text)" text-anchor="middle" font-weight="800" font-family="Bricolage Grotesque">${n}</text>`;
+    $("#f-vennkey").innerHTML=
+      `<span class="vk"><i style="background:var(--mag)"></i>In range</span>`+
+      `<span class="vk"><i class="both"></i>Both</span>`+
+      `<span class="vk"><i style="background:var(--amber)"></i>Share genres</span>`;
     $("#f-vennlabel").textContent=n?`${n} ${n===1?"musician":"musicians"} match everything you've asked for.`:`Nothing matches all of these. Try widening the distance.`;
   }
 
@@ -4460,11 +4673,7 @@ function openProfile(id){
       <div><b style="color:var(--text)">Wants</b> · ${esc(p.want)}</div>
       <div><b style="color:var(--text)">Listening to</b> · ${esc(p.infl)}</div>
       <div><b style="color:var(--text)">Free</b> · ${esc(p.avail)}</div></div>
-    <div style="margin-bottom:14px">${p.tracks.map((t,i)=>{
-      const uid=p.id+":"+t.title;
-      return `<div class="trow"><div class="cov">${art(hash(uid),"",{k:"t"})}</div>
-        <div class="t"><b>${esc(t.title)}</b><span>${esc(t.key)} · ${t.bpm} bpm · ${nfmt(t.plays+(S.plays[uid]||0))} plays</span></div>
-        <button class="pbtn" data-play="${esc(uid)}" data-ptrack="${p.id}|${i}">${nowPlaying===uid?ICON_PAUSE:ICON_PLAY}</button></div>`}).join("")}</div>
+    <div id="pf-tracks" data-for="${esc(p.id)}" style="margin-bottom:14px">${trackRows(p)}</div>
     ${connected(p.id)
       ? `<div class="pfrow">
            <button class="btn ghost state" id="pf-state">${ICON_TICK}Connected${ICON_CARET}</button>
@@ -4476,8 +4685,8 @@ function openProfile(id){
            <button class="btn ghost more" id="pf-more" aria-label="More options about ${esc(p.name)}">${ICON_DOTS}</button>
          </div>`}`;
   $("#sheet").classList.add("on");
-  b.querySelectorAll("[data-ptrack]").forEach(btn=>btn.onclick=()=>{
-    const[aid,ix]=btn.dataset.ptrack.split("|");const who=A(aid);play(who.tracks[+ix],who)});
+  bindTrackRows(b);
+  loadTracksFor(p);
   $("#pf-conn").onclick=()=>{$("#sheet").classList.remove("on");
     if(connected(p.id)){go("chats");openChat(p.id)}else connect(p.id)};
   /* Both openings lead to the same menu — the one you get from the
@@ -4770,7 +4979,17 @@ function renderYou(){
       const cm=e.target.closest("[data-cm]");
       if(cm){openComments(cm.dataset.cm);return}
       const lk=e.target.closest("[data-like]");
-      if(lk){S.likes[lk.dataset.like]=!S.likes[lk.dataset.like];save();renderYou();renderFeed();return}
+      /*  The same like, through the same door.
+
+          This used to flip S.likes and stop there — no server call at
+          all. So a like given from your own profile looked exactly
+          like a like given from the feed, and simply was not saved:
+          it survived until the next reload and then vanished, and
+          nobody else ever saw it.
+
+          likePost() is now the single way a like happens anywhere,
+          so the two cannot drift apart again. */
+      if(lk){likePost(lk.dataset.like,()=>{renderYou();renderFeed()});return}
       const pm=e.target.closest("[data-media]");
       if(pm){openMediaViewer(pm.dataset.media,allPosts().find(x=>x.media&&x.media.id===pm.dataset.media));return}
     });
@@ -4978,22 +5197,74 @@ function openPhotos(){
     <button class="btn" id="ph-done" style="width:100%;margin-top:6px">Done</button>`;
   $("#sheet").classList.add("on");
 
-  async function take(input,maxSide,quality,apply){
+  /*  crop:true opens the framing step; the cover photo keeps the plain
+      shrink, because it is shown as a wide band rather than a circle
+      and there is nothing to centre. */
+  async function take(input,maxSide,quality,apply,crop,send,undo){
     const f=input.files&&input.files[0];if(!f)return;
     if(f.size>12*1024*1024){toast("That photo is over 12 MB — try a smaller one");input.value="";return}
     if(!/^image\//.test(f.type)){toast("That file isn't an image");input.value="";return}
-    toast("Processing…");
     try{
-      const out=await shrinkImage(f,maxSide,quality);
+      const out=crop?await cropImage(f,maxSide,quality)
+                    :(toast("Processing…"),await shrinkImage(f,maxSide,quality));
+      /* backing out of the cropper is a decision, not a failure */
+      if(!out){input.value="";return}
+
+      /*  Show it straight away, then put it somewhere it will last.
+
+          The local data: URL used to be the whole story, which is why
+          the picture "reverted to the default": it only ever existed
+          in this browser, and the next load rebuilt the profile from
+          the server, where nothing had been saved. Now it is shown
+          immediately so the app feels quick, and uploaded behind it.
+
+          If the upload fails the local copy is taken away again. A
+          picture that looks saved and is not is worse than one that
+          plainly did not save. */
       apply(out.url);save();openPhotos();renderYou();renderFeed();renderChats();
+      if(LIVE&&send&&out.blob){
+        toast("Saving photo…");
+        const r=await send(out.blob);
+        if(r&&r.error){
+          undo();save();openPhotos();renderYou();renderFeed();renderChats();
+          toast("Couldn't save that photo — "+authMessage(r.error));
+          input.value="";return;
+        }
+        if(r&&r.data&&r.data.photo_path){
+          /* keep the stored path, not the data: URL, so every other
+             device and every other person sees the same picture */
+          apply(DB.photoUrl(r.data.photo_path));
+          S.me.photoPath=r.data.photo_path;
+          save();renderYou();renderFeed();renderChats();
+        }
+      }
       toast("Photo updated");
     }catch(e){toast("Couldn't read that image")}
     input.value="";
   }
   $("#cov-file").onchange=()=>take($("#cov-file"),1200,0.78,url=>{S.me.cover=url});
-  $("#av-file").onchange=()=>take($("#av-file"),400,0.82,url=>{S.me.photo=url});
+  $("#av-file").onchange=()=>{
+    const had=S.me.photo,hadPath=S.me.photoPath;
+    take($("#av-file"),400,0.82,url=>{S.me.photo=url},true,
+      blob=>DB.setMyPhoto(blob),
+      ()=>{if(had)S.me.photo=had;else delete S.me.photo;
+           if(hadPath)S.me.photoPath=hadPath;else delete S.me.photoPath});
+  };
   if($("#cov-rm"))$("#cov-rm").onclick=()=>{delete S.me.cover;save();openPhotos();renderYou();toast("Cover removed")};
-  if($("#av-rm"))$("#av-rm").onclick=()=>{delete S.me.photo;save();openPhotos();renderYou();renderFeed();toast("Photo removed")};
+  if($("#av-rm"))$("#av-rm").onclick=async()=>{
+    const had=S.me.photo,hadPath=S.me.photoPath;
+    delete S.me.photo;delete S.me.photoPath;
+    save();openPhotos();renderYou();renderFeed();
+    if(LIVE){
+      const r=await DB.clearMyPhoto();
+      if(r&&r.error){
+        if(had)S.me.photo=had;if(hadPath)S.me.photoPath=hadPath;
+        save();openPhotos();renderYou();renderFeed();
+        toast("Couldn't remove it — "+authMessage(r.error));return;
+      }
+    }
+    toast("Photo removed");
+  };
   $("#ph-done").onclick=()=>$("#sheet").classList.remove("on");
 }
 
@@ -5370,6 +5641,129 @@ function clipReply(id){
    one photo). A small poster image is kept on the post itself so the feed
    renders instantly and still shows something if the file is ever missing. */
 const MAX_IMG=10*1024*1024, MAX_VID=60*1024*1024;
+
+/*  Framing a profile picture.
+
+    Setting an avatar used to take whatever you gave it, shrink it and
+    centre-crop to a circle. For most photos off a phone that means a
+    portrait shot cropped through the middle of the chest, and the
+    only way to fix it was to go and crop the picture somewhere else
+    first. Musicians sending their one good press photo deserve better
+    than that.
+
+    So: drag to move, pinch or drag the slider to zoom, and what you
+    see inside the circle is exactly what gets saved.
+
+    The maths is kept in viewport pixels and converted once at the
+    end, so the preview and the saved file cannot disagree:
+
+      base   the scale at which the image just covers the viewport,
+             so there is never a gap at the edge of the circle
+      tx,ty  how far the image centre sits from the viewport centre,
+             clamped so the cover guarantee holds at every zoom
+
+    Resolves with the same {blob,w,h,url} shape shrinkImage() returns,
+    so every caller downstream is unchanged. Resolves with null if the
+    person backs out, which is not an error and must not toast like
+    one. */
+function cropImage(file,outSize,quality){
+  return new Promise((resolve,reject)=>{
+    const rd=new FileReader();
+    rd.onerror=()=>reject(new Error("read"));
+    rd.onload=()=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error("decode"));
+      img.onload=()=>{
+        const VIEW=264;
+        const base=Math.max(VIEW/img.width,VIEW/img.height);
+        let zoom=1,tx=0,ty=0;
+
+        const wrap=el("div","cropwrap");
+        wrap.innerHTML=`
+          <div class="cropbox" role="application" aria-label="Move and zoom your photo">
+            <img alt="" draggable="false">
+            <div class="cropmask"></div>
+          </div>
+          <label class="cropzoom">
+            <span>Zoom</span>
+            <input type="range" min="100" max="400" value="100" aria-label="Zoom">
+          </label>
+          <p class="dimtext" style="font-size:12px;text-align:center;margin:0">
+            Drag the photo to move it. Everything inside the circle is what people see.</p>
+          <div class="croprow">
+            <button class="btn ghost" data-c="cancel" style="flex:1">Cancel</button>
+            <button class="btn" data-c="use" style="flex:1">Use photo</button>
+          </div>`;
+        const box=wrap.querySelector(".cropbox"),
+              pic=wrap.querySelector("img"),
+              range=wrap.querySelector("input[type=range]");
+
+        function draw(){
+          const w=img.width*base*zoom,h=img.height*base*zoom;
+          const maxX=Math.max(0,(w-VIEW)/2),maxY=Math.max(0,(h-VIEW)/2);
+          tx=Math.min(maxX,Math.max(-maxX,tx));
+          ty=Math.min(maxY,Math.max(-maxY,ty));
+          pic.style.width=w+"px";pic.style.height=h+"px";
+          pic.style.left=(VIEW/2-w/2+tx)+"px";
+          pic.style.top=(VIEW/2-h/2+ty)+"px";
+        }
+        pic.src=img.src;draw();
+
+        /* one pointer moves the photo, two pinch it. Pointer events
+           cover mouse, touch and pen together, so there is no separate
+           touch path to keep in step. */
+        const live=new Map();let pinch=null;
+        box.addEventListener("pointerdown",e=>{
+          box.setPointerCapture(e.pointerId);
+          live.set(e.pointerId,{x:e.clientX,y:e.clientY});
+          if(live.size===2)pinch={d:spread(),zoom:zoom};
+        });
+        box.addEventListener("pointermove",e=>{
+          const prev=live.get(e.pointerId);if(!prev)return;
+          const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
+          live.set(e.pointerId,{x:e.clientX,y:e.clientY});
+          if(live.size===2&&pinch){
+            const now=spread();
+            if(pinch.d>0){
+              zoom=Math.min(4,Math.max(1,pinch.zoom*(now/pinch.d)));
+              range.value=String(Math.round(zoom*100));
+            }
+          }else{tx+=dx;ty+=dy}
+          draw();
+        });
+        const letGo=e=>{live.delete(e.pointerId);if(live.size<2)pinch=null};
+        box.addEventListener("pointerup",letGo);
+        box.addEventListener("pointercancel",letGo);
+        function spread(){
+          const p=[...live.values()];
+          if(p.length<2)return 0;
+          return Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+        }
+        range.oninput=()=>{zoom=Math.max(1,+range.value/100);draw()};
+
+        let settled=false;
+        const finish=(val)=>{if(settled)return;settled=true;closeModal();resolve(val)};
+        function closeModal(){wrap.remove();document.removeEventListener("keydown",onKey)}
+        function onKey(e){if(e.key==="Escape")finish(null)}
+        document.addEventListener("keydown",onKey);
+
+        wrap.querySelector('[data-c="cancel"]').onclick=()=>finish(null);
+        wrap.querySelector('[data-c="use"]').onclick=()=>{
+          const N=outSize||400,k=N/VIEW;
+          const w=img.width*base*zoom,h=img.height*base*zoom;
+          const c=document.createElement("canvas");c.width=N;c.height=N;
+          const ctx=c.getContext("2d");
+          ctx.drawImage(img,(VIEW/2-w/2+tx)*k,(VIEW/2-h/2+ty)*k,w*k,h*k);
+          c.toBlob(b=>finish(b?{blob:b,w:N,h:N,url:c.toDataURL("image/jpeg",0.5)}:null),
+                   "image/jpeg",quality||0.82);
+        };
+        document.body.appendChild(wrap);
+      };
+      img.src=rd.result;
+    };
+    rd.readAsDataURL(file);
+  });
+}
 
 function shrinkImage(file,maxSide,quality){
   return new Promise((res,rej)=>{
@@ -6035,12 +6429,16 @@ function openAddBand(){
   b.innerHTML=`<div class="grabber"></div>
     <h2 style="font-size:22px;margin-bottom:4px">Add a band</h2>
     <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">For a band that isn't on Jammy. It'll show in your profile and you can keep its schedule here.</p>
-    <div class="field"><label>Band name</label><input id="nb-name" placeholder="The Flaming Weirdos"></div>
-    <div class="field"><label>What you play in it</label><input id="nb-role" placeholder="Trumpet"></div>
+    <!-- Placeholders describe the SHAPE of the answer, never an
+         invented band or invented people. A joke name put in somebody
+         else's mouth is a joke they did not agree to, and the names
+         here used to look like real musicians being listed. -->
+    <div class="field"><label>Band name</label><input id="nb-name" placeholder="Your band's name"></div>
+    <div class="field"><label>What you play in it</label><input id="nb-role" placeholder="Your instrument"></div>
     <div class="field"><label>City</label><input id="nb-city" value="${esc(S.me.city||"")}" autocomplete="address-level2"></div>
-    <div class="field"><label>Genres, comma separated</label><input id="nb-gen" placeholder="Funk, Soul"></div>
+    <div class="field"><label>Genres, comma separated</label><input id="nb-gen" placeholder="Genre, genre"></div>
     <div class="field"><label>Other members — one per line, name then what they play</label>
-      <textarea id="nb-mem" placeholder="Dana Whitfield, trumpet 2&#10;Luis Ferrer, horn"></textarea></div>
+      <textarea id="nb-mem" placeholder="Name, instrument&#10;Name, instrument"></textarea></div>
     <button class="btn" id="nb-go" style="width:100%">Add band</button>`;
   $("#sheet").classList.add("on");
   $("#nb-go").onclick=async()=>{
@@ -6604,6 +7002,11 @@ const DB = {
     return kind==="phone" ? JammyAPI.auth.verifyPhone(contact, code)
                           : JammyAPI.auth.verifyEmail(contact, code);
   },
+  /* ---- your profile picture ---- */
+  setMyPhoto(blob){ return JammyAPI.profile.setPhoto(blob); },
+  clearMyPhoto(){ return JammyAPI.profile.clearPhoto(); },
+  photoUrl(path){ return JammyAPI.profile.photoUrl(path); },
+
   async createProfile(draft){
     if(!LIVE) return {data:null, error:null};
     const r = await JammyAPI.profile.create({
@@ -6723,6 +7126,7 @@ const DB = {
   uploadTrack(blob,meta){ return JammyAPI.radio.upload(blob,meta); },
   trackUrl(path){ return JammyAPI.radio.url(path); },
   myTracks(){ return JammyAPI.radio.mine(); },
+  tracksOf(id){ return JammyAPI.radio.of(id); },
   removeTrack(id){ return JammyAPI.radio.removeTrack(id); },
   logPlay(id,secs,src){ return JammyAPI.radio.logPlay(id,secs,src); },
 
@@ -6818,7 +7222,10 @@ function adoptProfile(r){
     want:r.looking_for||"",
     bio:r.bio||"",
     days:r.rehearsal_days||[],
+    /* the stored path is kept as well as the URL: setPhoto() needs to
+       know which file to remove when it is replaced */
     photo:r.photo_path||null,
+    photoPath:r.photo_path||null,
     loc:S.me&&S.me.loc?S.me.loc:{...HOME},
     /* never carry the demo's recording into a real account */
     tracks:(S.me&&S.me.tracks||[]).filter(t=>t&&t.title!=="Kitchen Demo")};
@@ -6840,7 +7247,22 @@ function rowToArtist(r){
     seeking:[], days:[], remote:!!r.is_remote,
     photo:r.photo_path||null,
     _miles:r.miles, _fit:r.fit, _shared:r.shared_genres||[], _needsMe:r.they_need_me||[],
-    tracks:[{title:"Their track",key:"A minor",bpm:100,plays:0}],
+    /*  EMPTY, and it stays empty until the server says otherwise.
+
+        This used to read:
+
+            tracks:[{title:"Their track",key:"A minor",bpm:100,plays:0}]
+
+        — an invented title, an invented key and an invented tempo,
+        stamped onto every single profile the server sent back. Ragtime
+        Kid had uploaded nothing in his life and his profile listed a
+        song. Pressing it said "no audio file", because that guard went
+        in weeks ago, but the listing itself was the lie and the guard
+        never touched it.
+
+        Nothing here may describe a recording that does not exist.
+        openProfile() asks the server for the real ones. */
+    tracks:[], tracksLoaded:false,
     replies:["(live reply)"], likesYou:false, lat:null, lng:null
   };
 }
@@ -6848,10 +7270,72 @@ function rowToArtist(r){
 function renderAll(){renderFeed();refreshDiscover();renderRadio();renderChats();renderYou();updateBadge();paintBell()}
 
 /* ============ onboarding ============ */
-const INSTRUMENTS=["Guitar","Bass","Drums","Vocals","Keys","Synths","Sax","Trumpet","Violin","Cello","Flute","Percussion","Producer","Engineer","Songwriter","DJ","Oud","Tabla","Banjo","Pedal steel"];
+/*  Sorted A–Z, once, here — not at each place that draws it.
+
+    The old order was roughly "most common first", which sounds helpful
+    and is not: there are twenty of these, and somebody looking for Oud
+    or Pedal steel had to read the whole grid to find out whether it was
+    there at all. Alphabetical means you can stop looking as soon as you
+    pass where it would have been.
+
+    localeCompare, not the default sort, so accented names land where a
+    reader expects rather than after Z. */
+const INSTRUMENTS=["Guitar","Bass","Drums","Vocals","Keys","Synths","Sax","Trumpet","Violin","Cello","Flute","Percussion","Producer","Engineer","Songwriter","DJ","Oud","Tabla","Banjo","Pedal steel"]
+  .slice().sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
 const GENRES=["Indie","Rock","Punk","Jazz","Soul","R&B","Hip hop","Electronic","House","Techno","Folk","Country","Metal","Classical","Ambient","Afrobeat","Latin","Samba","Shoegaze","Gospel","Pop","Experimental"];
 const GOALS=["Form a band","Join a band","Find session players","Co-write songs","Record remotely","Jam for fun","Find gigs","Find a producer"];
-let obStep=0,obDraft={instruments:[],genres:[],goal:null,agreed:false,method:null};
+
+/*  Which ways in are actually switched on.
+
+    api.js has working code for all four — phone codes, email codes,
+    Google and Apple. What it cannot do is turn the provider on: that
+    happens in the Supabase dashboard, and until it does, the button
+    goes nowhere.
+
+    The old screen showed all four anyway and offered "Continue with
+    phone" as the big primary button. Stella's testers pressed it, got
+    a toast telling them to use email instead, and reported the sign-in
+    page broken. They were right to: a button that cannot work is not a
+    choice, it is a trap, and making it the most prominent one on the
+    screen is the worst version of that.
+
+    So this list decides what gets drawn. Nothing is hidden that works,
+    and nothing is offered that does not. To switch one on: enable the
+    provider in Supabase, then change its false to true here. The code
+    behind it already runs.
+
+      google  free. Google Cloud OAuth client -> Supabase -> Providers
+      apple   needs an Apple Developer account, $99 a year
+      phone   needs an SMS provider such as Twilio; costs per message
+              sent, plus a few dollars a month for the number */
+const AUTH_ON={email:true,phone:false,google:false,apple:false};
+let obStep=0,obDraft={instruments:[],genres:[],goals:[],goal:null,agreed:false,method:null};
+
+/*  The goals, and the one string the server stores them in.
+
+    profiles.looking_for is a text column, and several screens read it
+    as a sentence — the card, the profile sheet, the connections list.
+    Rather than migrate the column and every reader of it, the chosen
+    goals are kept as an array for the picker and joined for storage.
+    Nothing in matching looks at this field: that job is done by
+    looking_for_instruments, which is a separate array and untouched
+    here. So joining is safe, and it keeps the reading screens working
+    exactly as they did.
+
+    These two helpers are the only places that know about the join, so
+    there is one answer to "what did they pick" and one to "what do we
+    send", and they cannot drift apart. */
+function obGoals(){
+  if(!Array.isArray(obDraft.goals))obDraft.goals=obDraft.goal?[obDraft.goal]:[];
+  return obDraft.goals;
+}
+function setObGoals(list){
+  obDraft.goals=list.slice();
+  obDraft.goal=goalText(obDraft.goals);
+}
+function goalText(list){
+  return (list&&list.length)?list.join(" · "):"";
+}
 
 const STEPS=[
  {id:"welcome",bar:false},
@@ -6890,26 +7374,47 @@ function renderStep(){
   }
 
   else if(st.id==="auth"){
+    /*  Draw only the ways in that work.
+
+        The demo still shows all four, because the demo is a picture of
+        the finished thing. Against the real server, AUTH_ON decides,
+        and whichever route is listed first becomes the primary button
+        — so email leads while it is the only one switched on, instead
+        of sitting third behind two dead ends. */
+    const AUTHBTN={
+      email:`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg>Continue with email`,
+      phone:`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/></svg>Continue with phone`,
+      google:`<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14a6 6 0 0 1 0-3.8V7.6H3.1a10 10 0 0 0 0 8.8L6.4 14z"/><path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.1 7.6l3.3 2.6C7.2 7.8 9.4 5.9 12 5.9z"/></svg>Continue with Google`,
+      apple:`<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M16.3 12.8c0-2.4 2-3.5 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.6.9s-1.9-.9-3.1-.8c-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.8 2.4 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.1.8 1.3 0 2.1-1.2 2.9-2.3.9-1.3 1.3-2.6 1.3-2.7 0 0-2.5-1-2.6-3.9zM14 5.6c.7-.8 1.1-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>Continue with Apple`,
+    };
+    const ways=["email","phone","google","apple"].filter(m=>!LIVE||AUTH_ON[m]);
     body.innerHTML=`<h1>Create your free account</h1>
       <p class="sub">A verified account keeps the app free of bots and fake profiles. It takes about a minute.</p>
-      <button class="authbtn primary" data-m="phone"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/></svg>Continue with phone</button>
-      <button class="authbtn" data-m="email"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg>Continue with email</button>
-      <button class="authbtn" data-m="apple"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M16.3 12.8c0-2.4 2-3.5 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.6.9s-1.9-.9-3.1-.8c-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.8 2.4 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.1.8 1.3 0 2.1-1.2 2.9-2.3.9-1.3 1.3-2.6 1.3-2.7 0 0-2.5-1-2.6-3.9zM14 5.6c.7-.8 1.1-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>Continue with Apple</button>
-      <button class="authbtn" data-m="google"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14a6 6 0 0 1 0-3.8V7.6H3.1a10 10 0 0 0 0 8.8L6.4 14z"/><path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.1 7.6l3.3 2.6C7.2 7.8 9.4 5.9 12 5.9z"/></svg>Continue with Google</button>`;
+      ${ways.map((m,i)=>`<button class="authbtn${i===0?" primary":""}" data-m="${m}">${AUTHBTN[m]}</button>`).join("")}`;
     foot.innerHTML=`<p class="fine">Jammy is 18+. We ask for your date of birth next and never show it to anyone.</p>`;
-    body.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{
+    body.querySelectorAll("[data-m]").forEach(b=>b.onclick=async()=>{
       const m=b.dataset.m;
-      /* In live mode only the routes that are actually switched on can be
-         offered. Letting someone tap "Continue with Apple" and hit a wall
-         is worse than saying so. */
-      if(LIVE&&(m==="apple"||m==="google")){
-        toast("Apple and Google sign-in aren't switched on yet — use email");return;
-      }
-      if(LIVE&&m==="phone"){
-        toast("Text messages aren't switched on yet — use email");return;
-      }
       obDraft.method=m;
-      if(m==="apple"||m==="google"){obGo(3);toast("Signed in")}else obGo(2);
+
+      /* Demo mode has no server to talk to, so it walks the same steps
+         without one. Only the demo may pretend to sign somebody in. */
+      if(!LIVE){
+        if(m==="apple"||m==="google"){obGo(3);toast("Signed in")}else obGo(2);
+        return;
+      }
+
+      /* Google and Apple leave the page entirely and come back signed
+         in, so there is no next step to walk to — and no "Signed in"
+         to announce, because nothing has happened yet. */
+      if(m==="google"||m==="apple"){
+        b.disabled=true;
+        const r=m==="google"?await JammyAPI.auth.googleOAuth()
+                            :await JammyAPI.auth.appleOAuth();
+        b.disabled=false;
+        if(r&&r.error)toast("Couldn't start that sign-in — "+authMessage(r.error));
+        return;
+      }
+      obGo(2);
     });
   }
 
@@ -7034,14 +7539,28 @@ function renderStep(){
   }
 
   else if(st.id==="goal"){
+    /*  Several answers, not one.
+
+        This asked musicians to pick exactly one reason for being here,
+        and real people do not have one. Somebody wants to form a band
+        AND jam for fun AND is open to session work; making them choose
+        meant the card on their profile was always a bit of a lie, and
+        the other reasons simply went unsaid.
+
+        goals is an array now. obDraft.goal is kept in step with it
+        because looking_for is a single text column on the server and
+        several other places read that one string. */
     body.innerHTML=`<h1>What are you here for?</h1>
-      <p class="sub">This shows on your card so people know how to approach you.</p>
-      <div class="pickgrid">${GOALS.map(g=>`<button class="pick${obDraft.goal===g?" on":""}" data-g="${g}">${g}</button>`).join("")}</div>`;
-    foot.innerHTML=`<button class="btn" id="ob-next" ${obDraft.goal?"":"disabled"}>Continue</button>`;
+      <p class="sub">Pick as many as you like — this shows on your card so people know how to approach you.</p>
+      <div class="pickgrid">${GOALS.map(g=>`<button class="pick${obGoals().includes(g)?" on":""}" data-g="${g}" aria-pressed="${obGoals().includes(g)}">${g}</button>`).join("")}</div>`;
+    foot.innerHTML=`<button class="btn" id="ob-next" ${obGoals().length?"":"disabled"}>Continue</button>`;
     body.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{
-      obDraft.goal=b.dataset.g;
-      body.querySelectorAll("[data-g]").forEach(x=>x.classList.toggle("on",x.dataset.g===obDraft.goal));
-      $("#ob-next").disabled=false;
+      const g=b.dataset.g,list=obGoals(),at=list.indexOf(g);
+      if(at>=0)list.splice(at,1); else list.push(g);
+      setObGoals(list);
+      b.classList.toggle("on",at<0);
+      b.setAttribute("aria-pressed",String(at<0));
+      $("#ob-next").disabled=!obGoals().length;
     });
     $("#ob-next").onclick=()=>obGo(8);
   }
@@ -7161,7 +7680,7 @@ function signOut(){
   stopWatchingFeed();
   if(LIVE)JammyAPI.auth.signOut();
   S.onboarded=false;S.account=null;save();
-  obStep=0;obDraft={instruments:[],genres:[],goal:null,agreed:false,method:null};
+  obStep=0;obDraft={instruments:[],genres:[],goals:[],goal:null,agreed:false,method:null};
   renderStep();$("#onb").classList.add("on");
 }
 

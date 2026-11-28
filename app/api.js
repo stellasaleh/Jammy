@@ -190,6 +190,74 @@
                  .select(PROFILE_COLUMNS).single();
       }),
 
+    /*  Your profile picture, actually kept.
+
+        There was no code here at all. The app wrote the cropped image
+        into S.me.photo as a data: URL, which lives in this browser's
+        local storage and nowhere else, so:
+
+          - it vanished the moment the profile was reloaded from the
+            server, which is what made it "revert to the default"
+          - nobody else ever saw it, on any screen, ever
+          - a 400px JPEG as base64 text was sitting in local storage
+
+        The file goes to the same bucket as the recordings and the
+        path goes in profiles.photo_path, which 23_columns.sql grants
+        every member update on for their own row.
+
+        The old file is removed AFTER the new path is safely stored.
+        The other order risks deleting somebody's only picture and
+        then failing to save the replacement. */
+    async setPhoto(blob) {
+      const me = await uid();
+      if (!me) return fail(new Error("not signed in"));
+
+      const type = baseType(blob && blob.type) || "image/jpeg";
+      const ext = ({ "image/jpeg": "jpg", "image/png": "png",
+                     "image/webp": "webp" })[type] || "jpg";
+
+      const was = await call(async () =>
+        sb.from("profiles").select("photo_path").eq("id", me).single());
+
+      const path = `${me}/avatar/${crypto.randomUUID()}.${ext}`;
+      const up = await call(() =>
+        sb.storage.from("jammy-media").upload(path, blob, { contentType: type, cacheControl: "3600" })
+      );
+      if (up.error) return up;
+
+      const saved = await call(async () =>
+        sb.from("profiles").update({ photo_path: path }).eq("id", me)
+          .select(PROFILE_COLUMNS).single());
+      if (saved.error) {
+        /* tidy up the orphan rather than leaving it paid for and unused */
+        await call(() => sb.storage.from("jammy-media").remove([path]));
+        return saved;
+      }
+
+      const old = was.data && was.data.photo_path;
+      if (old && old !== path) await call(() => sb.storage.from("jammy-media").remove([old]));
+      return saved;
+    },
+
+    async clearPhoto() {
+      const me = await uid();
+      if (!me) return fail(new Error("not signed in"));
+      const was = await call(async () =>
+        sb.from("profiles").select("photo_path").eq("id", me).single());
+      const done = await call(async () =>
+        sb.from("profiles").update({ photo_path: null }).eq("id", me)
+          .select(PROFILE_COLUMNS).single());
+      if (done.error) return done;
+      const old = was.data && was.data.photo_path;
+      if (old) await call(() => sb.storage.from("jammy-media").remove([old]));
+      return done;
+    },
+
+    /* The bucket is public to read, so turning a stored path into
+       something an <img> can use needs no round trip. */
+    photoUrl: (path) =>
+      path ? sb.storage.from("jammy-media").getPublicUrl(path).data.publicUrl : null,
+
     /* Snap the location to ~1km before it ever leaves the device.
        Storing exact coordinates for a stranger-meeting app is a
        safety problem, not a precision tradeoff. */
@@ -623,6 +691,19 @@
       const me = await uid();
       return sb.rpc("tracks_by", { who: me });
     }),
+
+    /*  Somebody else's recordings.
+
+        Until now nothing asked the server for these, so a profile had
+        nothing real to show and the app invented a track instead —
+        "Their track", A minor, 100 bpm, no file — on every profile it
+        drew. Ragtime Kid had uploaded nothing and his profile still
+        listed a song.
+
+        tracks_by() already does the right thing for other people: it
+        hides private tracks, banned accounts and anyone blocked in
+        either direction. It only ever needed calling. */
+    of: (who) => call(() => sb.rpc("tracks_by", { who })),
 
     /* Taking a recording down: off your profile, off the radio, and the
        file itself out of storage.
