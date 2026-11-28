@@ -3256,6 +3256,25 @@ function composerForm(kind,editing){
     const host=$("#cp-preview");host.innerHTML="";
     const card=postEl(draft());
     card.querySelectorAll(".pacts,.pmore,.pcta").forEach(n=>n.remove());
+    /*  Nothing in "How it will look" is pressable.
+
+        The actions were already stripped. Then the post header
+        became a button — tapping an author opens their profile,
+        tapping a band opens the band — and in here that button led
+        nowhere, because the handler for it lives on the feed and
+        this card is inside a sheet. The smoke walk found it by
+        pressing every control on the composer and watching for any
+        response at all.
+
+        A preview showing a control that does nothing teaches the
+        reader the wrong thing about the real post, so the header
+        keeps its looks and loses its button. */
+    card.querySelectorAll(".pwho").forEach(btn=>{
+      const span=document.createElement("div");
+      span.className=btn.className;
+      span.innerHTML=btn.innerHTML;
+      btn.replaceWith(span);
+    });
     host.appendChild(card);
     $("#cp-go").disabled=!txt.value.trim()&&!Object.keys(draft().fields).length&&!media;
   }
