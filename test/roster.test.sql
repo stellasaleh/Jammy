@@ -270,6 +270,139 @@ begin
 end $$;
 
 -- ------------------------------------------------------------
+--  BEING IN A BAND TAKES TWO YESES
+--
+--  Stella asked what stops random people claiming to be in her
+--  sister's band. Nothing could get IN from outside — adding to a
+--  roster has always needed to be in the band already.
+--
+--  The direction nobody had protected was the other one. The old
+--  policy asked whether the person DOING the adding was a member.
+--  It never asked the person being added. So any member could put
+--  any account on their roster, and that band would appear on that
+--  person's profile, under their name, without them being told.
+--
+--  Now a real account joins only by accepting an invitation.
+--  Off-Jammy names still go straight on, because a name on a
+--  roster is a note, not a claim about somebody's account.
+-- ------------------------------------------------------------
+do $$
+declare
+  ana uuid; bo uuid; cass uuid;
+  bnd uuid; inv uuid; res text; n int;
+begin
+  ana := gen_random_uuid(); bo := gen_random_uuid(); cass := gen_random_uuid();
+  insert into auth.users (id) values (ana),(bo),(cass);
+  perform pg_temp.be(ana);
+  insert into profiles (id, display_name, handle, city, instruments, birth_date)
+  values (ana,'Ana','inv_ana_'||substr(ana::text,1,8),'Boston','{Bass}','1997-01-01');
+  perform pg_temp.be(bo);
+  insert into profiles (id, display_name, handle, city, instruments, birth_date)
+  values (bo,'Bo','inv_bo_'||substr(bo::text,1,8),'Boston','{Drums}','1996-01-01');
+  perform pg_temp.be(cass);
+  insert into profiles (id, display_name, handle, city, instruments, birth_date)
+  values (cass,'Cass','inv_cass_'||substr(cass::text,1,8),'Boston','{Keys}','1995-01-01');
+
+  perform pg_temp.be(ana);
+  bnd := create_band('The Flamingos','Boston','{Soul}','Loud.','{Bass}','Bass');
+
+  --  THE HOLE THAT WAS OPEN: putting somebody on the roster directly
+  begin
+    insert into band_members (band_id, user_id, instruments, role_label)
+    values (bnd, bo, '{Drums}', 'Drums');
+    perform pg_temp.chk('a member cannot simply add somebody''s account', false,
+      'THE INSERT WAS ALLOWED — anybody in a band can put any account on its roster');
+  exception when others then
+    perform pg_temp.chk('a member cannot simply add somebody''s account', true);
+  end;
+
+  --  a name with no account is still fine: it misrepresents nobody
+  begin
+    insert into band_members (band_id, display_name, instruments, role_label)
+    values (bnd, 'Reggie (not on Jammy)', '{Horns}', 'Horns');
+    perform pg_temp.chk('but an off-Jammy name can still be written down', true);
+  exception when others then
+    perform pg_temp.chk('but an off-Jammy name can still be written down', false, SQLERRM);
+  end;
+
+  --  inviting is for members only
+  perform pg_temp.be(cass);
+  begin
+    res := invite_to_band(bnd, bo, '{Drums}', 'Drums', null);
+    perform pg_temp.chk('an outsider cannot invite people to a band', false,
+      'Cass is not in the band and was allowed to invite');
+  exception when others then
+    perform pg_temp.chk('an outsider cannot invite people to a band', true);
+  end;
+
+  --  Ana invites Bo
+  perform pg_temp.be(ana);
+  res := invite_to_band(bnd, bo, '{Drums}', 'Drums', 'come and play');
+  perform pg_temp.chk('a member can invite somebody', res = 'sent', 'got: ' || res);
+
+  --  Bo is NOT in the band yet
+  select count(*) into n from band_members where band_id = bnd and user_id = bo;
+  perform pg_temp.chk('an invitation alone does not put them in the band', n = 0,
+    'an unanswered invitation must not appear on anybody''s profile');
+
+  --  Bo sees it; Cass does not
+  perform pg_temp.be(bo);
+  select count(*) into n from my_band_invites() where band_id = bnd;
+  perform pg_temp.chk('the person invited can see it', n = 1);
+  perform pg_temp.be(cass);
+  select count(*) into n from my_band_invites();
+  perform pg_temp.chk('somebody else cannot', n = 0);
+
+  --  Cass cannot answer an invitation addressed to Bo
+  perform pg_temp.be(bo);
+  select invite_id into inv from my_band_invites() where band_id = bnd;
+  perform pg_temp.be(cass);
+  begin
+    perform answer_band_invite(inv, true);
+    perform pg_temp.chk('nobody can accept an invitation for somebody else', false,
+      'Cass accepted an invitation addressed to Bo');
+  exception when others then
+    perform pg_temp.chk('nobody can accept an invitation for somebody else', true);
+  end;
+
+  --  Bo declines, and stays out
+  perform pg_temp.be(bo);
+  perform answer_band_invite(inv, false);
+  select count(*) into n from band_members where band_id = bnd and user_id = bo;
+  perform pg_temp.chk('declining leaves them out of the band', n = 0);
+
+  --  Ana invites again, Bo accepts, and now he is in
+  perform pg_temp.be(ana);
+  res := invite_to_band(bnd, bo, '{Drums}', 'Drums', null);
+  perform pg_temp.be(bo);
+  select invite_id into inv from my_band_invites() where band_id = bnd;
+  perform pg_temp.chk('a declined invitation can be sent again', inv is not null);
+  perform answer_band_invite(inv, true);
+  select count(*) into n from band_members where band_id = bnd and user_id = bo;
+  perform pg_temp.chk('accepting is what puts them in the band', n = 1);
+
+  --  and now, being in it, he can speak for it
+  begin
+    insert into posts (author_id, body, band_id)
+    values (bo, 'come to our gig', bnd);
+    perform pg_temp.chk('and now he can post as the band', true);
+  exception when others then
+    perform pg_temp.chk('and now he can post as the band', false, SQLERRM);
+  end;
+
+  --  Cass still cannot
+  perform pg_temp.be(cass);
+  begin
+    insert into posts (author_id, body, band_id)
+    values (cass, 'the flamingos have split up', bnd);
+    perform pg_temp.chk('somebody outside the band still cannot', false,
+      'an outsider posted as The Flamingos');
+  exception when others then
+    perform pg_temp.chk('somebody outside the band still cannot', true);
+  end;
+end $$;
+
+-- ------------------------------------------------------------
 --  Results
 -- ------------------------------------------------------------
 \pset tuples_only off

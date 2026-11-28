@@ -88,13 +88,22 @@ window.__api = {
           sendEmailCode: (e) => { log("sendCode:"+e); return maybe("sendCode", {}); },
           sendPhoneCode: (e) => { log("sendCode:"+e); return maybe("sendCode", {}); },
           verifyEmail: (e,c) => { log("verify:"+c); return maybe("verify", { user:{ id:"u1" } }); },
-          verifyPhone: (e,c) => { log("verify:"+c); return maybe("verify", { user:{ id:"u1" } }); } },
+          verifyPhone: (e,c) => { log("verify:"+c); return maybe("verify", { user:{ id:"u1" } }); },
+          /* OAuth leaves the page and comes back signed in, so there is
+             nothing to return here beyond "the redirect started" */
+          googleOAuth: () => { log("oauth:google"); return maybe("oauth", {}); },
+          appleOAuth: () => { log("oauth:apple"); return maybe("oauth", {}); } },
   profile: { mine: () => maybe("profile", POP ? me : null),
              create: (p) => { log("profile.create"); return maybe("profileCreate", p); },
              update: (p) => { log("profile.update"); return maybe("profileUpdate", p); },
              setLocation: () => { log("setLocation"); return ok({}); },
              byId: (id) => ok(people.find(p=>p.id===id) || null),
-             uploadPhoto: () => ok("u1/p.jpg"), photoUrl: p => p ? "/_m/"+p : null },
+             uploadPhoto: () => ok("u1/p.jpg"), photoUrl: p => p ? "/_m/"+p : null,
+             /* a saved profile picture answers with the stored path,
+                the way the real one does — the app swaps the local
+                data: URL for it so every device shows the same file */
+             setPhoto: (b) => { log("setPhoto"); return maybe("setPhoto", { photo_path:"u1/avatar/a.jpg" }); },
+             clearPhoto: () => { log("clearPhoto"); return maybe("clearPhoto", { photo_path:null }); } },
   discover: { find: () => { log("discover"); return maybe("discover", people); },
               swipe: (to,d) => { log("swipe:"+to+":"+d); return maybe("swipe", [{matched:true, conversation_id:"c1"}]); },
               connections: () => ok(POP ? [{id:"u5",display_name:"Rue Delacroix",handle:"rue",photo_path:null,city:"Boston"}] : []),
@@ -136,6 +145,10 @@ window.__api = {
            upload: (b,m) => { log("uploadTrack"); return maybe("uploadTrack", { id:"t9" }); },
            url: p => p ? "/_t/"+p : null,
            mine: () => ok(POP ? mytracks : []),
+           /* somebody else's recordings. Empty is the honest default:
+              most people have uploaded nothing, and the app must draw
+              that case rather than inventing a track for them */
+           of: (who) => { log("tracksOf:"+who); return ok([]); },
            removeTrack: () => ok(true) },
   account: { export: () => ok({ profile: me, posts: [] }),
              remove: () => { log("deleteAccount"); return ok({ deleted:true }); } },

@@ -241,6 +241,101 @@ begin
 end $$;
 
 -- ------------------------------------------------------------
+--  SPEAKING AS A BAND
+--
+--  posts.band_id is a voice, never an author. The person who typed
+--  it stays in author_id so that blocking, reporting and banning
+--  keep landing on somebody who can answer for it.
+--
+--  The rule that matters: you may only speak for a band you are
+--  actually in. An earlier draft of 28_band_voice.sql added a new
+--  policy beside the existing "write own posts" instead of
+--  replacing it — and because Postgres ORs permissive policies
+--  together, the old one would still have allowed any band_id at
+--  all. Anybody could have posted as anybody's band. These checks
+--  exist so that cannot come back quietly.
+-- ------------------------------------------------------------
+do $$
+declare
+  a uuid := current_setting('test.ana')::uuid;
+  b uuid := current_setting('test.bo')::uuid;
+  theirs uuid;
+  pid uuid;
+  n int;
+begin
+  --  Ana makes a band. Bo is not in it.
+  --  create_band(), not a raw insert: adding yourself to band_members
+  --  directly is refused by the rules, because only an admin of a band
+  --  may add members and you are nobody's admin until the band exists.
+  --  The function does both halves as one.
+  perform pg_temp.be(a);
+  theirs := create_band('Ana''s Band', 'Boston', '{Indie}', 'Loud.', '{Bass}', 'Bass');
+
+  --  Ana may speak for it
+  begin
+    insert into posts (author_id, body, band_id)
+    values (a, 'rehearsal moved to thursday', theirs) returning id into pid;
+    perform pg_temp.chk('a member can post as their band', true);
+  exception when others then
+    perform pg_temp.chk('a member can post as their band', false, SQLERRM);
+  end;
+
+  --  and the post still belongs to the person who wrote it
+  select count(*) into n from posts where id = pid and author_id = a;
+  perform pg_temp.chk('the post is still authored by the person', n = 1,
+                      'author_id must stay the human, or blocks and reports have nobody to act on');
+
+  --  Bo may NOT speak for a band he is not in
+  perform pg_temp.be(b);
+  begin
+    insert into posts (author_id, body, band_id)
+    values (b, 'we are splitting up', theirs);
+    perform pg_temp.chk('a stranger cannot post as somebody else''s band', false,
+                        'THE INSERT WAS ALLOWED — anybody can speak for any band');
+  exception when others then
+    perform pg_temp.chk('a stranger cannot post as somebody else''s band', true);
+  end;
+
+  --  nor re-point one of his own posts at it afterwards
+  perform pg_temp.be(b);
+  insert into posts (author_id, body) values (b, 'just me talking') returning id into pid;
+  begin
+    update posts set band_id = theirs where id = pid;
+    select count(*) into n from posts where id = pid and band_id = theirs;
+    perform pg_temp.chk('nor move an existing post onto that band', n = 0,
+                        'a post was re-pointed at a band the author is not in');
+  exception when others then
+    perform pg_temp.chk('nor move an existing post onto that band', true);
+  end;
+
+  --  a post with no band is untouched by any of this
+  perform pg_temp.be(b);
+  begin
+    insert into posts (author_id, body) values (b, 'looking for a bassist');
+    perform pg_temp.chk('an ordinary post still works', true);
+  exception when others then
+    perform pg_temp.chk('an ordinary post still works', false, SQLERRM);
+  end;
+end $$;
+
+--  the feed hands the band along, so the app can draw it
+do $$
+declare
+  a uuid := current_setting('test.ana')::uuid;
+  n int;
+begin
+  perform pg_temp.be(a);
+  select count(*) into n from feed_page(null, 50, null)
+   where band_name = 'Ana''s Band' and band_id is not null;
+  perform pg_temp.chk('the feed carries the band name and picture', n >= 1,
+                      'found ' || n || ' band posts in the feed');
+
+  select count(*) into n from feed_page(null, 50, null)
+   where band_id is null;
+  perform pg_temp.chk('and ordinary posts come back with no band', n >= 1);
+end $$;
+
+-- ------------------------------------------------------------
 --  Results
 -- ------------------------------------------------------------
 \pset tuples_only off

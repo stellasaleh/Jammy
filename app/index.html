@@ -854,6 +854,13 @@ nav .nb{position:absolute;top:4px;right:calc(50% - 20px);background:var(--mag);c
    grab is the full-width strip around it — a 4px target is a target
    nobody can hit. touch-action:none so the browser hands us the
    gesture instead of trying to scroll the sheet with it. */
+/* The author of a post: a button that looks like the row it replaced,
+   so the header reads the same but the whole of it is tappable. */
+.pwho{display:flex;align-items:center;gap:10px;flex:1;min-width:0;
+  background:none;border:0;padding:0;margin:0;text-align:left;
+  color:inherit;font:inherit;cursor:pointer}
+.pwho:active{opacity:.6}
+.pwho .pn{min-width:0}
 .grabber{width:100%;height:22px;margin:0 auto 8px;cursor:grab;touch-action:none;
   display:flex;align-items:center;justify-content:center}
 .grabber::after{content:"";width:40px;height:4px;border-radius:2px;background:var(--line)}
@@ -2435,6 +2442,19 @@ function postEl(post){
   const who=post.who==="me"?S.me:A(post.who);
   if(!who)return el("div");
   const liked=!!S.likes[post.id], saved=!!(S.saved||{})[post.id];
+  /*  The count, counted ONCE.
+
+      This was drawn as post.likes + (liked ? 1 : 0), which is right
+      for the demo and wrong for everything else. The demo's posts
+      carry a fixed number that never moves, so that +1 is the only
+      way your own like shows up at all. A real post's count comes
+      from the server and ALREADY includes your like — and likePost()
+      adds one on top while the request is in flight.
+
+      So a real like moved the number by two, and it stayed two out
+      for as long as you had liked it. Sophia liked one thing and the
+      app said two. */
+  const likeCount=Math.max(0,(post.likes||0)+((!LIVE&&liked)?1:0));
   const t=PT(post.type), mine=post.who==="me";
   const d=el("div","post");
   let media="";
@@ -2453,10 +2473,29 @@ function postEl(post){
     else if(post.type==="gear")cta=`<button class="pcta ghost" data-reply="${post.id}">Still available?</button>`;
     else if(post.type==="show")cta=`<button class="pcta ghost" data-reply="${post.id}">I'll be there</button>`;
   }
-  d.innerHTML=`<div class="prow">
-      <div class="av" style="width:42px;height:42px">${mine?meAvatar():avatarOf(who)}</div>
+  /*  The author opens their profile.
+
+      Nothing in a post was tappable except the menu behind the three
+      dots. You could read somebody's call-out for a bass player, want
+      to know who they were, and have nowhere to press — the one place
+      everybody tries first, their name and their face, did nothing.
+
+      It is one button around both, rather than two, so the whole
+      header is the target and screen readers announce it once. Your
+      own posts are left alone: tapping yourself to open your own
+      profile from your own post is a loop, and the You tab is right
+      there. */
+  const head=mine
+    ?`<div class="av" style="width:42px;height:42px">${meAvatar()}</div>
       <div class="pn"><b>${esc(who.name)}</b>
-        <span>${esc(who.role||"")}${who.city?" · "+esc(who.city):""} · <time datetime="${esc(post.at||"")}">${relTime(post.at)}</time>${post.edited?" · edited":""}</span></div>
+        <span>${esc(who.role||"")}${who.city?" · "+esc(who.city):""} · <time datetime="${esc(post.at||"")}">${relTime(post.at)}</time>${post.edited?" · edited":""}</span></div>`
+    :`<button class="pwho" data-who="${esc(post.who)}" aria-label="See ${esc(who.name)}'s profile">
+        <div class="av" style="width:42px;height:42px">${avatarOf(who)}</div>
+        <div class="pn"><b>${esc(who.name)}</b>
+          <span>${esc(who.role||"")}${who.city?" · "+esc(who.city):""} · <time datetime="${esc(post.at||"")}">${relTime(post.at)}</time>${post.edited?" · edited":""}</span></div>
+      </button>`;
+  d.innerHTML=`<div class="prow">
+      ${head}
       ${t.short?`<span class="ptype ${esc(post.type)}">${esc(t.short)}</span>`:""}
       <button class="pmore" data-more="${post.id}" aria-label="More options">
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
@@ -2465,7 +2504,7 @@ function postEl(post){
     <p class="ptxt">${esc(post.txt)}</p>${mediaBlock(post.media)}${media}${cta}
     <div class="pacts">
       <button data-like="${post.id}" class="${liked?"on":""}" aria-label="Like" aria-pressed="${liked}">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20s-7-4.6-7-9.3A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.7C19 15.4 12 20 12 20z"/></svg>${post.likes+(liked?1:0)}</button>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20s-7-4.6-7-9.3A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.7C19 15.4 12 20 12 20z"/></svg>${likeCount}</button>
       <button data-cm="${post.id}" aria-label="Comments">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.6A8 8 0 1 1 21 11.5z"/></svg>${commentsOf(post.id).length}</button>
       <button data-save="${post.id}" class="${saved?"on":""}" aria-label="Save post" aria-pressed="${saved}">
@@ -2803,6 +2842,8 @@ function likePost(id,after){
 $("#feed").addEventListener("click",e=>{
   const lk=e.target.closest("[data-like]");
   if(lk){likePost(lk.dataset.like);return}
+  const wh=e.target.closest("[data-who]");
+  if(wh){openProfile(wh.dataset.who);return}
   const cm=e.target.closest("[data-cm]");
   if(cm){openComments(cm.dataset.cm);return}
   const cn=e.target.closest("[data-conn]");
@@ -3567,7 +3608,19 @@ function renderGigs(err){
 
 /* ---------- deck ---------- */
 function dcard(a,layer){
-  const tr=a.tracks[0],uid=a.id+":"+tr.title,o=overlap(a);
+  /*  The card no longer assumes a recording exists.
+
+      This read a.tracks[0].title with nothing guarding it, because
+      rowToArtist() used to stamp an invented track onto every person
+      the server returned. So every card in Discover showed "Their
+      track · A minor · 100bpm" for musicians who had never uploaded
+      anything — the same lie as on the profile, on a bigger screen,
+      and the one place it could not be noticed as easily because it
+      looked like part of the design.
+
+      With the invented track gone, most people genuinely have no
+      recording, and the player simply is not drawn for them. */
+  const tr=(a.tracks&&a.tracks[0])||null,uid=tr?trackUid(tr,a):"",o=overlap(a);
   const c=el("div","dcard"+(layer?" s"+layer:""));c.dataset.id=a.id;
   c.innerHTML=`<div class="hero">${art(hash(a.id),initials(a.name),{size:170})}
       <div class="badge-dist">${isRemoteMatch(a)?"Remote · "+esc(a.city)+" · "+distLabel(o.mi):(o.mi===null?esc(a.city):distLabel(o.mi)+" · "+esc(a.city))}</div>
@@ -3581,11 +3634,12 @@ function dcard(a,layer){
       <div class="chips">${a.genres.map(g=>{
         const sh=o.sharedGenres.some(x=>x.toLowerCase()===g.toLowerCase());
         return `<span class="chip${sh?" mag":""}">${esc(g)}</span>`}).join("")}</div>
-      <div class="trk"><button class="pbtn" data-play="${esc(uid)}" data-dtrack="${a.id}">${nowPlaying===uid?ICON_PAUSE:ICON_PLAY}</button>
+      ${tr?`<div class="trk"><button class="pbtn" data-play="${esc(uid)}" data-dtrack="${a.id}">${nowPlaying===uid?ICON_PAUSE:ICON_PLAY}</button>
         ${waveBars(uid,30)}
-        <div style="font-size:11px;color:var(--dim);text-align:right;line-height:1.2;flex:none;max-width:90px">${esc(tr.title)}<br>${esc(tr.key)} · ${tr.bpm}bpm</div></div>
+        <div style="font-size:11px;color:var(--dim);text-align:right;line-height:1.2;flex:none;max-width:90px">${esc(tr.title)}${tr.key||tr.bpm?`<br>${esc([tr.key,tr.bpm?tr.bpm+"bpm":""].filter(Boolean).join(" · "))}`:""}</div></div>`:""}
     </div>`;
-  c.querySelector("[data-dtrack]").addEventListener("click",ev=>{ev.stopPropagation();play(tr,a)});
+  const pb=c.querySelector("[data-dtrack]");
+  if(pb)pb.addEventListener("click",ev=>{ev.stopPropagation();play(tr,a)});
   if(!layer)drag(c,a);
   return c;
 }
@@ -4611,7 +4665,7 @@ $("#ch-attach").onclick=()=>{
       <span class="tx"><b>Record now</b><span>Captured at full range with no noise processing — cymbals and quiet passages survive.</span></span></button>
     <label class="bigopt" for="at-file"><span class="ic">${FILEI}</span>
       <span class="tx"><b>Upload an audio file</b><span>A rough phone recording, a demo, a bounce from your DAW. Up to 20 MB.</span></span>
-      <input type="file" id="at-file" accept="audio/*" hidden></label>
+      <input type="file" id="at-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma,.mp4" hidden></label>
     <button class="bigopt" id="at-ask"><span class="ic">${ASKI}</span>
       <span class="tx"><b>Ask them for a clip</b><span>Sends a short request. Easier than asking in your own words.</span></span></button>`;
   $("#sheet").classList.add("on");
@@ -4893,21 +4947,27 @@ function renderYou(){
   const myPosts=S.posts.length;
   const totalPlays=(me.tracks||[]).reduce((n,t)=>n+t.plays+(S.plays["me:"+t.title]||0)*137,0);
   y.innerHTML="";
-  const hero=el("div","hero-profile",
-    (me.cover?`<img src="${esc(me.cover)}" alt="" class="coverimg">`:art(hash((me.name||"You")+"me"),"",{k:"h"}))
-    +`<div class="fade"></div>
-      <button class="covedit" id="cov-edit" aria-label="Change cover photo">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg></button>`);
-  y.appendChild(hero);
-  hero.querySelector("#cov-edit").onclick=openPhotos;
-  const head=el("div");head.style.padding="0 16px";head.style.marginTop="-46px";head.style.position="relative";
-  head.innerHTML=`<div class="av" style="width:84px;height:84px;border:3px solid var(--bg)">${art(hash((me.name||"You")+"me"),initials(me.name||"You"),{k:"a"})}</div>
+  /*  No banner.
+
+      There was a 190px cover photo across the top of every profile,
+      with a little camera button to change it. Stella's verdict: too
+      LinkedIn, not fun enough. She is right — a wide corporate banner
+      above a small round headshot is the visual language of a CV, and
+      Jammy is for people who want to play music with someone.
+
+      So the picture of you IS the header now, large and round, and
+      there is one photo to think about instead of two. */
+  const head=el("div");head.style.padding="22px 16px 0";head.style.position="relative";
+  head.innerHTML=`<button class="av avbig" id="me-av" aria-label="Change your profile picture">${meAvatar(104)}</button>
     <h2 style="font-size:24px;margin-top:10px">${esc(me.name||"You")}</h2>
     <div style="color:var(--mag);font-weight:600">${esc(me.role||"Add your instrument")}</div>
     <div class="dimtext" style="font-size:13.5px">${esc(me.city||"")} · ${esc(me.handle||"")}</div>
     <p style="font-size:14.5px;margin:10px 0 0">${esc(me.bio||"")}</p>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${(me.genres||"").split(",").filter(g=>g.trim()).map(g=>`<span class="chip">${esc(g.trim())}</span>`).join("")}<span class="chip mag">${esc(me.want||"")}</span></div>`;
   y.appendChild(head);
+  /* the picture is the obvious place to press to change it, now that
+     the camera button on the banner has gone with the banner */
+  head.querySelector("#me-av").onclick=openPhotos;
   const st=el("div","pstats",`
     <div class="statbtn" data-s="conn"><b>${S.connections.length}</b><span>Connections</span></div>
     <div class="statbtn" data-s="plays"><b>${nfmt(totalPlays)}</b><span>Plays</span></div>
@@ -5169,19 +5229,11 @@ function confirmRemoveTrack(track,row){
 /* photos live in their own sheet so the edit form stays short */
 function openPhotos(){
   const sb=$("#sheetbody"),me=S.me;
+  /* The cover photo section was here. It has gone with the banner —
+     one picture to think about, not two. */
   sb.innerHTML=`<div class="grabber"></div>
-    <h2 style="font-size:22px;margin-bottom:4px">Your photos</h2>
+    <h2 style="font-size:22px;margin-bottom:4px">Your photo</h2>
     <p class="dimtext" style="font-size:13.5px;margin:0 0 16px">A real photo gets far more replies than generated artwork.</p>
-
-    <div class="phsec">
-      <div class="phlabel">Cover photo</div>
-      <div class="covprev" id="cov-prev">${me.cover?`<img src="${esc(me.cover)}" alt="">`:art(hash((me.name||"You")+"me"),"",{k:"h"})}</div>
-      <div class="phbtns">
-        <label class="minibtn" for="cov-file">${me.cover?"Replace":"Add cover"}<input type="file" id="cov-file" accept="image/*" hidden></label>
-        ${me.cover?`<button class="minibtn" id="cov-rm">Remove</button>`:""}
-      </div>
-      <p class="dimtext" style="font-size:11.5px;margin:7px 0 0">A wide shot works best — your band on stage, your gear, the room you rehearse in.</p>
-    </div>
 
     <div class="phsec">
       <div class="phlabel">Profile picture</div>
@@ -5242,7 +5294,6 @@ function openPhotos(){
     }catch(e){toast("Couldn't read that image")}
     input.value="";
   }
-  $("#cov-file").onchange=()=>take($("#cov-file"),1200,0.78,url=>{S.me.cover=url});
   $("#av-file").onchange=()=>{
     const had=S.me.photo,hadPath=S.me.photoPath;
     take($("#av-file"),400,0.82,url=>{S.me.photo=url},true,
@@ -5250,7 +5301,6 @@ function openPhotos(){
       ()=>{if(had)S.me.photo=had;else delete S.me.photo;
            if(hadPath)S.me.photoPath=hadPath;else delete S.me.photoPath});
   };
-  if($("#cov-rm"))$("#cov-rm").onclick=()=>{delete S.me.cover;save();openPhotos();renderYou();toast("Cover removed")};
   if($("#av-rm"))$("#av-rm").onclick=async()=>{
     const had=S.me.photo,hadPath=S.me.photoPath;
     delete S.me.photo;delete S.me.photoPath;
@@ -5318,7 +5368,7 @@ function openUpload(){
     <div class="split" style="display:flex;gap:10px">
       <div class="field" style="flex:1"><label>Key</label><input id="up-k" value="A minor"></div>
       <div class="field" style="flex:1"><label>Tempo</label><input id="up-b" value="104" inputmode="numeric"></div></div>
-    <div class="field"><label>Audio file</label><input type="file" id="up-f" accept="audio/*"></div>
+    <div class="field"><label>Audio file</label><input type="file" id="up-f" accept="audio/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma,.mp4"></div>
     <button class="btn" id="up-go" style="width:100%">Publish to Jammy Radio</button>`;
   $("#sheet").classList.add("on");
   $("#up-go").onclick=async()=>{
@@ -6623,14 +6673,22 @@ function openAddMedia(bandId){
     <div id="am-audio">
       <div class="split" style="display:flex;gap:10px">
         <div class="field" style="flex:1"><label>Key</label><input id="am-key" value="A minor"></div>
-        <div class="field" style="flex:1"><label>Tempo</label><input id="am-bpm" value="120" inputmode="numeric"></div></div>
+        <!-- Three digits, because the database checks bpm between 20
+             and 400 and refuses anything else. A box that accepts
+             99999 and then fails on save is the app wasting somebody's
+             upload to tell them something it knew all along.
+             maxlength stops the typing; type=number with min/max gives
+             phones the numeric keypad and the browser its own check. -->
+        <div class="field" style="flex:1"><label>Tempo</label>
+          <input id="am-bpm" value="120" type="number" inputmode="numeric"
+                 min="20" max="400" maxlength="3" step="1"></div></div>
     </div>
     <div id="am-video" style="display:none">
       <div class="field"><label>Kind</label><select id="am-kind">
         <option value="rehearsal">Rehearsal</option><option value="live">Live</option><option value="studio">Studio</option></select></div>
       <div class="field"><label>Length</label><input id="am-len" placeholder="2:14"></div>
     </div>
-    <div class="field"><label>File</label><input type="file" id="am-file" accept="audio/*,video/*"></div>
+    <div class="field"><label>File</label><input type="file" id="am-file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.mp4,.mov,.m4v"></div>
     <div class="field"><label>Who can see it</label>
       <div class="pickgrid" id="am-vis">
         <button class="pick on" data-v="members">Members only</button>
@@ -6649,7 +6707,12 @@ function openAddMedia(bandId){
   $("#am-go").onclick=()=>{
     const media=$("#am-media").value,title=$("#am-title").value.trim()||"Untitled";
     const item=media==="track"
-      ? {id:"bm"+Date.now(),media:"track",title,key:$("#am-key").value||"A minor",bpm:+$("#am-bpm").value||120,plays:0,vis}
+      /* clamped as well as limited in the box: maxlength stops typing
+         a fourth digit, but a pasted value or a phone keypad can still
+         get past it, and the database check (20..400) would then throw
+         the whole upload away */
+      ? {id:"bm"+Date.now(),media:"track",title,key:$("#am-key").value||"A minor",
+         bpm:Math.min(400,Math.max(20,+$("#am-bpm").value||120)),plays:0,vis}
       : {id:"bm"+Date.now(),media:"clip",title,kind:$("#am-kind").value,len:$("#am-len").value.trim()||"0:30",vis};
     S.bandMedia[bandId]=(S.bandMedia[bandId]||[]).concat([item]);save();
     $("#sheet").classList.remove("on");openBand(bandId);renderRadio();

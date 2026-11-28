@@ -537,13 +537,25 @@
       call(() => sb.rpc("feed_page", {
         before: before, page_size: pageSize, before_id: beforeId,
       })),
-    post: (body, tag, trackId, mediaPath) =>
+    /*  bandId is the VOICE the post speaks in, never its author.
+
+        author_id stays the person who wrote it, always. That is what
+        keeps blocking, reporting and banning working: they act on a
+        person who can answer for what was said, not on an abstraction
+        four people share. 28_band_voice.sql has the full reasoning.
+
+        band_id is left out of the insert entirely when no band was
+        chosen, so this keeps working unchanged against a database
+        that has not had migration 28 run on it yet. */
+    post: (body, tag, trackId, mediaPath, bandId) =>
       call(async () => {
         const me = await uid();
-        return sb.from("posts").insert({
+        const row = {
           author_id: me, body, tag: tag || null, track_id: trackId || null,
           media_path: mediaPath || null,
-        }).select().single();
+        };
+        if (bandId) row.band_id = bandId;
+        return sb.from("posts").insert(row).select().single();
       }),
 
     /* A picture or a video on a post.

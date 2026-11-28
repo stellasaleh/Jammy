@@ -203,14 +203,35 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(w.document.querySelector("h1").textContent.includes("born"), "new user continues to the age gate");
   }
 
-  console.log("\n3. LIVE MODE refuses routes that aren't switched on");
+  /* ------------------------------------------------------------
+     This used to assert that pressing Apple or phone was REFUSED —
+     that the button was there, you pressed it, and a toast told you
+     to use email instead. That was the old behaviour and it was the
+     bug: "Continue with phone" was the big primary button on the
+     screen and could not work, so Stella's testers pressed it,
+     bounced, and reported the sign-in page broken.
+
+     A button that cannot work is not a choice, it is a trap. The
+     test now asserts it is not drawn at all, and that whatever IS
+     drawn first is something that works.
+     ------------------------------------------------------------ */
+  console.log("\n3. LIVE MODE only offers ways in that work");
   {
     const { w, api } = await boot(true);
-    click(w, "#ob-next");
-    click(w, '[data-m="apple"]'); await wait(10);
-    ok(!w.document.querySelector("h1").textContent.includes("born"), "Apple sign-in does not pretend to work");
-    click(w, '[data-m="phone"]'); await wait(10);
-    ok(api._log.length === 0, "phone sign-in does not call the server");
+    click(w, "#ob-next"); await wait(20);
+
+    const shown = [...w.document.querySelectorAll("[data-m]")].map((b) => b.dataset.m);
+    ok(shown.includes("email"), "email is offered", "shown: " + shown.join(", "));
+    ok(!shown.includes("apple"), "Apple is not offered while it is switched off");
+    ok(!shown.includes("phone"), "nor phone, which needs a paid SMS account");
+
+    const first = w.document.querySelector("[data-m]");
+    ok(first && first.classList.contains("primary"),
+       "and the first way in is the prominent one");
+    ok(first && first.dataset.m === "email",
+       "which is email — the one that actually works",
+       "first: " + (first && first.dataset.m));
+    ok(api._log.length === 0, "nothing was sent to the server just by looking");
   }
 
   console.log("\n4. A WRONG CODE is handled, not swallowed");
