@@ -316,9 +316,12 @@ nav .nb{position:absolute;top:4px;right:calc(50% - 20px);background:var(--mag);c
 .brow .t span{display:block;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brow .t .up{color:var(--amber);font-weight:600}
 .brow .chev{width:17px;height:17px;flex:none;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round}
-.bhero{position:relative;height:150px}
-.bhero svg{position:absolute;inset:0;width:100%;height:100%}
-.bhero .fade{position:absolute;inset:0;background:linear-gradient(transparent 25%,var(--bg))}
+/* .bhero, the band's banner, has gone the same way as the profile
+   one: a band now has a round picture, like a person. */
+.bavwrap{padding:22px 16px 0}
+.bavbig,.avbig{width:104px;height:104px;border-radius:50%;overflow:hidden;display:block;
+  border:3px solid var(--bg);background:var(--card);padding:0;cursor:pointer}
+.bavbig img,.avbig img{width:100%;height:100%;object-fit:cover;display:block}
 .bhead{padding:0 16px;margin-top:-38px;position:relative}
 .bhead h2{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:26px;letter-spacing:-.03em;line-height:1.05}
 .bhead .meta{font-size:13px;color:var(--dim);margin-top:4px}
@@ -856,6 +859,14 @@ nav .nb{position:absolute;top:4px;right:calc(50% - 20px);background:var(--mag);c
    gesture instead of trying to scroll the sheet with it. */
 /* The author of a post: a button that looks like the row it replaced,
    so the header reads the same but the whole of it is tappable. */
+/* "Post as": you, or one of your bands */
+.asrow{display:flex;gap:8px;flex-wrap:wrap}
+.aschip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 5px;
+  border:1px solid var(--line);border-radius:999px;background:var(--card);
+  color:var(--text);font:inherit;font-size:13px;cursor:pointer;max-width:100%}
+.aschip>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aschip .av,.aschip .asav{width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;display:block}
+.aschip.on{border-color:var(--mag);box-shadow:inset 0 0 0 1px var(--mag)}
 .pwho{display:flex;align-items:center;gap:10px;flex:1;min-width:0;
   background:none;border:0;padding:0;margin:0;text-align:left;
   color:inherit;font:inherit;cursor:pointer}
@@ -1836,7 +1847,13 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28a";
+const BUILD="2026-11-28b";
+
+/*  Bands this person is in, by id, as the server last described
+    them. Filled by the composer's "post as" picker and read when
+    drawing a post that speaks for a band, so the preview and the
+    feed show the same name and picture. */
+const BANDBY={};
 
 const POOL=()=>LIVE?LIVEPOOL:ARTISTS;
 const A=id=>POOL().find(x=>x.id===id)||KNOWN.get(id)||ARTISTS.find(x=>x.id===id)||
@@ -2368,6 +2385,13 @@ function dbRowToPost(r){
     liked:!!r.liked_by_me,
     media:serverMedia(r.media_path),
     mine:!!r.mine,
+    /*  The band this post speaks as, if any.
+
+        feed_page() hands these back from 28_band_voice.sql. A
+        database that has not had that migration run simply does
+        not send them, and band stays null — so the feed keeps
+        working and posts appear under the person, as before. */
+    band:r.band_id?{id:r.band_id,name:r.band_name,avatar_path:r.band_avatar}:null,
     server:true
   };
 }
@@ -2485,7 +2509,22 @@ function postEl(post){
       own posts are left alone: tapping yourself to open your own
       profile from your own post is a loop, and the You tab is right
       there. */
-  const head=mine
+  /*  A post that speaks for a band shows the BAND.
+
+      Its name and picture lead, with the person who wrote it named
+      underneath — "Sophia · Boston · 2h" under "The Flamingos".
+      The post is the band's voice, but somebody wrote it, and
+      hiding that would make band posts anonymous, which is exactly
+      what the server design refuses to allow. Tapping opens the
+      band rather than the person. */
+  const bn=post.band&&post.band.id?post.band:null;
+  const head=bn
+    ?`<button class="pwho" data-band="${esc(bn.id)}" aria-label="See ${esc(bn.name||"the band")}">
+        <div class="av" style="width:42px;height:42px">${bandAvatarHTML(bn)}</div>
+        <div class="pn"><b>${esc(bn.name||"Band")}</b>
+          <span>${esc(who.name||"Someone")}${who.city?" · "+esc(who.city):""} · <time datetime="${esc(post.at||"")}">${relTime(post.at)}</time>${post.edited?" · edited":""}</span></div>
+      </button>`
+    :mine
     ?`<div class="av" style="width:42px;height:42px">${meAvatar()}</div>
       <div class="pn"><b>${esc(who.name)}</b>
         <span>${esc(who.role||"")}${who.city?" · "+esc(who.city):""} · <time datetime="${esc(post.at||"")}">${relTime(post.at)}</time>${post.edited?" · edited":""}</span></div>`
@@ -2844,6 +2883,8 @@ $("#feed").addEventListener("click",e=>{
   if(lk){likePost(lk.dataset.like);return}
   const wh=e.target.closest("[data-who]");
   if(wh){openProfile(wh.dataset.who);return}
+  const bd=e.target.closest("[data-band]");
+  if(bd){openBand(bd.dataset.band);return}
   const cm=e.target.closest("[data-cm]");
   if(cm){openComments(cm.dataset.cm);return}
   const cn=e.target.closest("[data-conn]");
@@ -3122,6 +3163,15 @@ function composerForm(kind,editing){
       <div id="cp-mediaprev"></div>
     </div>
 
+    <!-- Filled in by loadPostAs() once the server says which bands
+         this person is actually in. Left empty otherwise: a picker
+         offering a band you have been removed from would produce a
+         post the server refuses, with nothing on screen to explain
+         why. Editing an existing post does not offer it either —
+         changing who a post came from after people have read it is
+         a different thing from writing one. -->
+    <div id="cp-asbox"></div>
+
     <div class="prevlabel">How it will look</div>
     <div id="cp-preview" class="previewwrap"></div>
 
@@ -3131,6 +3181,39 @@ function composerForm(kind,editing){
 
   const txt=$("#cp-text"), count=$("#cp-count");
   let media=(editing&&editing.media)||null;
+  let postAs=null;   /* null = as yourself */
+
+  /*  "Post as" — you, or one of your bands.
+
+      Sophia is in The Flamingos. She should be able to say "come to
+      our gig" and have it appear under the band's name and picture,
+      and so should anyone else in the band. Someone outside it must
+      not be able to, which the server enforces twice over.
+
+      The picker is only drawn when the server hands back bands. If
+      the migration has not been run, or this person is in no bands,
+      nothing appears and posting works exactly as it did. */
+  async function loadPostAs(){
+    if(!LIVE||editing)return;
+    const box=$("#cp-asbox"); if(!box)return;
+    const r=await DB.myBands();
+    if(r.error||!Array.isArray(r.data)||!r.data.length)return;
+    if(!document.body.contains(box))return;   /* sheet closed while asking */
+
+    const bands=r.data;
+    bands.forEach(b=>{BANDBY[b.id]=b});
+    box.innerHTML=`<div class="field"><label>Post as</label>
+      <div class="asrow">
+        <button type="button" class="aschip on" data-as="">${meAvatar(22)}<span>${esc(S.me.name||"You")}</span></button>
+        ${bands.map(b=>`<button type="button" class="aschip" data-as="${esc(b.id)}">
+          <span class="asav">${bandAvatarHTML(b)}</span><span>${esc(b.name)}</span></button>`).join("")}
+      </div></div>`;
+    box.querySelectorAll("[data-as]").forEach(btn=>btn.onclick=()=>{
+      postAs=btn.dataset.as||null;
+      box.querySelectorAll("[data-as]").forEach(x=>x.classList.toggle("on",x===btn));
+      repaint();
+    });
+  }
 
   function paintMedia(){
     const host=$("#cp-mediaprev");
@@ -3161,7 +3244,11 @@ function composerForm(kind,editing){
     b.querySelectorAll("[data-f]").forEach(i=>{if(i.value.trim())fields[i.dataset.f]=i.value.trim()});
     return {id:(editing&&editing.id)||"preview",who:"me",at:(editing&&editing.at)||new Date().toISOString(),
       type:kind,txt:txt.value.trim()||"…",fields,media,
-      trk:$("#cp-trk")?+$("#cp-trk").value:0,likes:(editing&&editing.likes)||0};
+      trk:$("#cp-trk")?+$("#cp-trk").value:0,likes:(editing&&editing.likes)||0,
+      /* so "How it will look" actually shows the band's name and
+         picture rather than yours, which is the whole point of
+         choosing one */
+      band:postAs?(BANDBY[postAs]||null):null};
   }
   function repaint(){
     count.textContent=txt.value.length;
@@ -3172,6 +3259,7 @@ function composerForm(kind,editing){
     $("#cp-go").disabled=!txt.value.trim()&&!Object.keys(draft().fields).length&&!media;
   }
   paintMedia();
+  loadPostAs();
   txt.addEventListener("input",repaint);
   b.querySelectorAll("[data-f]").forEach(i=>i.addEventListener("input",repaint));
   if($("#cp-trk"))$("#cp-trk").addEventListener("change",repaint);
@@ -3205,7 +3293,7 @@ function composerForm(kind,editing){
         path=up.data;
         go.textContent="Posting…";
       }
-      const r=await DB.addPost(d.txt,kind,d.fields,path,null);
+      const r=await DB.addPost(d.txt,kind,d.fields,path,null,postAs);
       go.disabled=false;go.textContent="Post to the feed";
       if(r.error)return toast(authMessage(r.error));
       $("#sheet").classList.remove("on");
@@ -5429,10 +5517,69 @@ async function loadMyTracks(){
 }
 
 /* ================= BANDS ================= */
-function bandArt(b){
-  const ph=(S.bandPhotos||{})[b.id];
-  if(ph)return `<img src="${esc(ph)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
-  return art(hash("band"+b.id),initials(b.name),{size:150,k:"b"});
+/*  A band's picture.
+
+    avatar_path comes from the server and is shared by everyone who
+    can see the band. S.bandPhotos is the old local-only store —
+    the same bug profile pictures had, where the person who set it
+    was the only one who ever saw it — kept here only so a photo
+    set before the upload existed still shows on that device until
+    it is replaced. */
+function bandAvatarHTML(b){
+  if(!b)return "";
+  const src=photoSrc(b.avatar_path||b.avatar)||((S.bandPhotos||{})[b.id]||null);
+  if(src)return `<img src="${esc(src)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`;
+  return art(hash("band"+b.id),initials(b.name||"?"),{size:150,k:"b"});
+}
+function bandArt(b){ return bandAvatarHTML(b); }
+
+/*  Setting a band's picture.
+
+    Same framing step as a personal photo — drag, pinch, zoom — and
+    the same promise: what is inside the circle is what gets saved.
+    A hidden input per call rather than one in the markup, because
+    the band page is rebuilt every time it opens and a stale input
+    would upload to whichever band was open last. */
+function pickBandPhoto(b){
+  if(!b||!b.id)return;
+  const inp=document.createElement("input");
+  inp.type="file";
+  inp.accept="image/*";
+  inp.hidden=true;
+  document.body.appendChild(inp);
+  inp.onchange=async()=>{
+    const f=inp.files&&inp.files[0];
+    inp.remove();
+    if(!f)return;
+    if(f.size>12*1024*1024)return toast("That photo is over 12 MB — try a smaller one");
+    if(!/^image\//.test(f.type))return toast("That file isn't an image");
+    let out=null;
+    try{out=await cropImage(f,400,0.82)}catch(e){return toast("Couldn't read that image")}
+    if(!out)return;                    /* backed out: not a failure */
+
+    /* show it at once, then put it somewhere it will last */
+    (S.bandPhotos||(S.bandPhotos={}))[b.id]=out.url;
+    save();openBand(b.id);
+    if(!LIVE)return toast("Band photo updated");
+
+    toast("Saving photo…");
+    const r=await DB.setBandPhoto(b.id,out.blob);
+    if(r&&r.error){
+      delete S.bandPhotos[b.id];save();openBand(b.id);
+      return toast("Couldn't save that photo — "+authMessage(r.error));
+    }
+    if(r&&r.data&&r.data.avatar_path){
+      b.avatar_path=r.data.avatar_path;
+      if(BANDBY[b.id])BANDBY[b.id].avatar_path=r.data.avatar_path;
+      /* the local copy was only ever a stand-in until the real one
+         was stored; keeping it would hide a later change made on
+         another device */
+      delete S.bandPhotos[b.id];
+      save();openBand(b.id);renderFeed();
+    }
+    toast("Band photo updated");
+  };
+  inp.click();
 }
 
 /* ---------- jam clips: record, store, play ----------
@@ -6146,7 +6293,19 @@ function openBand(id){
   $("#bv-sub").textContent=(b.kind==="jammy"?"On Jammy":"Listed")+" · "+esc(b.city||"");
   $("#bv-chat").style.display=(b.kind==="jammy"&&isBandMember(b))?"":"none";
   const h=$("#bv-body");h.innerHTML="";
-  h.appendChild(el("div","bhero",`${bandArt(b)}<div class="fade"></div>`));
+  /*  No banner here either.
+
+      This was a wide `bhero` band across the top with the band's
+      artwork stretched into it — the same LinkedIn-looking header
+      the profile had, and gone for the same reason. A band gets a
+      round picture like a person does, because on Jammy a band IS
+      somebody: it posts, it has a name, people tap it. */
+  const avwrap=el("div","bavwrap",
+    `<button class="av bavbig" id="bv-av" aria-label="${isBandMember(b)?"Change the band's picture":esc(b.name)}">${bandAvatarHTML(b)}</button>`);
+  h.appendChild(avwrap);
+  if(isBandMember(b)){
+    avwrap.querySelector("#bv-av").onclick=()=>pickBandPhoto(b);
+  }
 
   const head=el("div","bhead",
     `<h2>${esc(b.name)}</h2>
@@ -7168,12 +7327,23 @@ const DB = {
   feedPage(before,n,beforeId){ return JammyAPI.feed.posts(before,n,beforeId); },
   watchPosts(fn){ return JammyAPI.chat.watchPosts(fn); },
   unwatch(ch){ return JammyAPI.chat.unsubscribe(ch); },
-  addPost(body,tag,fields,mediaPath,trackId){
-    return JammyAPI.sb.rpc("add_post",{
+  addPost(body,tag,fields,mediaPath,trackId,bandId){
+    const args={
       p_body:body||"", p_tag:tag||null, p_fields:fields||{},
       p_media_path:mediaPath||null, p_track_id:trackId||null
-    }).then(r=>({data:r.data,error:r.error}));
+    };
+    /*  Only sent when a band was actually chosen.
+
+        A database that has not had 30_post_as_band.sql run on it
+        still has the five-argument add_post(), and naming a
+        parameter it does not have fails the whole call. Leaving it
+        out keeps ordinary posting working everywhere, and posting
+        as a band simply does not appear until the picker has bands
+        to offer — which it only does when the server answers. */
+    if(bandId)args.p_band_id=bandId;
+    return JammyAPI.sb.rpc("add_post",args).then(r=>({data:r.data,error:r.error}));
   },
+  myBands(){ return JammyAPI.bands.mine(); },
   uploadMedia(blob,kind){ return JammyAPI.feed.upload(blob,kind); },
   mediaUrl(path){ return JammyAPI.feed.mediaUrl(path); },
   /* toggleLike, comments, addComment and deleteComment already live further
@@ -7190,6 +7360,7 @@ const DB = {
   trackUrl(path){ return JammyAPI.radio.url(path); },
   myTracks(){ return JammyAPI.radio.mine(); },
   tracksOf(id){ return JammyAPI.radio.of(id); },
+  setBandPhoto(bandId,blob){ return JammyAPI.profile.setBandPhoto(bandId,blob); },
   removeTrack(id){ return JammyAPI.radio.removeTrack(id); },
   logPlay(id,secs,src){ return JammyAPI.radio.logPlay(id,secs,src); },
 

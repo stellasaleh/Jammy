@@ -22,7 +22,7 @@ function makeAPI(opts = {}) {
             if (n === "weekly_chart")   return { data: opts.chart || [], error: null };
             if (n === "listening_now")  return { data: opts.listeners ?? 0, error: null };
             if (n === "rising_track")   return { data: opts.rising || [], error: null };
-            if (n === "add_post")       return opts.addPostFails ? err(opts.addPostFails) : { data: "newpost", error: null };
+            if (n === "add_post")       { log.push("add_post:" + (a && a.p_band_id ? a.p_band_id : "")); return opts.addPostFails ? err(opts.addPostFails) : { data: "newpost", error: null }; }
             if (n === "my_posts" || n === "posts_by") return { data: opts.myPosts || [], error: null };
             return { data: [], error: null };
           },
@@ -2196,6 +2196,77 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
      round of "is it fixed?" / "no" / "are you sure you refreshed?".
      Now it is on screen and they can read it out.
      ------------------------------------------------------------ */
+  /* ------------------------------------------------------------
+     POSTING AS A BAND
+
+     Stella's example: Sophia is in The Flamingos and wants to post
+     "come to our gig" under the band's name and picture, and so
+     should anyone else in the band — but nobody outside it.
+
+     The server enforces that twice (the policy on posts, and a
+     check inside add_post(), which is definer and so is NOT
+     covered by the policy). These tests are about the app: that
+     the picker only appears when there are bands, that choosing
+     one sends it, and that choosing nothing sends nothing — the
+     last one matters because a database without migration 30 has
+     no p_band_id at all, and naming a parameter that does not
+     exist fails the whole call.
+     ------------------------------------------------------------ */
+  console.log("\n55y. POSTING AS ONE OF YOUR BANDS");
+  {
+    const { w, api } = await boot(true, signedIn({
+      bands: [{ id: "b1", name: "The Flamingos", avatar_path: null, city: "Boston" }],
+    }));
+    await wait(250);
+    w.__peek('openComposer();composerForm("note")'); await wait(400);
+
+    const chips = [...w.document.querySelectorAll("[data-as]")];
+    ok(chips.length === 2, "you and your one band are offered",
+       "chips: " + chips.map((c) => c.textContent.trim()).join(" | "));
+    ok(chips[0].classList.contains("on"), "and posting as yourself is the default");
+
+    w.__peek('document.querySelector("#cp-text").value="come to our gig";'
+           + 'document.querySelector("#cp-text").dispatchEvent(new Event("input"))');
+    await wait(100);
+    chips[1].click(); await wait(150);
+    ok(chips[1].classList.contains("on"), "choosing the band selects it");
+
+    const card = w.document.querySelector("#cp-preview");
+    ok(/Flamingos/.test(card.textContent),
+       "and the preview shows the band, not you",
+       card.textContent.slice(0, 80));
+
+    w.document.querySelector("#cp-go").click(); await wait(500);
+    ok(api._log.some((l) => l === "add_post:b1"),
+       "the band is sent with the post",
+       "log: " + api._log.filter((l) => l.startsWith("add_post")).join(", "));
+  }
+
+  console.log("\n55y2. AND AS YOURSELF, THE BAND IS NOT SENT AT ALL");
+  {
+    const { w, api } = await boot(true, signedIn({
+      bands: [{ id: "b1", name: "The Flamingos", avatar_path: null, city: "Boston" }],
+    }));
+    await wait(250);
+    w.__peek('openComposer();composerForm("note")'); await wait(400);
+    w.__peek('document.querySelector("#cp-text").value="just me";'
+           + 'document.querySelector("#cp-text").dispatchEvent(new Event("input"))');
+    await wait(100);
+    w.document.querySelector("#cp-go").click(); await wait(500);
+    ok(api._log.some((l) => l === "add_post:"),
+       "no band is named when posting as yourself",
+       "a database without migration 30 has no p_band_id, and naming it fails the call");
+  }
+
+  console.log("\n55y3. NO BANDS, NO PICKER");
+  {
+    const { w } = await boot(true, signedIn({ bands: [] }));
+    await wait(250);
+    w.__peek('openComposer();composerForm("note")'); await wait(400);
+    ok(!w.document.querySelector("[data-as]"),
+       "somebody in no bands is not asked who they are posting as");
+  }
+
   console.log("\n55z. THE VERSION IS ON SCREEN so a tester can read it out");
   {
     const { w } = await boot(true, signedIn({ convos: [] }));

@@ -258,6 +258,51 @@
     photoUrl: (path) =>
       path ? sb.storage.from("jammy-media").getPublicUrl(path).data.publicUrl : null,
 
+    /*  A band's picture, stored where everyone can see it.
+
+        The app kept these in S.bandPhotos — one browser's local
+        storage — so the member who set the picture was the only
+        person on earth who ever saw it, and it vanished when they
+        next opened Jammy somewhere else. bands.avatar_path has
+        existed since the schema was written and nothing ever wrote
+        to it.
+
+        Who may do this is the server's business: the policy on
+        bands allows an update only by a member, so a non-member's
+        attempt fails on the update even though the upload would
+        have succeeded. The old file is removed only after the new
+        path is safely stored. */
+    async setBandPhoto(bandId, blob) {
+      const me = await uid();
+      if (!me) return fail(new Error("not signed in"));
+      if (!bandId) return fail(new Error("which band?"));
+
+      const type = baseType(blob && blob.type) || "image/jpeg";
+      const ext = ({ "image/jpeg": "jpg", "image/png": "png",
+                     "image/webp": "webp" })[type] || "jpg";
+
+      const was = await call(async () =>
+        sb.from("bands").select("avatar_path").eq("id", bandId).single());
+
+      const path = `${me}/band/${bandId}/${crypto.randomUUID()}.${ext}`;
+      const up = await call(() =>
+        sb.storage.from("jammy-media").upload(path, blob, { contentType: type, cacheControl: "3600" })
+      );
+      if (up.error) return up;
+
+      const saved = await call(async () =>
+        sb.from("bands").update({ avatar_path: path }).eq("id", bandId)
+          .select("id, name, avatar_path, city").single());
+      if (saved.error) {
+        await call(() => sb.storage.from("jammy-media").remove([path]));
+        return saved;
+      }
+
+      const old = was.data && was.data.avatar_path;
+      if (old && old !== path) await call(() => sb.storage.from("jammy-media").remove([old]));
+      return saved;
+    },
+
     /* Snap the location to ~1km before it ever leaves the device.
        Storing exact coordinates for a stranger-meeting app is a
        safety problem, not a precision tradeoff. */

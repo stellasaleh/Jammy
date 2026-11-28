@@ -336,6 +336,68 @@ begin
 end $$;
 
 -- ------------------------------------------------------------
+--  POSTING AS A BAND THROUGH add_post()
+--
+--  The app never inserts into posts directly; everything goes
+--  through add_post(). That function is SECURITY DEFINER, so it
+--  runs as the owner and the policy on posts does not apply to
+--  its own insert.
+--
+--  Which means the rule proved above — only a member may use a
+--  band_id — does NOT protect the one path the app actually
+--  takes. add_post() has to check membership itself, and these
+--  checks are here because the policy passing tells us nothing
+--  about this route.
+-- ------------------------------------------------------------
+do $$
+declare
+  a uuid := current_setting('test.ana')::uuid;
+  b uuid := current_setting('test.bo')::uuid;
+  theirs uuid;
+  pid uuid;
+  n int;
+begin
+  select id into theirs from bands where name = 'Ana''s Band' limit 1;
+
+  --  a member can
+  perform pg_temp.be(a);
+  pid := add_post('come to our gig', 'show', '{}'::jsonb, null, null, theirs);
+  select count(*) into n from posts where id = pid and band_id = theirs and author_id = a;
+  perform pg_temp.chk('add_post can speak for your own band', n = 1);
+
+  --  somebody outside it cannot, even though add_post is definer
+  perform pg_temp.be(b);
+  begin
+    pid := add_post('we are splitting up', 'note', '{}'::jsonb, null, null, theirs);
+    perform pg_temp.chk('add_post refuses a band you are not in', false,
+      'THE POST WAS MADE — add_post is definer, so the policy did not stop it');
+  exception when others then
+    perform pg_temp.chk('add_post refuses a band you are not in', true);
+  end;
+
+  --  and an ordinary post through the same function still works
+  perform pg_temp.be(b);
+  begin
+    pid := add_post('looking for a drummer', 'looking', '{}'::jsonb, null, null, null);
+    select count(*) into n from posts where id = pid and band_id is null;
+    perform pg_temp.chk('a post with no band is unaffected', n = 1);
+  exception when others then
+    perform pg_temp.chk('a post with no band is unaffected', false, SQLERRM);
+  end;
+
+  --  the file-ownership check must still bite for band posts: a band
+  --  is not a reason to check less
+  perform pg_temp.be(a);
+  begin
+    pid := add_post('look at this', 'note', '{}'::jsonb, b::text||'/x.jpg', null, theirs);
+    perform pg_temp.chk('a band post cannot attach somebody else''s file', false,
+      'a band post attached a file from another person''s folder');
+  exception when others then
+    perform pg_temp.chk('a band post cannot attach somebody else''s file', true);
+  end;
+end $$;
+
+-- ------------------------------------------------------------
 --  Results
 -- ------------------------------------------------------------
 \pset tuples_only off
