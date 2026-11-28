@@ -121,10 +121,17 @@ window.JammyAPI = {
         functions: { invoke: () => okr(null) } },
   auth: { session: () => okr({ session: { access_token: "x" } }),
           signOut: () => okr({}), onChange: () => {},
-          sendEmailCode: () => okr({}), verifyEmail: () => okr({}) },
+          sendEmailCode: () => okr({}), verifyEmail: () => okr({}),
+          googleOAuth: () => { window.__calls.push("oauth:google"); return okr({}); },
+          appleOAuth: () => { window.__calls.push("oauth:apple"); return okr({}); } },
   profile: { mine: () => okr(rows.profile), setLocation: () => { window.__calls.push("setLocation"); return okr({}); },
              update: (p) => { window.__calls.push("profile.update"); return okr(p); },
-             create: (f) => okr(rows.profile), get: () => okr(null) },
+             create: (f) => okr(rows.profile), get: () => okr(null),
+             /* the picture is stored on the server now, not kept as a
+                data: URL in one browser where nobody else could see it */
+             setPhoto: (b) => { window.__calls.push("setPhoto"); return okr({ photo_path:"u1/avatar/a.jpg" }); },
+             clearPhoto: () => { window.__calls.push("clearPhoto"); return okr({ photo_path:null }); },
+             photoUrl: (p) => p ? "/_m/"+p : null },
   discover: { find: () => { window.__calls.push("discover"); return okr(rows.people); },
               swipe: (id,d) => { window.__calls.push("swipe:"+d); return okr([{matched:false}]); },
               connections: () => okr([]),
@@ -186,6 +193,9 @@ window.JammyAPI = {
            upload: (blob,meta) => { window.__calls.push("uploadTrack:"+(meta&&meta.title)); return okr({id:"t9"}); },
            url: (p) => p ? "/_t/"+p : null,
            mine: () => okr(rows.myTracks || []),
+           /* somebody else's recordings: empty, because most people
+              have none and the app must say so rather than invent one */
+           of: (who) => { window.__calls.push("tracksOf:"+who); return okr([]); },
            removeTrack: (id) => { window.__calls.push("removeTrack:"+id);
                                   rows.myTracks = rows.myTracks.filter(t=>t.id!==id);
                                   return okr(true); } },

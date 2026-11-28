@@ -32,6 +32,10 @@ function makeAPI(opts = {}) {
       sendPhoneCode: async (p) => { log.push("sendPhoneCode:" + p); return { data: {}, error: null }; },
       verifyEmail: async (e, t) => { log.push("verifyEmail:" + t); return opts.verifyFails ? err(opts.verifyFails) : { data: { user: { id: "u1" } }, error: null }; },
       verifyPhone: async () => ({ data: {}, error: null }),
+      /* OAuth leaves the page and returns signed in, so there is
+         nothing to hand back but "the redirect started" */
+      googleOAuth: async () => { log.push("oauth:google"); return { data: {}, error: null }; },
+      appleOAuth: async () => { log.push("oauth:apple"); return { data: {}, error: null }; },
       signOut: async () => { log.push("signOut"); return { data: {}, error: null }; },
       session: async () => ({ data: { session: opts.session || null }, error: null }),
       user: async () => ({ data: { user: { id: "u1" } }, error: null }),
@@ -47,6 +51,21 @@ function makeAPI(opts = {}) {
       setLocation: async () => { log.push("setLocation"); return opts.setLocationFails ? err(opts.setLocationFails) : { data: {}, error: null }; },
       get: async () => ({ data: null, error: null }),
       update: async () => ({ data: null, error: null }),
+      /* A saved profile picture answers with the stored path, the way
+         the real one does. The app swaps its local data: URL for that
+         path so every device and every other person sees the same
+         file — which is the whole point of the fix. */
+      setPhoto: async (blob) => {
+        log.push("setPhoto:" + (blob && blob.size));
+        return opts.setPhotoFails ? err(opts.setPhotoFails)
+                                  : { data: { photo_path: "u1/avatar/a.jpg" }, error: null };
+      },
+      clearPhoto: async () => {
+        log.push("clearPhoto");
+        return opts.clearPhotoFails ? err(opts.clearPhotoFails)
+                                    : { data: { photo_path: null }, error: null };
+      },
+      photoUrl: (p) => p ? "https://files.example/" + p : null,
     },
     discover: {
       find: async (f) => { log.push("find:r" + (f && f.radius)); return opts.findFails ? err(opts.findFails) : { data: opts.people || [], error: null }; },
@@ -111,6 +130,11 @@ function makeAPI(opts = {}) {
       upload: async (blob, meta) => { log.push("uploadTrack:" + (meta && meta.title)); return opts.uploadTrackFails ? err(opts.uploadTrackFails) : { data: { id: "t9" }, error: null }; },
       url: (p) => p ? "https://files.example/" + p : null,
       mine: async () => ({ data: opts.myTracks || [], error: null }),
+      /* Somebody ELSE's recordings. Empty is the honest default: most
+         people have uploaded nothing, and the app has to draw that
+         rather than inventing a track for them, which is exactly what
+         it used to do. */
+      of: async (who) => { log.push("tracksOf:" + who); return { data: opts.theirTracks || [], error: null }; },
       removeTrack: async (id) => { log.push("removeTrack:" + id); return opts.removeTrackFails ? err(opts.removeTrackFails) : { data: true, error: null }; },
     },
     account: {
