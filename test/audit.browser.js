@@ -104,7 +104,8 @@ window.__api = {
                 data: URL for it so every device shows the same file */
              setPhoto: (b) => { log("setPhoto"); return maybe("setPhoto", { photo_path:"u1/avatar/a.jpg" }); },
              clearPhoto: () => { log("clearPhoto"); return maybe("clearPhoto", { photo_path:null }); },
-             setBandPhoto: (b) => { log("setBandPhoto"); return maybe("setBandPhoto", { id:b, avatar_path:b+"/band.jpg" }); } },
+             setBandPhoto: (b) => { log("setBandPhoto"); return maybe("setBandPhoto", { id:b, avatar_path:b+"/band.jpg" }); },
+             clearBandPhoto: (b) => { log("clearBandPhoto"); return maybe("clearBandPhoto", { id:b, avatar_path:null }); } },
   discover: { find: () => { log("discover"); return maybe("discover", people); },
               swipe: (to,d) => { log("swipe:"+to+":"+d); return maybe("swipe", [{matched:true, conversation_id:"c1"}]); },
               connections: () => ok(POP ? [{id:"u5",display_name:"Rue Delacroix",handle:"rue",photo_path:null,city:"Boston"}] : []),

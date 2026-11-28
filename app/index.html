@@ -323,7 +323,10 @@ nav .nb{position:absolute;top:4px;right:calc(50% - 20px);background:var(--mag);c
   border:3px solid var(--bg);background:var(--card);padding:0}
 button.bavbig,button.avbig{cursor:pointer}
 .bavbig img,.avbig img{width:100%;height:100%;object-fit:cover;display:block}
-.bhead{padding:0 16px;margin-top:-38px;position:relative}
+/* margin-top was -38px, to tuck this under the 150px banner. The
+   banner has gone and the name slid up over the band's picture,
+   covering the logo entirely. */
+.bhead{padding:14px 16px 0;position:relative}
 .bhead h2{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:26px;letter-spacing:-.03em;line-height:1.05}
 .bhead .meta{font-size:13px;color:var(--dim);margin-top:4px}
 .bhead .role{display:inline-block;margin-top:9px;font-size:12px;font-weight:600;color:var(--mag);
@@ -873,6 +876,21 @@ button.bavbig,button.avbig{cursor:pointer}
   color:inherit;font:inherit;cursor:pointer}
 .pwho:active{opacity:.6}
 .pwho .pn{min-width:0}
+/*  A file input you cannot see but the browser still renders.
+
+    These were `hidden`, which is display:none, and Safari on iOS
+    frequently refuses to open the picker for a label pointing at an
+    input that is not rendered — the tap lands, nothing happens, and
+    there is no error anywhere. Sophia hit this twice: "Add photo"
+    and attaching audio.
+
+    Kept in the layout at one pixel and clipped instead, which every
+    browser treats as a real, focusable control. */
+/* the photo sits exactly over the artwork behind it */
+.avstack{position:relative;display:block;width:100%;height:100%}
+.avstack>svg,.avstack>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.vfile{position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);border:0;white-space:nowrap}
 .grabber{width:100%;height:22px;margin:0 auto 8px;cursor:grab;touch-action:none;
   display:flex;align-items:center;justify-content:center}
 .grabber::after{content:"";width:40px;height:4px;border-radius:2px;background:var(--line)}
@@ -1189,7 +1207,18 @@ function art(seed,label,opts){
   else{s+=`<path d="M-20 300 Q100 ${120+r()*80} 200 260 T440 200 V420 H-20Z" fill="#000" fill-opacity=".22"/>`;
        for(let i=0;i<3;i++)s+=`<circle cx="${60+r()*280}" cy="${60+r()*160}" r="${20+r()*60}" fill="#fff" fill-opacity=".1"/>`}
   s+=`<rect width="400" height="400" fill="url(#r${id})"/>`;
-  if(label!==false)s+=`<text x="200" y="245" text-anchor="middle" font-family="Bricolage Grotesque,Impact,sans-serif" font-weight="800" font-size="${opts.size||150}" fill="#fff" fill-opacity=".9" letter-spacing="-6">${esc(label||"")}</text>`;
+  /*  Initials, actually centred.
+
+      Was: y="245" with letter-spacing="-6". The baseline sat 45
+      units below the middle of a 400-unit box, so the letters rode
+      low in the circle, and the negative letter-spacing is applied
+      after the last glyph too, which shoves a middle-anchored
+      string off-centre horizontally as well. Both were visible on
+      every avatar in the app.
+
+      dominant-baseline="central" puts the middle of the glyphs on
+      the middle of the box, which is what "centred" means here. */
+  if(label!==false)s+=`<text x="200" y="200" text-anchor="middle" dominant-baseline="central" font-family="Bricolage Grotesque,Impact,sans-serif" font-weight="800" font-size="${opts.size||150}" fill="#fff" fill-opacity=".9">${esc(label||"")}</text>`;
   return s+`</svg>`;
 }
 /*  Turn whatever we are holding into something an <img> can load.
@@ -1214,16 +1243,35 @@ function photoSrc(p){
     as coloured initials to everybody else, everywhere in the app. The
     photos screen tells people "a real photo gets far more replies",
     and then no one could see it. */
+/*  A picture over the generated artwork, never a broken icon.
+
+    The artwork is drawn underneath and the photo sits on top; if
+    the photo cannot load — a deleted file, a dead link, somebody
+    offline — the <img> removes itself and the artwork is simply
+    what is there. A broken-image icon in a round avatar is the
+    ugliest failure in any app and it would be shown to everybody,
+    not just the person whose photo it is. */
+function photoOver(src,fallbackArt){
+  return `<span class="avstack">${fallbackArt}<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+}
 function avatarOf(p){
   if(!p)return art(hash("unknown"),"?",{size:150,k:"a"});
+  const base=art(hash(p.id||p.name||"unknown"),initials(p.name||"?"),{size:150,k:"a"});
   const src=photoSrc(p.photo||p.photo_path);
-  if(src)return `<img src="${esc(src)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`;
-  return art(hash(p.id||p.name||"unknown"),initials(p.name||"?"),{size:150,k:"a"});
+  return src?photoOver(src,base):base;
 }
 function meAvatar(px){
   const src=photoSrc(S.me.photo);
-  if(src)return `<img src="${esc(src)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
-  return art(hash((S.me.name||"You")+"me"),initials(S.me.name||"You"),{k:"a",size:px?px*4:150});
+  if(src)return photoOver(src,art(hash((S.me.name||"You")+"me"),initials(S.me.name||"You"),{k:"a"}));
+  /*  The font size is in VIEWBOX units, not pixels.
+
+      This was size: px*4, so asking for a 104px avatar produced a
+      font-size of 416 inside a 400-unit box — letters bigger than
+      the circle holding them, clipped on every side. It only ever
+      looked right because every other caller passed a small
+      number. The SVG scales itself, so one constant gives the same
+      proportions at 22px and at 104px. */
+  return art(hash((S.me.name||"You")+"me"),initials(S.me.name||"You"),{k:"a"});
 }
 
 /* ============ data ============ */
@@ -1848,13 +1896,34 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28b";
+const BUILD="2026-11-28c";
 
 /*  Bands this person is in, by id, as the server last described
-    them. Filled by the composer's "post as" picker and read when
-    drawing a post that speaks for a band, so the preview and the
-    feed show the same name and picture. */
+    them. Read by the composer's "post as" picker, by posts that
+    speak for a band, and by the Chats list, so all three show the
+    same name and picture.
+
+    loadMyBands() fills it. It is cheap, it is the same call the
+    picker makes, and it saves adding the band's avatar to
+    my_conversations() and asking Stella to run another migration
+    for a 52px circle. */
 const BANDBY={};
+let bandsLoaded=false;
+async function loadMyBands(force){
+  if(!LIVE||(bandsLoaded&&!force))return;
+  bandsLoaded=true;
+  const r=await DB.myBands();
+  if(r.error||!Array.isArray(r.data))return;
+  let changed=false;
+  r.data.forEach(b=>{
+    const was=BANDBY[b.id];
+    if(!was||was.avatar_path!==b.avatar_path||was.name!==b.name)changed=true;
+    BANDBY[b.id]=b;
+  });
+  /* only redraw if something actually arrived, so this does not
+     fight with whatever the person is doing on screen */
+  if(changed){renderChats();renderFeed()}
+}
 
 const POOL=()=>LIVE?LIVEPOOL:ARTISTS;
 const A=id=>POOL().find(x=>x.id===id)||KNOWN.get(id)||ARTISTS.find(x=>x.id===id)||
@@ -2662,7 +2731,7 @@ function openAdvertise(){
       <label class="attachbtn" for="ad-img">
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>
         <span><b>Add a photo</b><span id="ad-imghint">A flyer, your room, your product</span></span>
-        <input type="file" id="ad-img" accept="image/*" hidden></label>
+        <input type="file" id="ad-img" class="vfile" accept="image/*"></label>
       <div id="ad-imgprev"></div></div>
 
     <div class="field"><label>Placement</label>
@@ -3159,7 +3228,7 @@ function composerForm(kind,editing){
       <label class="attachbtn" for="cp-file">
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>
         <span><b>Add a photo or video</b><span id="cp-attachhint">A flyer, your gear, thirty seconds of the room</span></span>
-        <input type="file" id="cp-file" accept="image/*,video/*" hidden>
+        <input type="file" id="cp-file" class="vfile" accept="image/*,video/*,.mp3,.m4a,.aac,.wav,.caf,.mp4,.mov">
       </label>
       <div id="cp-mediaprev"></div>
     </div>
@@ -3603,7 +3672,7 @@ function stopWatchingFeed(){
    it is the moment to find out what changed while it was away — a
    connection ended, a message arrived, somebody posted. */
 document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible"){refreshConvos(true);refreshFeed(true);loadBlocks()}
+  if(document.visibilityState==="visible"){refreshConvos(true);refreshFeed(true);loadBlocks();loadMyBands(true)}
 });
 window.addEventListener("focus",()=>{refreshConvos();refreshFeed()});
 
@@ -4536,7 +4605,17 @@ function renderChats(){
       liveBands.forEach(r=>{
         const th=S.threads[r.band_id]||[];
         const row=el("button","crow");
-        row.innerHTML=`<div class="av" style="width:52px;height:52px"><span class="ph">${esc(initials(r.band_name||"Band"))}</span></div>
+        /*  The band's own picture, not its initials.
+
+            This drew a text span and nothing else, so a band that
+            had uploaded a logo still appeared in Chats as two
+            letters. my_conversations() sends band_name but not the
+            avatar, so it comes from loadMyBands() instead — you are
+            necessarily a member of any band chat you can see, so
+            my_bands() always covers it, and that is one call rather
+            than another migration. */
+        const bb=BANDBY[r.band_id]||{id:r.band_id,name:r.band_name};
+        row.innerHTML=`<div class="av" style="width:52px;height:52px">${bandAvatarHTML(bb)}</div>
           <div class="t"><b>${esc(r.band_name||"Band")}</b><span>${esc(r.last_body||"No messages yet")}</span></div>
           <div class="r">${r.unread?'<span class="u">'+r.unread+'</span>':""}</div>`;
         row.onclick=()=>openChat(r.band_id,true);
@@ -4773,7 +4852,7 @@ $("#ch-attach").onclick=()=>{
       <span class="tx"><b>Record now</b><span>Captured at full range with no noise processing — cymbals and quiet passages survive.</span></span></button>
     <label class="bigopt" for="at-file"><span class="ic">${FILEI}</span>
       <span class="tx"><b>Upload an audio file</b><span>A rough phone recording, a demo, a bounce from your DAW. Up to 20 MB.</span></span>
-      <input type="file" id="at-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma,.mp4" hidden></label>
+      <input type="file" id="at-file" class="vfile" accept="audio/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma,.mp4"></label>
     <button class="bigopt" id="at-ask"><span class="ic">${ASKI}</span>
       <span class="tx"><b>Ask them for a clip</b><span>Sends a short request. Easier than asking in your own words.</span></span></button>`;
   $("#sheet").classList.add("on");
@@ -5348,7 +5427,7 @@ function openPhotos(){
       <div class="phrow">
         <div class="av" id="av-prev" style="width:84px;height:84px">${meAvatar(84)}</div>
         <div class="phbtns">
-          <label class="minibtn" for="av-file">${me.photo?"Replace":"Add photo"}<input type="file" id="av-file" accept="image/*" hidden></label>
+          <label class="minibtn" for="av-file">${me.photo?"Replace":"Add photo"}<input type="file" id="av-file" class="vfile" accept="image/*"></label>
           ${me.photo?`<button class="minibtn" id="av-rm">Remove</button>`:""}
         </div>
       </div>
@@ -5547,9 +5626,9 @@ async function loadMyTracks(){
     it is replaced. */
 function bandAvatarHTML(b){
   if(!b)return "";
+  const base=art(hash("band"+b.id),initials(b.name||"?"),{size:150,k:"b"});
   const src=photoSrc(b.avatar_path||b.avatar)||((S.bandPhotos||{})[b.id]||null);
-  if(src)return `<img src="${esc(src)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`;
-  return art(hash("band"+b.id),initials(b.name||"?"),{size:150,k:"b"});
+  return src?photoOver(src,base):base;
 }
 function bandArt(b){ return bandAvatarHTML(b); }
 
@@ -6419,22 +6498,51 @@ function openBand(id){
   });
   if(member){
     const ph=el("div");ph.style.padding="4px 16px 0";
-    const pb=el("label","btn ghost");pb.style.cssText="width:100%;cursor:pointer";
-    pb.innerHTML=`${(S.bandPhotos||{})[b.id]?"Change":"Add"} band photo<input type="file" accept="image/*" hidden>`;
-    const inp=pb.querySelector("input");
-    inp.onchange=async()=>{
-      const f=inp.files&&inp.files[0];if(!f)return;
-      if(!/^image\//.test(f.type)){toast("That file isn't an image");return}
-      if(f.size>12*1024*1024){toast("Over 12 MB — try a smaller photo");return}
-      toast("Processing…");
-      try{const out=await shrinkImage(f,900,0.8);
-        S.bandPhotos[b.id]=out.url;save();openBand(b.id);renderChats();renderYou();toast("Band photo updated")}
-      catch(e){toast("Couldn't read that image")}
-    };
+    /*  One band-photo button, going to the server.
+
+        This was a second, older path: a label with a hidden file
+        input that shrank the image and put it in S.bandPhotos —
+        this browser's local storage and nowhere else. That is
+        exactly what Stella saw. The logo appeared on the band page,
+        because that reads the local copy as a fallback, and the
+        band's chat icon stayed as initials, because Chats reads the
+        band from the SERVER, where nothing had ever been saved.
+
+        A plain button now, through pickBandPhoto(), which frames
+        the picture and uploads it — the same path as the band
+        avatar at the top of this page, so there is one answer to
+        "what is this band's picture" instead of two that disagree. */
+    const pb=el("button","btn ghost",
+      `${(b.avatar_path||(S.bandPhotos||{})[b.id])?"Change":"Add"} band photo`);
+    pb.style.cssText="width:100%";
+    pb.onclick=()=>pickBandPhoto(b);
     ph.appendChild(pb);
-    if((S.bandPhotos||{})[b.id]){
+    /*  Removing has to clear the SERVER copy too.
+
+        It only deleted the local one, so on a band whose picture is
+        actually stored the photo would vanish for a moment and come
+        straight back on the next load — the same shape of bug as a
+        profile picture that "reverts to the default". */
+    if(b.avatar_path||(S.bandPhotos||{})[b.id]){
       const rm=el("button","btn ghost","Remove band photo");rm.style.cssText="width:100%;margin-top:9px";
-      rm.onclick=()=>{delete S.bandPhotos[b.id];save();openBand(b.id);toast("Removed")};
+      rm.onclick=async()=>{
+        const hadLocal=(S.bandPhotos||{})[b.id], hadPath=b.avatar_path;
+        delete (S.bandPhotos||{})[b.id];
+        b.avatar_path=null;
+        if(BANDBY[b.id])BANDBY[b.id].avatar_path=null;
+        save();openBand(b.id);renderChats();
+        if(LIVE&&hadPath){
+          const r=await DB.clearBandPhoto(b.id);
+          if(r&&r.error){
+            if(hadLocal)(S.bandPhotos||(S.bandPhotos={}))[b.id]=hadLocal;
+            b.avatar_path=hadPath;
+            if(BANDBY[b.id])BANDBY[b.id].avatar_path=hadPath;
+            save();openBand(b.id);renderChats();
+            return toast("Couldn't remove it — "+authMessage(r.error));
+          }
+        }
+        toast("Removed");
+      };
       ph.appendChild(rm);
     }
     h.appendChild(ph);
@@ -7391,6 +7499,7 @@ const DB = {
   myTracks(){ return JammyAPI.radio.mine(); },
   tracksOf(id){ return JammyAPI.radio.of(id); },
   setBandPhoto(bandId,blob){ return JammyAPI.profile.setBandPhoto(bandId,blob); },
+  clearBandPhoto(bandId){ return JammyAPI.profile.clearBandPhoto(bandId); },
   removeTrack(id){ return JammyAPI.radio.removeTrack(id); },
   logPlay(id,secs,src){ return JammyAPI.radio.logPlay(id,secs,src); },
 
@@ -7727,7 +7836,7 @@ function renderStep(){
           /* Signed in. If a profile already exists, this is a returning
              user and the rest of onboarding is just in their way. */
           const me=await DB.loadMe();
-          if(me.data){adoptProfile(me.data);S.onboarded=true;save();renderAll();loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();
+          if(me.data){adoptProfile(me.data);S.onboarded=true;save();renderAll();loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadMyBands();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();
             $("#onb").classList.remove("on");go("disc");toast("Welcome back");return}
         }
         obGo(3);toast("Verified");
@@ -7934,7 +8043,7 @@ async function finishOnboarding(){
   }else if(obDraft.loc){
     S.me.loc=obDraft.loc;
   }
-  S.onboarded=true;save();renderAll();loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();obGo(10);
+  S.onboarded=true;save();renderAll();loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadMyBands();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();obGo(10);
 }
 $("#ob-back").onclick=()=>obGo(obStep-1);
 $("#ob-skip").onclick=()=>obGo(obStep+1);
@@ -7968,7 +8077,7 @@ async function resumeSession(){
   if(me.data){
     adoptProfile(me.data);S.onboarded=true;save();
     $("#onb").classList.remove("on");renderAll();
-    loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();
+    loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadMyBands();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();
     setTimeout(()=>locateOnLaunch(),250);
   }else{
     /* Signed in, but the profile was never finished — drop them back

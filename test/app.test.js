@@ -69,6 +69,11 @@ function makeAPI(opts = {}) {
       /* a band's picture lives on the server too, so every member
          and every visitor sees the same one — it used to sit in one
          browser's local storage where nobody else could */
+      clearBandPhoto: async (bandId) => {
+        log.push("clearBandPhoto:" + bandId);
+        return opts.clearBandPhotoFails ? err(opts.clearBandPhotoFails)
+          : { data: { id: bandId, avatar_path: null }, error: null };
+      },
       setBandPhoto: async (bandId, blob) => {
         log.push("setBandPhoto:" + bandId);
         return opts.setBandPhotoFails ? err(opts.setBandPhotoFails)

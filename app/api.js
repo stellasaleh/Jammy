@@ -272,6 +272,20 @@
         attempt fails on the update even though the upload would
         have succeeded. The old file is removed only after the new
         path is safely stored. */
+    async clearBandPhoto(bandId) {
+      const me = await uid();
+      if (!me) return fail(new Error("not signed in"));
+      const was = await call(async () =>
+        sb.from("bands").select("avatar_path").eq("id", bandId).single());
+      const done = await call(async () =>
+        sb.from("bands").update({ avatar_path: null }).eq("id", bandId)
+          .select("id, name, avatar_path, city").single());
+      if (done.error) return done;
+      const old = was.data && was.data.avatar_path;
+      if (old) await call(() => sb.storage.from("jammy-media").remove([old]));
+      return done;
+    },
+
     async setBandPhoto(bandId, blob) {
       const me = await uid();
       if (!me) return fail(new Error("not signed in"));
