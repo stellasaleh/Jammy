@@ -66,6 +66,14 @@ function makeAPI(opts = {}) {
                                     : { data: { photo_path: null }, error: null };
       },
       photoUrl: (p) => p ? "https://files.example/" + p : null,
+      /* a band's picture lives on the server too, so every member
+         and every visitor sees the same one — it used to sit in one
+         browser's local storage where nobody else could */
+      setBandPhoto: async (bandId, blob) => {
+        log.push("setBandPhoto:" + bandId);
+        return opts.setBandPhotoFails ? err(opts.setBandPhotoFails)
+          : { data: { id: bandId, avatar_path: bandId + "/band.jpg" }, error: null };
+      },
     },
     discover: {
       find: async (f) => { log.push("find:r" + (f && f.radius)); return opts.findFails ? err(opts.findFails) : { data: opts.people || [], error: null }; },

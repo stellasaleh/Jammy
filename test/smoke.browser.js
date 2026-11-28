@@ -131,7 +131,8 @@ window.JammyAPI = {
                 data: URL in one browser where nobody else could see it */
              setPhoto: (b) => { window.__calls.push("setPhoto"); return okr({ photo_path:"u1/avatar/a.jpg" }); },
              clearPhoto: () => { window.__calls.push("clearPhoto"); return okr({ photo_path:null }); },
-             photoUrl: (p) => p ? "/_m/"+p : null },
+             photoUrl: (p) => p ? "/_m/"+p : null,
+             setBandPhoto: (b) => { window.__calls.push("setBandPhoto"); return okr({ id:b, avatar_path:b+"/band.jpg" }); } },
   discover: { find: () => { window.__calls.push("discover"); return okr(rows.people); },
               swipe: (id,d) => { window.__calls.push("swipe:"+d); return okr([{matched:false}]); },
               connections: () => okr([]),
