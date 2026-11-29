@@ -1,0 +1,348 @@
+/*  A picture in a post, from the phone to the feed and back.
+
+    Sophia attached a photo to a post and the picture did not come
+    through. jsdom cannot answer this one — it has no canvas, no
+    image decoding and no object URLs, so the whole attach pipeline
+    (shrinkImage -> clipPut -> upload) is invisible to app.test.js.
+    This runs the real thing in a real browser with a real PNG.
+
+    It watches the two halves separately, because they fail
+    differently:
+
+      1. composing   — does the blob reach the server at all, and
+                       does the path that comes back reach add_post?
+      2. rendering   — does a post that HAS a media_path draw a
+                       picture, with the server's URL?
+*/
+const { chromium } = require("playwright");
+const http = require("http"), fs = require("fs"), path = require("path");
+const ROOT = process.env.APP ? path.dirname(process.env.APP) : path.join(__dirname, "..", "www");
+const PORT = 8137;
+
+let pass = 0, fail = 0;
+const ok = (c, w, e) => { if (c) { pass++; console.log("  ✓ " + w); }
+                          else { fail++; console.log("  ✗ " + w + (e ? "\n      " + e : "")); } };
+
+/*  A real 8x8 red PNG. The app decodes it, draws it to a canvas and
+    re-encodes it, so it has to be a picture a browser will actually
+    accept — a handful of random bytes would fail for the wrong
+    reason and the test would pass while the app was broken. */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAHElEQVQoz2P8z8Dwn4GB" +
+  "gYGRgYGBgYGBgYGBgQEAHgwD/2YQK9QAAAAASUVORK5CYII=", "base64");
+
+const FAKE = `
+window.__calls=[]; window.__sent={};
+const ok=(d)=>Promise.resolve({data:d,error:null});
+const me={id:"u1",display_name:"Sophia Saleh",handle:"sophia",city:"Boston",
+  instruments:["Guitar"],genres:["Indie"],looking_for:"Form a band",bio:"hi",
+  photo_path:null,rehearsal_days:[],has_location:true,remote_ok:true,is_banned:false,
+  terms_agreed_at:new Date().toISOString()};
+window.__feed=[];
+window.__api={
+  sb:{ rpc:(n,a)=>{ window.__calls.push("rpc:"+n);
+        if(n==="add_post"){ window.__sent.addPost=a; return ok("newpost"); }
+        if(n==="edit_post"){ window.__sent.editPost=a; return ok(true); }
+        if(n==="my_posts"||n==="posts_by")return ok([]);
+        return ok([]); }, functions:{invoke:()=>ok(null)} },
+  auth:{ session:()=>ok({session:{access_token:"x"}}), signOut:()=>ok({}), onChange:()=>{},
+         sendEmailCode:()=>ok({}), verifyEmail:()=>ok({}) },
+  profile:{ mine:()=>ok(me), get:()=>ok(null), create:()=>ok(me), update:(p)=>ok(Object.assign({},me,p)),
+            setLocation:()=>ok({}), photoUrl:p=>p?"/_m/"+p:null,
+            setPhoto:()=>ok({photo_path:null}), clearPhoto:()=>ok({photo_path:null}),
+            setBandPhoto:()=>ok({}), clearBandPhoto:()=>ok({}) },
+  discover:{ find:()=>ok([]), swipe:()=>ok([{matched:false}]), connections:()=>ok([]),
+             requests:()=>ok([]), requestCount:()=>ok(0), answerRequest:()=>ok([]) },
+  chat:{ list:()=>ok([]), messages:()=>ok([]), send:()=>ok({}), dmWith:()=>ok("c1"),
+         bandConversation:()=>ok("c2"), subscribe:()=>({}), unsubscribe:()=>{},
+         watchPosts:()=>({}), markRead:()=>ok({}), people:()=>ok([]) },
+  feed:{ posts:()=>ok(window.__feed),
+         /*  The real one returns {data: path}. It must, or the app
+             writes the wrong thing into the row. */
+         upload:(blob,kind)=>{ window.__calls.push("upload:"+kind+":"+(blob&&blob.size));
+           window.__sent.uploadType=blob&&blob.type;
+           return ok("u1/posts/abc.jpg"); },
+         mediaUrl:p=>p?"/_m/"+p:null,
+         comments:()=>ok([]), comment:()=>ok({}), deleteComment:()=>ok({}),
+         subscribeComments:()=>({}), like:()=>ok([{like_count:1}]), likers:()=>ok([]),
+         post:()=>ok({}), remove:()=>ok(null),
+         /*  Records what the APP hands the facade. api.js's own
+             mapping onto the edit_post RPC is checked separately,
+             against its source, so the two cannot drift apart
+             without something failing. */
+         edit:(id,patch)=>{ window.__calls.push("feed.edit:"+id);
+           window.__sent.editPost={id:id,patch:patch};
+           /*  A real edit_post() WRITES. A fake that takes the call
+               and changes nothing would let the app reload the old
+               wording and look broken for the wrong reason — and
+               worse, would hide a reload that never happened. */
+           const row=window.__feed.find(f=>f.id===id);
+           if(row){ row.body=patch.body; row.fields=patch.fields||{};
+                    row.edited_at=new Date().toISOString(); }
+           return ok(true); } },
+  bands:{ mine:()=>ok([]), roster:()=>ok([]), schedule:()=>ok([]), create:()=>ok("b1"),
+          join:()=>ok(true), leave:()=>ok(true), addEvent:()=>ok("e1"), cancelEvent:()=>ok(true),
+          schedule_mine:()=>ok([]), gigsNearMe:()=>ok([]), page:()=>ok([]), askToJoin:()=>ok("s"),
+          requests:()=>ok([]), requestCount:()=>ok(0), answerRequest:()=>ok(true),
+          removeMember:()=>ok(true), media:()=>ok([]), invites:()=>ok([]), inviteCount:()=>ok(0) },
+  clips:{ send:()=>ok({id:"m1"}), url:p=>ok({signedUrl:"/_m/"+p}) },
+  find:{ people:()=>ok([]), bands:()=>ok([]) },
+  radio:{ chart:()=>ok([]), logPlay:()=>ok(null), upload:()=>ok({id:"t9"}),
+          url:p=>p?"/_m/"+p:null, mine:()=>ok([]), of:()=>ok([]), removeTrack:()=>ok(true) },
+  account:{ export:()=>ok({}), remove:()=>ok({}) },
+  safety:{ block:()=>ok({}), unblock:()=>ok({}), report:()=>ok({}), disconnect:()=>ok({}), blocked:()=>ok([]) },
+};
+window.JammyAPI=window.__api;
+window.JAMMY_LIVE=true;
+`;
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/png",
+                ".css": "text/css", ".webmanifest": "application/manifest+json" };
+
+(async () => {
+  const srv = http.createServer((req, res) => {
+    const u = req.url.split("?")[0];
+    if (u === "/api.js") { res.writeHead(200, { "Content-Type": "text/javascript" }); res.end(FAKE); return; }
+    if (u === "/shot.png" || u.startsWith("/_m/")) {
+      res.writeHead(200, { "Content-Type": "image/png" }); res.end(PNG); return;
+    }
+    fs.readFile(path.join(ROOT, u === "/" ? "index.html" : u), (e, d) => {
+      if (e) { res.writeHead(404); res.end("no"); return; }
+      res.writeHead(200, { "Content-Type": TYPES[path.extname(u)] || "text/plain" });
+      res.end(d);
+    });
+  });
+  await new Promise((r) => srv.listen(PORT, r));
+
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 } });
+  await ctx.addInitScript(`try{localStorage.setItem("jammy:v1",JSON.stringify({onboarded:true,firstRun:false}))}catch(e){}`);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => { if (!/TUNNEL|fonts\./.test(e.message)) errors.push(e.message); });
+
+  await page.goto(`http://localhost:${PORT}/index.html`);
+  await page.waitForTimeout(1100);
+  ok(errors.length === 0, "the app opens with no errors" + (errors[0] ? " — " + errors[0] : ""));
+
+  /* ---------------------------------------------------------- */
+  console.log("\n1. ATTACHING A PHOTO");
+
+  await page.evaluate(() => composerForm("note", null));
+  await page.waitForTimeout(250);
+
+  await page.setInputFiles("#cp-file", { name: "shot.png", mimeType: "image/png", buffer: PNG });
+  /* shrinkImage decodes, draws and re-encodes — give it the time a
+     real phone would take, but wait on the RESULT, not a guess. */
+  await page.waitForFunction(
+    () => !!document.querySelector("#cp-preview .pmedia"),
+    null, { timeout: 6000 }).catch(() => {});
+
+  const attached = await page.evaluate(() => {
+    const prev = document.querySelector("#cp-preview .pmedia img");
+    return { shown: !!prev, src: prev ? prev.getAttribute("src").slice(0, 12) : null };
+  });
+  ok(attached.shown, "the picture appears in 'How it will look'",
+     "no <img> inside the preview card — the attach pipeline dropped it");
+
+  /* ---------------------------------------------------------- */
+  console.log("\n2. POSTING IT");
+
+  await page.evaluate(() => { document.querySelector("#cp-text").value = "sound check";
+    document.querySelector("#cp-text").dispatchEvent(new Event("input", { bubbles: true })); });
+  await page.click("#cp-go");
+  await page.waitForTimeout(900);
+
+  const sent = await page.evaluate(() => ({
+    calls: window.__calls.filter((c) => /upload|add_post/.test(c)),
+    post: window.__sent.addPost || null,
+    type: window.__sent.uploadType || null,
+  }));
+
+  ok(sent.calls.some((c) => c.startsWith("upload:photo:")),
+     "the file is uploaded to storage first",
+     "calls: " + JSON.stringify(sent.calls));
+  ok(/^image\//.test(sent.type || ""),
+     `it is uploaded as an image (${sent.type})`,
+     "the bucket rejects anything whose content type is not on its list");
+  ok(sent.post && sent.post.p_media_path === "u1/posts/abc.jpg",
+     "and the stored path is written into the post row",
+     "add_post got p_media_path = " + JSON.stringify(sent.post && sent.post.p_media_path));
+
+  /* ---------------------------------------------------------- */
+  console.log("\n2b. A PHOTO THAT ARRIVES WITH NO TYPE AT ALL");
+  {
+    /*  A File picked from the library on iOS, or handed over by a
+        cloud drive, can arrive with type "". The old gate read only
+        the type, matched neither "image/" nor "video/", and told
+        somebody holding a photograph that it was not a photograph.
+
+        This CANNOT be driven through the file input: Chromium fills
+        the type in from the extension, so setInputFiles with an
+        empty mimeType still produces image/heic and the test passes
+        whether the bug is there or not. It was written that way
+        first and proved nothing. attachFile is called directly with
+        a File that really has no type. */
+    const r = await page.evaluate(async () => {
+      const bytes = await (await fetch("/shot.png")).arrayBuffer();
+      const f = new File([bytes], "IMG_4021.HEIC", {});      /* type: "" */
+      if (f.type !== "") return { skip: "browser assigned type " + f.type };
+      document.querySelector("#toast").textContent = "";
+      const m = await attachFile(f);
+      return { kind: m && m.kind, toast: document.querySelector("#toast").textContent || "" };
+    });
+    ok(!r.skip && r.kind === "photo",
+       "a photo with no content type is still taken as a photo",
+       r.skip || ("attachFile returned " + JSON.stringify(r.kind) + "; toast: " + r.toast));
+    ok(!r.skip && !/isn't a photo/i.test(r.toast),
+       "and nobody is told their photograph is not a photograph",
+       r.skip || ("toast: " + r.toast));
+  }
+
+  /* ---------------------------------------------------------- */
+  console.log("\n3. AND IT COMES BACK");
+
+  await page.evaluate(() => {
+    window.__feed = [{ id: "f9", author_id: "u5", body: "sound check", tag: "note",
+      track_id: null, media_path: "u1/posts/abc.jpg", fields: {},
+      created_at: new Date().toISOString(), like_count: 0, comment_count: 0,
+      author_name: "Sophia Saleh", author_handle: "sophia", author_city: "Boston",
+      author_photo: null, liked_by_me: false, mine: true }];
+    feedCursor = null; feedEnd = false; LIVEPOSTS = [];
+    return loadFeed();
+  });
+  await page.waitForTimeout(700);
+
+  const drawn = await page.evaluate(() => {
+    const img = document.querySelector("#feed .pmedia img");
+    if (!img) return { shown: false };
+    return { shown: true, src: img.getAttribute("src"),
+             loaded: img.complete && img.naturalWidth > 0 };
+  });
+  ok(drawn.shown, "a post with a picture draws one",
+     "no <img> in the feed card, though the row carried a media_path");
+  ok(drawn.src === "/_m/u1/posts/abc.jpg",
+     "pointed at the stored file, so it is the same picture on every device",
+     "src was " + drawn.src);
+  ok(drawn.loaded === true, "and the picture actually loads",
+     "the <img> is there but the browser could not fetch or decode it");
+
+  /* ---------------------------------------------------------- */
+  console.log("\n4. EDITING A POST THAT IS ALREADY UP");
+  {
+    /*  Stella: "you should have the option to edit posts and it
+        immediately disappeared."
+
+        The option was there and the edit was not. Save ran
+        findIndex over S.posts — the signed-out demo's array — so a
+        real post was never found, never written, never sent, and
+        renderFeed() redrew the server's unchanged copy over the
+        top. No error anywhere. */
+    await page.evaluate(() => {
+      const post = LIVEPOSTS.find(p => p.id === "f9");
+      openComposer(post);
+    });
+    await page.waitForTimeout(350);
+
+    const opened = await page.evaluate(() => {
+      const t = document.querySelector("#cp-text");
+      return { open: !!t, text: t ? t.value : null,
+               button: (document.querySelector("#cp-go") || {}).textContent };
+    });
+    ok(opened.open && opened.text === "sound check",
+       "Edit reopens the post with its own words in it",
+       JSON.stringify(opened));
+    ok(opened.button === "Save changes",
+       "and the button says Save changes, not Post to the feed");
+
+    await page.evaluate(() => {
+      const t = document.querySelector("#cp-text");
+      t.value = "sound check — moved to Thursday";
+      t.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.click("#cp-go");
+    await page.waitForTimeout(600);
+
+    const after = await page.evaluate(() => ({
+      sent: window.__sent.editPost || null,
+      shown: (document.querySelector("#feed") || {}).textContent || "",
+    }));
+
+    ok(!!after.sent, "saving sends the edit to the database",
+       "nothing reached the server — this is the bug, unchanged");
+    ok(after.sent && after.sent.patch && after.sent.patch.body === "sound check — moved to Thursday",
+       "with the new wording",
+       "server got: " + JSON.stringify(after.sent && after.sent.patch));
+    ok(after.sent && after.sent.id === "f9",
+       "against the right post");
+    ok(/moved to Thursday/.test(after.shown),
+       "and the feed shows the change rather than reverting",
+       "the feed still reads: " + after.shown.slice(0, 80));
+  }
+
+  /* ---------------------------------------------------------- */
+  console.log("\n5. TAPPING A PROFILE PICTURE");
+  {
+    /*  Stella: "when you tap a profile picture it should enlarge a
+        little like in instagram or linkedin so you can view it
+        better."
+
+        It must open ABOVE the profile, not inside the sheet the
+        profile is already using — otherwise closing the photo
+        leaves you nowhere. */
+    await page.evaluate(() => {
+      document.querySelector("#sheet").classList.remove("on");
+      openProfile("u5");
+    });
+    await page.waitForTimeout(250);
+
+    const noPhoto = await page.evaluate(() =>
+      !!document.querySelector("#sheetbody .avzoom"));
+    ok(noPhoto === false,
+       "somebody with no photo has nothing to enlarge, so nothing pretends to");
+
+    /* now one who does have a picture */
+    await page.evaluate(() => {
+      document.querySelector("#sheet").classList.remove("on");
+      window.__person = { id: "u7", name: "Hasan Oro", handle: "@hasan", city: "Boston",
+        role: "Bass", genres: ["Jazz"], bio: "Low end.", want: "", infl: "", avail: "",
+        instruments: ["Bass"], photo: "u7/avatar/h.jpg", tracks: [], tracksLoaded: true };
+      const was = window.personOr;
+      window.personOr = () => window.__person;
+      openProfile("u7");
+      window.personOr = was;
+    });
+    await page.waitForTimeout(250);
+
+    const btn = await page.evaluate(() => {
+      const b = document.querySelector("#sheetbody .avzoom");
+      return b ? { has: true, src: b.dataset.zoom } : { has: false };
+    });
+    ok(btn.has, "a profile picture is tappable when there is a real photo");
+
+    await page.click("#sheetbody .avzoom");
+    await page.waitForTimeout(220);
+
+    const zoom = await page.evaluate(() => {
+      const o = document.querySelector(".photozoom");
+      if (!o) return { open: false };
+      const img = o.querySelector("img");
+      const r = img.getBoundingClientRect();
+      return { open: true, w: Math.round(r.width),
+               sheetStillThere: document.querySelector("#sheet").classList.contains("on") };
+    });
+    ok(zoom.open, "tapping it opens the photo larger");
+    ok(zoom.w > 150, `and it is actually bigger (${zoom.w}px wide, from 64)`);
+    ok(zoom.sheetStillThere,
+       "with the profile still open underneath, so closing lands you back on it");
+
+    await page.click(".photozoom");
+    await page.waitForTimeout(200);
+    ok(await page.evaluate(() => !document.querySelector(".photozoom")),
+       "and a tap closes it again");
+  }
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  await browser.close(); srv.close();
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

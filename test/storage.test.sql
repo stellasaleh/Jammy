@@ -94,8 +94,28 @@ select pg_temp.chk('clips stay private to their conversation',
 select pg_temp.chk('profile and post media stays public, as the policy says',
   (select public from storage.buckets where id = 'jammy-media'));
 
-select pg_temp.chk('nothing larger than 25MB',
-  (select file_size_limit <= 26214400 from storage.buckets where id = 'jammy-media'));
+--  The ceiling moved in 34_bigger_uploads.sql. It was 25MB while the
+--  app told people the limit was 40, so every file between the two
+--  was accepted by the app and thrown out by the server — and three
+--  minutes of phone video is bigger than both.
+--
+--  There is still a ceiling, because unbounded uploads on a free
+--  plan is a way to lose the whole storage quota to one file.
+select pg_temp.chk('a three minute video fits',
+  (select file_size_limit >= 104857600 from storage.buckets where id = 'jammy-media'));
+select pg_temp.chk('but there is still a ceiling',
+  (select file_size_limit <= 536870912 from storage.buckets where id = 'jammy-media'));
+
+--  And the bucket for music accepts music. It listed images and
+--  video and NOT ONE audio type, so an mp3 was refused outright by
+--  a rule nothing in the app could see — which is why the only
+--  track that ever reached the radio was a video.
+select pg_temp.chk('the media bucket accepts mp3',
+  (select 'audio/mpeg' = any(allowed_mime_types) from storage.buckets where id = 'jammy-media'));
+select pg_temp.chk('and m4a, which is what a phone records',
+  (select 'audio/mp4' = any(allowed_mime_types) from storage.buckets where id = 'jammy-media'));
+select pg_temp.chk('and still accepts .mov, which is what a phone films',
+  (select 'video/quicktime' = any(allowed_mime_types) from storage.buckets where id = 'jammy-media'));
 
 -- ------------------------------------------------------------
 --  Report

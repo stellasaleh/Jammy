@@ -124,7 +124,12 @@ window.__api = {
           like: () => ok([{like_count:1}]), likers: () => ok([]), post: () => ok({}),
           upload: () => { log("feed.upload"); return maybe("mediaUpload","u1/x.jpg"); },
           mediaUrl: p => p ? "/_m/"+p : null,
-          remove: (id) => { log("feed.remove:"+id); return ok(null); } },
+          remove: (id) => { log("feed.remove:"+id); return ok(null); },
+          /*  Editing a post. There was no server function for this at
+              all until 36_edit_post.sql — the composer's save wrote
+              into the signed-out demo's array, so a real post's edit
+              went nowhere and vanished on the next redraw. */
+          edit: (id, patch) => { log("feed.edit:"+id); return maybe("editPost", true); } },
   bands: { mine: () => maybe("bands", POP ? bands : []),
            roster: () => ok(POP ? roster : []), schedule: () => ok([]),
            create: (f) => { log("band.create:"+f.name);

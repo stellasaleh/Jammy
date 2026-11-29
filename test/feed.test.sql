@@ -398,6 +398,76 @@ begin
 end $$;
 
 -- ------------------------------------------------------------
+--  Editing a post (36_edit_post.sql)
+--
+--  The app offered Edit and had nowhere to send it: the save wrote
+--  into the signed-out demo's array, so a real post's edit vanished
+--  on the next redraw. These checks are about the server half —
+--  that an edit lands, that it lands only for the author, and that
+--  it cannot quietly become a different post.
+-- ------------------------------------------------------------
+do $$
+declare a uuid := current_setting('test.ana')::uuid;
+        b uuid := current_setting('test.bo')::uuid;
+        pid uuid; n int; txt text; med text; who uuid; ed timestamptz;
+begin
+  perform pg_temp.be(a);
+  pid := add_post('first wording', 'note', '{}'::jsonb, a::text||'/posts/p.jpg', null, null);
+
+  --  the author can change the words
+  begin
+    perform edit_post(pid, 'second wording', '{"venue":"O''Brien''s"}'::jsonb, null);
+    select body, media_path, author_id, edited_at into txt, med, who, ed
+      from posts where id = pid;
+    perform pg_temp.chk('the author can edit their own post', txt = 'second wording', txt);
+    perform pg_temp.chk('and the edit is marked as one', ed is not null);
+    perform pg_temp.chk('the picture is NOT swapped out from under the replies',
+      med = a::text||'/posts/p.jpg', coalesce(med,'(null)'));
+    perform pg_temp.chk('and the author does not change', who = a);
+  exception when others then
+    perform pg_temp.chk('the author can edit their own post', false, SQLERRM);
+  end;
+
+  --  the fields come along
+  select count(*) into n from posts
+   where id = pid and fields->>'venue' = 'O''Brien''s';
+  perform pg_temp.chk('the fields are saved with it', n = 1);
+
+  --  somebody else cannot
+  perform pg_temp.be(b);
+  begin
+    perform edit_post(pid, 'bo was here', '{}'::jsonb, null);
+    perform pg_temp.chk('nobody can edit somebody else''s post', false,
+      'Bo rewrote Ana''s post');
+  exception when others then
+    perform pg_temp.chk('nobody can edit somebody else''s post', true);
+  end;
+  select body into txt from posts where id = pid;
+  perform pg_temp.chk('and the words are untouched by the attempt',
+    txt = 'second wording', txt);
+
+  --  an empty post is not a post
+  perform pg_temp.be(a);
+  begin
+    perform edit_post(pid, '   ', '{}'::jsonb, null);
+    perform pg_temp.chk('an edit cannot empty a post', false, 'it saved an empty post');
+  exception when others then
+    perform pg_temp.chk('an edit cannot empty a post', true);
+  end;
+
+  --  A banned account cannot edit either. That is NOT checked here,
+  --  and the attempt to check it is why this file failed once: these
+  --  tests run as an ordinary member, and an ordinary member cannot
+  --  write is_banned — 23_columns.sql deliberately withholds that
+  --  column so nobody can lift their own ban. Setting it to prove a
+  --  point would have meant running this file as the owner, which
+  --  would bypass every rule the rest of it is probing.
+  --
+  --  The check itself lives in edit_post() and is read straight out
+  --  of the function's source by app.test.js.
+end $$;
+
+-- ------------------------------------------------------------
 --  Results
 -- ------------------------------------------------------------
 \pset tuples_only off

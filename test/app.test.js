@@ -123,7 +123,9 @@ function makeAPI(opts = {}) {
     feed: {
       upload: async (blob, kind) => { log.push("upload:" + kind); return opts.uploadFails ? err(opts.uploadFails) : { data: "u1/posts/x.jpg", error: null }; },
       mediaUrl: (p) => p ? "https://files.example/" + p : null,
-      remove: async (id) => { log.push("deletePost:" + id); return opts.deletePostFails ? err(opts.deletePostFails) : { data: null, error: null }; }, posts: async (before, n, beforeId) => { log.push("feedPage:" + (before ? "more" : "first")); return { data: opts.feed || [], error: null }; }, comments: async () => ({ data: [], error: null }), comment: async () => ({ data: {}, error: null }), deleteComment: async () => ({ data: {}, error: null }), subscribeComments: () => ({}), unsubscribe: () => {}, like: async () => ({ data: {}, error: null }), likers: async () => ({ data: [], error: null }), post: async () => ({ data: {}, error: null }) },
+      remove: async (id) => { log.push("deletePost:" + id); return opts.deletePostFails ? err(opts.deletePostFails) : { data: null, error: null }; }, posts: async (before, n, beforeId) => { log.push("feedPage:" + (before ? "more" : "first")); return { data: opts.feed || [], error: null }; }, comments: async () => ({ data: [], error: null }), comment: async () => ({ data: {}, error: null }), deleteComment: async () => ({ data: {}, error: null }), subscribeComments: () => ({}), unsubscribe: () => {}, like: async () => ({ data: {}, error: null }), likers: async () => ({ data: [], error: null }), post: async () => ({ data: {}, error: null }),
+      /* the real one writes, so this one records what it was asked to write */
+      edit: async (id, patch) => { log.push("editPost:" + id + ":" + (patch && patch.body)); return opts.editPostFails ? err(opts.editPostFails) : { data: true, error: null }; } },
     bands: {
       mine: async () => { log.push("myBands"); return { data: opts.bands || [], error: null }; },
       roster: async (b) => { log.push("roster:" + b); return { data: opts.roster || [], error: null }; },
@@ -1458,6 +1460,53 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(t1 && /audio file/i.test(t1.textContent), "it asks for one instead");
   }
 
+  console.log("\n48c. NO BAND CALLED \"BAND\"");
+  {
+    /*  Sophia had one sitting in her messages. There was no band:
+        a band row had been deleted and nothing in the database
+        connected it to its conversation, so the chat survived with
+        everyone still in it. my_conversations() left joins bands,
+        got null for the name, and the list printed its fallback:
+
+            <b>${r.band_name || "Band"}</b>
+
+        A band called "Band" — impossible to leave, because "Leave
+        this band" lives on a band page that no longer existed.
+
+        35_ghost_band_chats.sql clears them and adds the missing
+        foreign key. This is the other half: the screen should not
+        need a migration to stop naming something after a word in
+        the source code. */
+    const { w } = await boot(true, signedIn({
+      convos: [
+        { conversation_id: "c1", kind: "band", band_id: "b1", band_name: "The Flamingos",
+          last_body: "see you Tuesday", unread: 0, last_at: new Date().toISOString() },
+        { conversation_id: "c2", kind: "band", band_id: "bGONE", band_name: null,
+          last_body: "", unread: 0, last_at: new Date().toISOString() },
+      ],
+    }));
+    await wait(320);
+    w.__peek("renderChats()");
+    await wait(80);
+
+    /*  Read the NAMES, not the panel's text. A first attempt matched
+        /\bBand\b/ against textContent and passed with the bug still
+        in, because the name runs straight into the next line —
+        "BandNo messages yet" — and there is no word boundary
+        between "d" and "N". A test that cannot fail is worse than
+        no test. */
+    const names = [...w.document.querySelectorAll("#chats .crow .t b")]
+                    .map((n) => n.textContent.trim());
+    ok(names.includes("The Flamingos"), "a real band chat is listed",
+       "names: " + JSON.stringify(names));
+    ok(!names.includes("Band"),
+       "and a chat whose band no longer exists is not listed as \"Band\"",
+       "names: " + JSON.stringify(names));
+    ok(names.length === 1,
+       "it is gone from the list entirely, not just renamed",
+       "names: " + JSON.stringify(names));
+  }
+
   console.log("\n49b. THE RADIO IS AUDIO — a video goes up as a post");
   {
     /*  Stella: "videos should only be able to be uploaded on your
@@ -1634,6 +1683,37 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
        "a track under fifteen seconds counts when nearly all of it was heard");
     ok(/play_dedupe/.test(roll),
        "and one play per person per track per day still holds the chart together");
+  }
+
+  console.log("\n49c. THE EDIT FACADE AND THE SERVER AGREE");
+  {
+    /*  The browser test proves the app calls JammyAPI.feed.edit and
+        that the feed shows the result. It cannot prove api.js then
+        sends the right RPC, because it replaces api.js with a fake.
+        This reads the real source.
+
+        And the rules about what an edit may NOT touch live in the
+        migration, so they are checked where they are written. */
+    const apiSrc = fs.readFileSync(APP.replace(/index\.html$/, "api.js"), "utf8");
+    const sqlDir = APP.replace(/www\/index\.html$/, "backend/");
+    const mig = fs.readFileSync(sqlDir + "36_edit_post.sql", "utf8");
+
+    const call = (apiSrc.match(/edit:\s*\(postId[\s\S]{0,420}/) || [""])[0];
+    ok(/sb\.rpc\("edit_post"/.test(call),
+       "api.js edits through the edit_post function, not a bare table update");
+    ["p_id", "p_body", "p_fields", "p_track_id"].forEach((a) =>
+      ok(call.includes(a), `and passes ${a}`));
+
+    ok(/create or replace function edit_post/.test(mig),
+       "the server has an edit_post to call");
+    ok(/owner <> me/.test(mig),
+       "which refuses to edit somebody else's post");
+    /*  The update statement must not mention any of these. A post
+        that can swap its own picture after people have replied is a
+        different post wearing the same comments. */
+    const upd = (mig.match(/update posts[\s\S]*?where id = p_id;/) || [""])[0];
+    ["author_id", "media_path", "band_id", "created_at"].forEach((c) =>
+      ok(!upd.includes(c), `and cannot change a post's ${c}`));
   }
 
   console.log("\n52d. HOW BIG A FILE MAY BE, SAID ONCE");

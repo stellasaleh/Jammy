@@ -89,6 +89,25 @@ input:-webkit-autofill,input:-webkit-autofill:focus{
 }
 /* date and time pickers render their own icon, dark-on-dark by default */
 input[type="date"],input[type="time"]{color-scheme:inherit}
+/*  Tap a profile picture to see it properly. Above the sheet, which
+    is where the picture itself lives, so the profile stays put
+    underneath instead of being replaced by its own photo. */
+.photozoom{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.86);padding:max(24px,env(safe-area-inset-left,0px));
+  animation:pzin .14s ease-out}
+@keyframes pzin{from{opacity:0}to{opacity:1}}
+/*  width, not max-width. "Enlarge" has to mean enlarge: a stored
+    avatar can be a few hundred pixels, and with max-width alone a
+    small one opened at its own size — the same size it was on the
+    profile — so tapping appeared to do nothing but dim the screen.
+    max-height keeps a tall photo on the screen and height:auto
+    keeps both in proportion. */
+.photozoom img{width:min(92vw,520px);max-height:80vh;height:auto;
+  border-radius:18px;object-fit:contain;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+.pzclose{position:absolute;top:max(14px,env(safe-area-inset-top,0px));right:16px;
+  width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;
+  background:rgba(255,255,255,.16);color:#fff;font-size:17px;line-height:1}
+.avzoom{padding:0;border:0;background:none;cursor:zoom-in;display:block;border-radius:50%}
 input[type="file"]{color:var(--dim);-webkit-text-fill-color:var(--dim)}
 :focus-visible{outline:2px solid var(--mag);outline-offset:2px}
 h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;letter-spacing:-.02em;margin:0}
@@ -1270,6 +1289,54 @@ function avatarOf(p){
   const src=photoSrc(p.photo||p.photo_path);
   return src?photoOver(src,base):base;
 }
+/*  Tap a profile picture and see it properly.
+
+    Stella: "when you tap a profile picture it should enlarge a
+    little like in instagram or linkedin so you can view it better."
+
+    An overlay of its own rather than the sheet, because the picture
+    at the top of a profile IS inside the sheet — reusing it would
+    replace the profile behind the photo and closing would land you
+    nowhere. This sits above everything, closes on a tap anywhere or
+    Escape, and puts focus back where it came from.
+
+    Only offered when there is a real photograph. Blowing up
+    generated initials shows nobody anything, and a control that
+    does nothing useful teaches people not to trust the ones that
+    do. */
+function enlargePhoto(src,label){
+  if(!src)return;
+  const prev=document.activeElement;
+  const o=document.createElement("div");
+  o.className="photozoom";
+  o.setAttribute("role","dialog");
+  o.setAttribute("aria-modal","true");
+  o.setAttribute("aria-label",label?("Photo of "+label):"Photo");
+  o.innerHTML=`<img src="${esc(src)}" alt="${esc(label||"Profile photo")}">
+    <button class="pzclose" aria-label="Close photo">✕</button>`;
+  const close=()=>{
+    o.remove();
+    document.removeEventListener("keydown",key);
+    if(prev&&prev.focus)try{prev.focus()}catch(e){}
+  };
+  const key=e=>{if(e.key==="Escape"){e.stopPropagation();close()}};
+  o.onclick=close;
+  document.addEventListener("keydown",key);
+  document.body.appendChild(o);
+  const btn=o.querySelector(".pzclose");
+  if(btn)btn.focus();
+}
+/*  The picture at the top of a profile, wrapped so it can be tapped.
+    Hands back the plain avatar untouched when there is no photo. */
+function zoomableAvatar(p,px){
+  const inner=avatarOf(p);
+  const src=photoSrc(p&&(p.photo||p.photo_path));
+  const size=px||64;
+  if(!src)return `<div class="av" style="width:${size}px;height:${size}px">${inner}</div>`;
+  return `<button class="av avzoom" style="width:${size}px;height:${size}px"
+    data-zoom="${esc(src)}" data-zoomname="${esc((p&&p.name)||"")}"
+    aria-label="See ${esc((p&&p.name)||"this")}'s photo larger">${inner}</button>`;
+}
 function meAvatar(px){
   const src=photoSrc(S.me.photo);
   if(src)return photoOver(src,art(hash((S.me.name||"You")+"me"),initials(S.me.name||"You"),{k:"a"}));
@@ -1927,7 +1994,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28m";
+const BUILD="2026-11-28n";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2203,7 +2270,14 @@ function dayPhrase(iso){
   if(days<0)return Math.abs(days)+" days ago";
   if(days<7)return DOW[d.getDay()];
   if(days<14)return "Next "+DOW[d.getDay()];
-  return d.toLocaleDateString(undefined,{month:"short",day:"numeric"});
+  /*  The year, once a date is far enough out to need it. Gigs could
+      only ever be entered for the coming week before the date
+      picker went in, so "Mar 14" was never ambiguous. Now it can
+      be. */
+  return d.toLocaleDateString(undefined,
+    d.getFullYear()===now.getFullYear()
+      ? {month:"short",day:"numeric"}
+      : {month:"short",day:"numeric",year:"numeric"});
 }
 function whenPhrase(iso){
   const w=dayPhrase(iso);
@@ -2689,6 +2763,11 @@ function dbRowToPost(r){
     liked:!!r.liked_by_me,
     media:serverMedia(r.media_path),
     mine:!!r.mine,
+    /*  A post changed after people have read it says so. edited_at
+        arrives from 36_edit_post.sql; a database that has not had
+        that migration run simply does not send it, and nothing
+        here breaks — the post just does not claim to be edited. */
+    edited:!!r.edited_at,
     /*  The band this post speaks as, if any.
 
         feed_page() hands these back from 28_band_voice.sql. A
@@ -3631,6 +3710,38 @@ function composerForm(kind,editing){
     }
 
     if(editing){
+      /*  A real post lives on the server, not in S.posts.
+
+          This branch used to do one thing: findIndex in S.posts,
+          which is the signed-out demo's array. A post from the
+          database is in LIVEPOSTS and is not in it, so the index
+          came back -1, nothing was written, nothing was sent, and
+          renderFeed() redrew from the server's unchanged copy. The
+          edit vanished the moment it was made, with no error —
+          which is exactly what Stella saw.
+
+          The picture is deliberately not editable: swapping the
+          photo on a post people have already replied to makes a
+          different post wearing the same comments. Delete and
+          repost does that honestly, and takes the replies with it. */
+      if(LIVE&&editing.server){
+        const go=$("#cp-go");go.disabled=true;go.textContent="Saving…";
+        const r=await DB.editPost(editing.id,{body:d.txt,fields:d.fields,
+          trackId:(myTracks[d.trk]||{}).id||null});
+        go.disabled=false;go.textContent="Save changes";
+        if(r.error)return toast(authMessage(r.error));
+        /*  Show the change straight away, then let the server have
+            the last word — so a failed reload cannot leave the old
+            wording on screen as though the edit never happened. */
+        const at=LIVEPOSTS.findIndex(p=>p.id===editing.id);
+        if(at>=0)LIVEPOSTS[at]=Object.assign({},LIVEPOSTS[at],
+          {txt:d.txt,fields:d.fields,edited:true});
+        $("#sheet").classList.remove("on");renderFeed();renderYou();
+        toast("Post updated");
+        feedCursor=null;feedCursorId=null;feedEnd=false;
+        loadFeed();
+        return;
+      }
       const i=S.posts.findIndex(p=>p.id===editing.id);
       if(i>=0)S.posts[i]=Object.assign({},S.posts[i],
         {txt:d.txt,fields:d.fields,trk:d.trk,media:media,edited:true});
@@ -4861,7 +4972,24 @@ function renderChats(){
      for the signed-out demo only: showing them to someone with a real
      account would be a lie about who they play with. */
   if(LIVE){
-    const liveBands=LIVECONVOS.filter(r=>r.kind==="band");
+    /*  A band chat with no band is not a band chat.
+
+        Sophia had one called "Band" sitting in her messages. There
+        was no band: the band row had been deleted and nothing
+        connected the two, so its conversation survived with every
+        member still in it. my_conversations() left joins bands,
+        got null for the name, and this list printed its fallback
+        word — a band called "Band", impossible to leave, because
+        "Leave this band" lives on a band page that no longer
+        existed.
+
+        35_ghost_band_chats.sql deletes those and adds the missing
+        foreign key. This line is the other half: it is what she
+        actually sees, and it should not need a migration to stop
+        naming something after a word in the source code. A row
+        that cannot say what band it is does not belong in a list
+        of bands. */
+    const liveBands=LIVECONVOS.filter(r=>r.kind==="band"&&String(r.band_name||"").trim());
     if(!liveBands.length){
       c.appendChild(el("div","empty",`<h3>No bands yet</h3><p>Start one from your profile, or ask to join one from a gig. Every band gets its own group chat, and it shows up here.</p>`));
     }else{
@@ -4879,7 +5007,7 @@ function renderChats(){
             than another migration. */
         const bb=BANDBY[r.band_id]||{id:r.band_id,name:r.band_name};
         row.innerHTML=`<div class="av" style="width:52px;height:52px">${bandAvatarHTML(bb)}</div>
-          <div class="t"><b>${esc(r.band_name||"Band")}</b><span>${esc(r.last_body||"No messages yet")}</span></div>
+          <div class="t"><b>${esc(r.band_name)}</b><span>${esc(r.last_body||"No messages yet")}</span></div>
           <div class="r">${r.unread?'<span class="u">'+r.unread+'</span>':""}</div>`;
         row.onclick=()=>openChat(r.band_id,true);
         c.appendChild(row);
@@ -4957,8 +5085,15 @@ function openChat(id,band){
     loadThread(id,!!band);
     if(band){
       const r=LIVECONVOS.find(x=>x.band_id===id);
-      $("#ch-av").innerHTML=`<span class="ph">${esc(initials((r&&r.band_name)||"Band"))}</span>`;
-      $("#ch-name").textContent=(r&&r.band_name)||"Band";
+      /*  my_conversations() carries the name; my_bands() carries the
+          picture and also a name. Ask both before falling back to a
+          word — "Band" at the top of a chat looks exactly like a
+          band called Band, which is what Sophia spent an afternoon
+          trying to get rid of. */
+      const known=BANDBY[id]||{};
+      const bname=(r&&r.band_name)||known.name||"";
+      $("#ch-av").innerHTML=bandAvatarHTML(Object.assign({id:id,name:bname||"?"},known));
+      $("#ch-name").textContent=bname||"This band";
       $("#ch-sub").textContent="Band chat";
       msgShown=MSG_WINDOW;renderMsgs();
       stopClip();if(rec.mr)cancelRecording();
@@ -5201,7 +5336,7 @@ function openProfile(id){
   const b=$("#sheetbody");
   b.innerHTML=`<div class="grabber"></div>
     <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
-      <div class="av" style="width:64px;height:64px">${avatarOf(p)}</div>
+      ${zoomableAvatar(p,64)}
       <div style="flex:1;min-width:0"><h2 style="font-size:22px">${esc(p.name)}</h2>
         <div style="color:var(--mag);font-weight:600;font-size:14px">${esc(p.role)}</div>
         <div class="dimtext" style="font-size:13px">${esc([p.city,p.handle].filter(Boolean).join(" · "))}</div></div>
@@ -6648,25 +6783,51 @@ function cropImage(file,outSize,quality){
   });
 }
 
-function shrinkImage(file,maxSide,quality){
-  return new Promise((res,rej)=>{
-    const r=new FileReader();
-    r.onerror=()=>rej(new Error("read"));
-    r.onload=()=>{
-      const img=new Image();
-      img.onerror=()=>rej(new Error("decode"));
-      img.onload=()=>{
-        const scale=Math.min(1,maxSide/Math.max(img.width,img.height));
-        const w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale));
-        const c=document.createElement("canvas");c.width=w;c.height=h;
-        c.getContext("2d").drawImage(img,0,0,w,h);
-        c.toBlob(b=>b?res({blob:b,w,h,url:c.toDataURL("image/jpeg",0.5)}):rej(new Error("encode")),
-                 "image/jpeg",quality||0.82);
-      };
-      img.src=r.result;
-    };
-    r.readAsDataURL(file);
-  });
+/*  Shrink a photo for posting.
+
+    Two things changed here, both of which cost somebody a picture.
+
+    FileReader.readAsDataURL turned a 5 MB photo into a 7 MB base64
+    string and assigned it to img.src. That works on a laptop and is
+    a real way to run a phone out of memory, and when it fails it
+    fails as a decode error with nothing to say for itself.
+    createObjectURL hands the browser the bytes it already has.
+
+    And ORIENTATION. A photo taken holding the phone upright is
+    stored landscape with an EXIF flag saying "turn this". Drawing
+    it to a canvas throws the flag away, so every portrait photo
+    went up on its side. createImageBitmap with imageOrientation
+    "from-image" applies it; browsers without it get the img path,
+    where modern engines honour the flag themselves. */
+async function shrinkImage(file,maxSide,quality){
+  let src=null,url=null;
+  try{
+    if(window.createImageBitmap){
+      try{ src=await createImageBitmap(file,{imageOrientation:"from-image"}); }
+      catch(e){ src=null; }   /* unsupported option, or a format it won't take */
+    }
+    if(!src){
+      url=URL.createObjectURL(file);
+      src=await new Promise((res,rej)=>{
+        const img=new Image();
+        img.onload=()=>res(img);
+        img.onerror=()=>rej(new Error("decode"));
+        img.src=url;
+      });
+    }
+    const iw=src.width||src.naturalWidth, ih=src.height||src.naturalHeight;
+    if(!iw||!ih)throw new Error("decode");
+    const scale=Math.min(1,maxSide/Math.max(iw,ih));
+    const w=Math.max(1,Math.round(iw*scale)),h=Math.max(1,Math.round(ih*scale));
+    const c=document.createElement("canvas");c.width=w;c.height=h;
+    c.getContext("2d").drawImage(src,0,0,w,h);
+    const blob=await new Promise((res,rej)=>
+      c.toBlob(b=>b?res(b):rej(new Error("encode")),"image/jpeg",quality||0.82));
+    return {blob,w,h,url:c.toDataURL("image/jpeg",0.5)};
+  }finally{
+    if(url){try{URL.revokeObjectURL(url)}catch(e){}}
+    if(src&&src.close){try{src.close()}catch(e){}}
+  }
 }
 
 /* grab a frame so a video has something to show before you tap it */
@@ -6694,12 +6855,39 @@ function videoPoster(file){
   });
 }
 
+/*  What kind of file is this?
+
+    file.type is the obvious answer and it is EMPTY often enough to
+    matter. A photo picked from the library on iOS, a file arriving
+    from a cloud drive, anything the browser does not recognise —
+    all of them hand over a File with type "". The old code read
+    only the type, found neither "image/" nor "video/", and said
+    "That file isn't a photo or a video" about somebody's photo.
+
+    So: believe the type when there is one, and fall back to the
+    name when there is not. */
+const IMG_EXT=["jpg","jpeg","png","gif","webp","heic","heif","avif","bmp","tif","tiff"];
+const VID_EXT=["mp4","mov","m4v","webm","avi","mkv","3gp","qt"];
+function fileKind(file){
+  const t=String(file&&file.type||"").toLowerCase();
+  if(/^image\//.test(t))return "photo";
+  if(/^video\//.test(t))return "video";
+  const ext=String(file&&file.name||"").split(".").pop().toLowerCase();
+  if(IMG_EXT.includes(ext))return "photo";
+  if(VID_EXT.includes(ext))return "video";
+  return null;
+}
 async function attachFile(file){
   if(!file)return null;
-  const isVid=/^video\//.test(file.type), isImg=/^image\//.test(file.type);
-  if(!isVid&&!isImg){toast("That file isn't a photo or a video");return null}
+  const kind=fileKind(file);
+  if(!kind){
+    toast(file.name?`Jammy can't tell what ${file.name} is — try a JPEG, PNG or MP4`
+                   :"That file isn't a photo or a video");
+    return null;
+  }
+  const isImg=kind==="photo";
   if(isImg&&file.size>MAX_IMG){toast("That photo is over 10 MB — try a smaller one");return null}
-  if(isVid&&file.size>MAX_VID){toast("That video is over 60 MB — trim it first");return null}
+  if(!isImg&&file.size>MAX_VID){toast("That video is over 60 MB — trim it first");return null}
   const id="pm"+Date.now()+Math.floor(Math.random()*999);
   try{
     if(isImg){
@@ -6711,7 +6899,19 @@ async function attachFile(file){
     await clipPut(id,file);
     return {id,kind:"video",poster:pos?pos.url:null,dur:pos?pos.dur:0,
             w:pos?pos.w:640,h:pos?pos.h:360,size:file.size};
-  }catch(e){toast("Couldn't read that file");return null}
+  }catch(e){
+    /*  "Couldn't read that file" told somebody holding a photo that
+        the app had failed and nothing about what to do. The two
+        things that actually go wrong here are worth naming. */
+    const ext=String(file.name||"").split(".").pop().toLowerCase();
+    if(String(e&&e.message)==="decode"&&(ext==="heic"||ext==="heif"))
+      toast("This browser can't open HEIC photos — in Settings › Camera, set Formats to Most Compatible, or share the photo as a JPEG");
+    else if(String(e&&e.message)==="decode")
+      toast("That picture couldn't be opened — it may be damaged or an unusual format");
+    else
+      toast("Couldn't read that file — try attaching it again");
+    return null;
+  }
 }
 
 function mediaBlock(m){
@@ -8179,6 +8379,11 @@ const DB = {
      down this object and handle the signed-out demo too — do not add second
      copies here, because the later key silently wins. */
   deletePost(id){ return JammyAPI.feed.remove(id); },
+  /*  Editing a post you already made. There was no route from the
+      composer to the server for this: the save wrote into S.posts,
+      which is the signed-out demo's array, so a real post's edit
+      went nowhere and disappeared on the next redraw. */
+  editPost(id, patch){ return JammyAPI.feed.edit(id, patch); },
 
   /* ---- jam clips ---- */
   sendClip(convoId,blob,meta){ return JammyAPI.clips.send(convoId,blob,meta); },
@@ -8332,6 +8537,16 @@ function rowToArtist(r){
     replies:["(live reply)"], likesYou:false, lat:null, lng:null
   };
 }
+
+/*  One listener for every zoomable avatar in the app, wherever it
+    is drawn and whenever it is redrawn. Binding per element meant
+    the ones inside sheets lost their handler on every repaint. */
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("[data-zoom]");
+  if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  enlargePhoto(b.dataset.zoom,b.dataset.zoomname);
+},true);
 
 function renderAll(){renderFeed();refreshDiscover();renderRadio();renderChats();renderYou();updateBadge();paintBell()}
 

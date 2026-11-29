@@ -681,6 +681,24 @@
 
     remove: (postId) =>
       call(() => sb.from("posts").delete().eq("id", postId)),
+
+    /*  Changing a post you have already made.
+
+        There was nothing here at all, and the composer's save
+        wrote into the demo's local array instead — so editing a
+        real post appeared to work and vanished on the next redraw.
+
+        An RPC rather than an update through the table, because the
+        rules about what an edit may touch (not the author, not the
+        picture, not the band it speaks for) belong in one place on
+        the server. See 36_edit_post.sql. */
+    edit: (postId, { body, fields, trackId } = {}) =>
+      call(() => sb.rpc("edit_post", {
+        p_id: postId,
+        p_body: body || "",
+        p_fields: fields || {},
+        p_track_id: trackId || null,
+      })),
     like: (postId, on) =>
       call(async () => {
         const me = await uid();
