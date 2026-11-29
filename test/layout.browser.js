@@ -199,6 +199,111 @@ const overlaps = (a, b, slack = 2) =>
     ok(bad.length === 0,
        "no file input is display:none, which Safari refuses to open",
        "unreachable: " + bad.join(", "));
+
+    /*  Inputs BUILT IN JAVASCRIPT count too.
+
+        The scan above walks the page, so it only ever sees inputs
+        that live in the markup. pickBandPhoto() makes its own,
+        appends it and clicks it — and it set .hidden, the very
+        thing this test exists to forbid, written hours after the
+        markup was fixed. Sophia pressed "Add band photo" and
+        nothing happened.
+
+        So: let it build the input, and look at what it built
+        before it is clicked. */
+    const made = await page.evaluate(() => {
+      const found = [];
+      const realAppend = document.body.appendChild.bind(document.body);
+      const realClick = HTMLInputElement.prototype.click;
+      /* stop the picker actually opening, and record what was made */
+      HTMLInputElement.prototype.click = function () {
+        if (this.type === "file") {
+          const cs = getComputedStyle(this);
+          found.push({ hidden: this.hidden, display: cs.display,
+                       cls: this.className || "" });
+          return;
+        }
+        return realClick.apply(this, arguments);
+      };
+      try {
+        pickBandPhoto({ id: "band1", name: "The Flamingos" });
+      } catch (e) {
+        found.push({ threw: e.message });
+      }
+      HTMLInputElement.prototype.click = realClick;
+      return found;
+    });
+    ok(made.length === 1, "the band photo button builds a file input",
+       JSON.stringify(made));
+    ok(made.length === 1 && !made[0].hidden && made[0].display !== "none",
+       "and that one can be opened too",
+       JSON.stringify(made[0]));
+  }
+
+  /* ------------------------------------------------------------
+     RUNNING AN OLD COPY
+
+     This is the bug behind several other bugs. index.html IS the
+     app, and the manifest asks iPhones to install it to the home
+     screen, where iOS serves a cached copy for days with no
+     address bar and no pull-to-refresh.
+
+     Sophia reported the band name covering the logo, and "Add
+     photo" doing nothing, after both were fixed, tested, proved
+     and pushed. She was looking at old code and neither of us
+     could tell.
+
+     So the app asks the server for its own file and compares the
+     build it finds with the build it is running.
+     ------------------------------------------------------------ */
+  console.log("\n5b. THE APP NOTICES WHEN IT IS OUT OF DATE");
+  {
+    /* pretend the server has a newer file than this page */
+    const saw = await page.evaluate(async () => {
+      const realFetch = window.fetch;
+      window.fetch = async (u, o) => {
+        if (String(u).includes("index.html"))
+          return { ok: true, text: async () => 'const BUILD="9999-01-01z";' };
+        return realFetch(u, o);
+      };
+      await checkForUpdate();
+      window.fetch = realFetch;
+      const bar = document.getElementById("updbar");
+      return { shown: !!bar, text: bar ? bar.textContent : "" };
+    });
+    ok(saw.shown, "a newer build on the server is noticed", saw.text);
+    ok(/9999-01-01z/.test(saw.text), "and the bar names it", saw.text);
+
+    /* The reload must go to a DIFFERENT url, or iOS serves the same
+       cached file that caused the problem. Read where the button
+       points rather than pressing it: location.replace cannot be
+       stubbed, so clicking really navigates and the test learns
+       nothing before the page is gone. */
+    const target = await page.evaluate(() => {
+      const b = document.querySelector("#updbar .updgo");
+      return b ? b.dataset.href : null;
+    });
+    ok(target && /\?v=/.test(target),
+       "and reloading asks for a url the cache has never seen",
+       "went to: " + target);
+
+    await page.evaluate(() => { const b = document.getElementById("updbar"); if (b) b.remove(); });
+  }
+
+  console.log("\n5c. AND SAYS NOTHING WHEN IT IS CURRENT");
+  {
+    const quiet = await page.evaluate(async () => {
+      const realFetch = window.fetch;
+      window.fetch = async (u, o) => {
+        if (String(u).includes("index.html"))
+          return { ok: true, text: async () => 'const BUILD="' + BUILD + '";' };
+        return realFetch(u, o);
+      };
+      await checkForUpdate();
+      window.fetch = realFetch;
+      return !document.getElementById("updbar");
+    });
+    ok(quiet, "the same build raises nothing — no nagging on every launch");
   }
 
   console.log("\n6. THE BAND'S NAME DOES NOT COVER THE BAND'S PICTURE");

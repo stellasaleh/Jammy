@@ -889,6 +889,16 @@ button.bavbig,button.avbig{cursor:pointer}
 /* the photo sits exactly over the artwork behind it */
 .avstack{position:relative;display:block;width:100%;height:100%}
 .avstack>svg,.avstack>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* "You are running an old copy" — the one message that must be
+   readable over anything else on the screen. */
+.updbar{position:fixed;left:0;right:0;z-index:120;display:flex;align-items:center;gap:10px;
+  bottom:calc(68px + env(safe-area-inset-bottom,0px));
+  margin:0 max(10px,env(safe-area-inset-left,0px)) 0 max(10px,env(safe-area-inset-right,0px));
+  padding:11px 13px;border-radius:14px;background:var(--mag);color:#fff;
+  font-size:13px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.updbar span{flex:1;min-width:0}
+.updbar .updgo{flex:none;border:0;border-radius:999px;padding:7px 15px;font:inherit;
+  font-weight:700;background:#fff;color:var(--mag);cursor:pointer}
 .vfile{position:absolute;width:1px;height:1px;padding:0;margin:-1px;
   overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);border:0;white-space:nowrap}
 .grabber{width:100%;height:22px;margin:0 auto 8px;cursor:grab;touch-action:none;
@@ -1736,7 +1746,28 @@ async function loadBands(){
   if(!LIVE)return;
   const r=await DB.myBands();
   if(r.error)return;
-  LIVEBANDS=(r.data||[]).map(bandFromRow);
+
+  /*  An empty answer does not mean you have no bands.
+
+      This replaced LIVEBANDS and S.joined with whatever came back,
+      so one reply carrying nothing — a call that resolved with no
+      rows and no error — emptied them and the band vanished from
+      the app. Stella saw exactly that: "her band was removed".
+
+      It is the same shape as the bug that silently un-blocked
+      people, and the two mistakes are not equally bad. Keeping a
+      band that has really gone leaves a stale row that the next
+      good answer corrects. Dropping one that is real takes away
+      somebody's band, their group chat and their roster with no
+      explanation.
+
+      A reply with anything in it is still trusted completely, so
+      leaving a band on another device still syncs here. */
+  const rows=r.data||[];
+  if(!rows.length&&LIVEBANDS.length){
+    return;   /* keep what we have and wait for a real answer */
+  }
+  LIVEBANDS=rows.map(bandFromRow);
   S.joined=LIVEBANDS.map(b=>b.id);
   save();
   if(document.querySelector("#bandlist.on"))openBandList();
@@ -1896,7 +1927,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28c";
+const BUILD="2026-11-28d";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -1923,6 +1954,62 @@ async function loadMyBands(force){
   /* only redraw if something actually arrived, so this does not
      fight with whatever the person is doing on screen */
   if(changed){renderChats();renderFeed()}
+}
+
+/*  Am I an old copy of this app?
+
+    This is the bug behind the bugs. index.html IS the app, and
+    manifest.webmanifest asks iPhones to install it to the home
+    screen as a standalone app. In standalone mode there is no
+    address bar, no pull-to-refresh, and iOS will happily serve a
+    cached copy for days. So a tester presses the icon, gets code
+    from last week, and reports a bug that was fixed on Saturday —
+    which is exactly what happened to Sophia twice over: the band
+    name sat on the logo and "Add photo" did nothing, both of them
+    already fixed and pushed.
+
+    No amount of care at this end fixes that. The app has to notice
+    for itself.
+
+    So: ask the server for this very file, with the cache bypassed,
+    and read the BUILD out of it. If it differs from the BUILD that
+    is running, this page is stale and says so. The reload goes to a
+    DIFFERENT url — index.html?v=<new build> — because a plain
+    location.reload() in standalone mode can be served from the same
+    cache that caused the problem.
+
+    It is a bar with a button rather than a silent reload: somebody
+    may be halfway through a message, and throwing that away to fix
+    a problem they do not know they have is its own bug. */
+async function checkForUpdate(){
+  try{
+    const here=location.pathname.replace(/[^/]*$/,"")+"index.html";
+    const r=await fetch(here+"?c="+Date.now(),{cache:"no-store"});
+    if(!r.ok)return;
+    const txt=await r.text();
+    const m=txt.match(/const BUILD\s*=\s*"([^"]+)"/);
+    if(!m||!m[1]||m[1]===BUILD)return;
+    showUpdateBar(m[1],here);
+  }catch(e){ /* offline, or the file is not where we think: say nothing */ }
+}
+
+function showUpdateBar(newBuild,here){
+  if(document.getElementById("updbar"))return;
+  const bar=el("div","updbar");
+  bar.id="updbar";
+  /*  The destination lives on the button, not inside the handler.
+
+      location.replace cannot be stubbed in a browser, so a test
+      that clicks this really navigates and can assert nothing. With
+      the url on the element, what the button WILL do is readable
+      without doing it — and the handler stays a one-liner. */
+  const target=here+"?v="+encodeURIComponent(newBuild);
+  bar.innerHTML=`<span>A newer Jammy is ready <b>(${esc(newBuild)})</b>. You're on ${esc(BUILD)}.</span>
+    <button class="updgo" data-href="${esc(target)}">Reload</button>`;
+  bar.querySelector(".updgo").onclick=(e)=>{
+    location.replace(e.currentTarget.dataset.href);
+  };
+  document.body.appendChild(bar);
 }
 
 const POOL=()=>LIVE?LIVEPOOL:ARTISTS;
@@ -3672,7 +3759,7 @@ function stopWatchingFeed(){
    it is the moment to find out what changed while it was away — a
    connection ended, a message arrived, somebody posted. */
 document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible"){refreshConvos(true);refreshFeed(true);loadBlocks();loadMyBands(true)}
+  if(document.visibilityState==="visible"){refreshConvos(true);refreshFeed(true);loadBlocks();loadMyBands(true);checkForUpdate()}
 });
 window.addEventListener("focus",()=>{refreshConvos();refreshFeed()});
 
@@ -5644,7 +5731,16 @@ function pickBandPhoto(b){
   const inp=document.createElement("input");
   inp.type="file";
   inp.accept="image/*";
-  inp.hidden=true;
+  /*  class, NOT hidden.
+
+      I fixed every file input in the markup for exactly this and
+      then wrote the same bug again here, in new code, the same day.
+      inp.hidden is display:none, and Safari on iOS will not open a
+      picker for an input that is not rendered — so Sophia pressed
+      "Add band photo", nothing happened, no error anywhere, and the
+      band's logo never reached the server. Which is also why her
+      band chat still showed initials: there was nothing to show. */
+  inp.className="vfile";
   document.body.appendChild(inp);
   inp.onchange=async()=>{
     const f=inp.files&&inp.files[0];
@@ -8097,6 +8193,14 @@ if(!S.onboarded){obGo(0);$("#onb").classList.add("on")}
 else if(S.firstRun){S.firstRun=false;save();setTimeout(()=>toast("Swipe in Discover, play anything, the chart moves"),900)}
 /* then let the server have the final say on whether we're signed in */
 if(LIVE)resumeSession();
+
+/*  And find out whether this copy of the app is the current one.
+
+    Last, and deliberately not awaited: it must never hold up the
+    app starting, and if the network is slow or gone it simply says
+    nothing. A few seconds after launch is soon enough to tell
+    somebody they are looking at last week's code. */
+setTimeout(checkForUpdate, 2500);
 </script>
 </body>
 </html>

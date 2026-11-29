@@ -199,8 +199,17 @@ async function drag(page, dx, dy) {
     const plain = await page.evaluate(readSaved);
 
     await openCropper(page);
+    /*  Wait for the ZOOM TO HAVE HAPPENED, not for a guess at how
+        long it takes. fill() sets the value and fires input, but the
+        redraw that follows is what this test is about — and a fixed
+        150ms wait failed about one run in five, which is worse than
+        a test that always fails: it teaches you to shrug at red. */
+    const before = await page.evaluate(() =>
+      document.querySelector(".cropbox img").getBoundingClientRect().width);
     await page.locator(".cropzoom input").fill("300");
-    await page.waitForTimeout(150);
+    await page.waitForFunction(
+      (w) => document.querySelector(".cropbox img").getBoundingClientRect().width > w * 2,
+      before, { timeout: 4000 });
     await page.locator('[data-c="use"]').click();
     await page.waitForTimeout(500);
     const zoomed = await page.evaluate(readSaved);
