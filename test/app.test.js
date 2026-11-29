@@ -50,7 +50,17 @@ function makeAPI(opts = {}) {
          a moment after boot. */
       setLocation: async () => { log.push("setLocation"); return opts.setLocationFails ? err(opts.setLocationFails) : { data: {}, error: null }; },
       get: async () => ({ data: null, error: null }),
-      update: async () => ({ data: null, error: null }),
+      /*  The real profile.update() ends in `.select(PROFILE_COLUMNS).single()`,
+          so it answers with the saved row. This used to answer null and log
+          nothing, which meant a test could watch the Edit sheet all day and
+          never notice the sheet was not calling it at all — which is exactly
+          what was happening. A fake that stays quiet proves nothing. */
+      update: async (patch) => {
+        log.push("updateProfile:" + JSON.stringify(patch));
+        if (opts.updateProfileFails) return err(opts.updateProfileFails);
+        const base = opts.profile || { id: "u1", handle: "you", display_name: "You" };
+        return { data: Object.assign({}, base, patch), error: null };
+      },
       /* A saved profile picture answers with the stored path, the way
          the real one does. The app swaps its local data: URL for that
          path so every device and every other person sees the same
@@ -392,6 +402,123 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(260);
     ok(w.__peek("srvLoc") === false,
        "and a raw coordinate is not treated as an answer");
+  }
+
+  /* ------------------------------------------------------------
+     Stella, testing as "Hey": "I edited my profile and it didn't
+     save my new name."
+
+     The Save button read the seven fields, wrote them into S.me,
+     called save() — localStorage, on that one phone — and said
+     "Profile updated". Nothing was sent anywhere, ever. The next
+     launch read the real profile from the database and overwrote
+     all seven. A change that appears to work, survives until you
+     reload, and then silently reverts.
+
+     Every assertion below is about the server, not about S.me,
+     because S.me was never the problem.
+     ------------------------------------------------------------ */
+  console.log("\n8c. EDITING YOUR PROFILE SAVES IT WHERE THE PROFILE LIVES");
+  {
+    const { w, api } = await boot(true, signedIn());
+    await wait(260);
+    w.__peek("openEdit()");
+    await wait(60);
+
+    ok(w.document.querySelector("#ed-name").value === "Stella Saleh",
+       "the sheet opens showing the name the server holds");
+
+    type(w, "#ed-name", "Stella S");
+    type(w, "#ed-role", "Trumpet, Keys");
+    click(w, "#ed-save");
+    await wait(160);
+
+    const sent = api._log.find((l) => l.startsWith("updateProfile:"));
+    ok(!!sent, "saving sends the change to the database");
+
+    const patch = sent ? JSON.parse(sent.slice("updateProfile:".length)) : {};
+    ok(patch.display_name === "Stella S",
+       `the new name is what it sends (${JSON.stringify(patch.display_name)})`);
+
+    /*  "What you play" has no column of its own — adoptProfile builds
+        that line out of `instruments`. Writing it anywhere else is a
+        change that cannot survive a reload. */
+    ok(Array.isArray(patch.instruments) && patch.instruments.join(",") === "Trumpet,Keys",
+       "and What you play is saved as the instruments themselves");
+
+    ok(w.__peek("S.me.name") === "Stella S",
+       "the app then shows what the server saved back, not what was typed");
+    ok(!w.document.querySelector("#sheet").classList.contains("on"),
+       "and the sheet closes");
+  }
+  {
+    /*  And when the server refuses — a handle someone else has, most
+        likely — the app must not close the sheet and congratulate you
+        on a change that did not happen. */
+    const { w, api } = await boot(true, signedIn({
+      updateProfileFails: "duplicate key value violates unique constraint profiles_handle_key",
+    }));
+    await wait(260);
+    w.__peek("openEdit()");
+    await wait(60);
+    type(w, "#ed-name", "Stella S");
+    click(w, "#ed-save");
+    await wait(160);
+
+    ok(w.__peek("S.me.name") === "Stella Saleh",
+       "a refused save does not change the name on screen");
+    ok(w.document.querySelector("#sheet").classList.contains("on"),
+       "the sheet stays open so the edit is not lost");
+    ok(/taken/i.test(w.document.querySelector("#toast").textContent || ""),
+       "and it says the handle is taken rather than 'Profile updated'");
+    ok(w.document.querySelector("#ed-save").textContent === "Save",
+       "the button comes back from 'Saving…'");
+  }
+
+  /* ------------------------------------------------------------
+     "Are you able to sign out of the app now?"
+
+     Three separate things had to be true and only one of them was:
+     the button has to EXIST for somebody who signed back in (it
+     keyed off S.account, written only during fresh onboarding), it
+     has to end the session on the SERVER and not just locally, and
+     it has to leave you somewhere you can sign in again. The last
+     one cleared the state, re-rendered, and left the tester inside
+     an empty copy of Jammy with no sign-in screen anywhere.
+     ------------------------------------------------------------ */
+  console.log("\n8d. SIGNING OUT, AND BACK IN");
+  {
+    const { w, api } = await boot(true, signedIn());
+    await wait(260);
+    w.__peek("renderYou()");
+    await wait(60);
+
+    const named = (root, text) =>
+      [...w.document.querySelectorAll(root + " button")]
+        .filter((b) => b.textContent.trim() === text);
+
+    const btn = named("#you", "Sign out");
+    ok(btn.length === 1,
+       "Settings offers Sign out to somebody who signed back in, not only to a brand new account");
+
+    btn[0].click();
+    await wait(80);
+    ok(named("#sheet", "Sign out").length === 1,
+       "it asks first — it sits next to Delete my account and one of those cannot be undone");
+
+    named("#sheet", "Sign out")[0].click();
+    await wait(140);
+
+    ok(api._log.includes("signOut"),
+       "the session is ended on the server, not just forgotten on this phone");
+    ok(w.__peek("S.onboarded") === false,
+       "the phone stops claiming to be signed in");
+    /*  S.me.id goes back to the "me" placeholder rather than empty,
+        so the check is that it is no longer HERS. */
+    ok(w.__peek("S.me.name") !== "Stella Saleh" && !w.__peek("S.account"),
+       "and the last person's name and account are gone from this phone");
+    ok(w.document.querySelector("#onb").classList.contains("on"),
+       "you land on the way back in, rather than inside an empty app");
   }
 
   console.log("\n9. DISCOVER shows real people from the database");
@@ -1416,10 +1543,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(api._log.some((l) => l.startsWith("logPlay:t1")), "fifteen is");
   }
 
-  console.log("\n52b. AND THE APP AND THE SERVER AGREE ON THE NUMBER");
+  console.log("\n52b. AND ONLY THE DATABASE DECIDES WHAT COUNTS");
   {
-    /* Two copies of one rule is how they drift apart. The database's
-       roll_up_play trigger is the real one; these must match it. */
+    /* Two copies of one rule is how they drift apart, and this rule
+       grew a second half: a track SHORTER than fifteen seconds counts
+       when you hear all of it. Judging that needs the track's
+       duration, which the database has and api.js does not.
+
+       So api.js must hold no threshold at all. It reports what was
+       actually heard and lets roll_up_play() decide. A `seconds < 15`
+       put back into api.js would look harmless and would quietly
+       throw away every short-take play before the server ever saw it
+       — exactly the bug Stella reported, back again and invisible.
+
+       The app keeps PLAY_COUNTS_AT, but only to know WHEN to report;
+       it also reports on `finished`, whatever the clock reached. */
     const appSrc = fs.readFileSync(APP, "utf8");
     const apiSrc = fs.readFileSync(APP.replace(/index\.html$/, "api.js"), "utf8");
     const sqlDir = APP.replace(/www\/index\.html$/, "backend/");
@@ -1431,25 +1569,34 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
     ok(fromSql === 15, `the database counts a play at ${fromSql}s`);
 
-    /*  api.js must NOT have a length rule of its own.
+    const apiCut = apiSrc.match(/seconds\s*<\s*(\d+)/);
+    ok(!apiCut,
+       apiCut ? `api.js is dropping plays under ${apiCut[1]}s before the server sees them`
+              : "api.js keeps no threshold of its own — it reports, the server judges");
 
-        It used to, and this test checked the two numbers matched.
-        They did — and it was still broken, because agreeing on
-        fifteen seconds is not the same as being right. A clip
-        shorter than fifteen seconds could never be played to the
-        end by anybody, so it could never reach the chart at all,
-        and api.js threw those listens away before they even
-        reached the server that might have counted them.
+    ok(fromApp === fromSql, `and the app starts reporting at ${fromApp}s`);
 
-        The rule lives in roll_up_play() now and nowhere else:
-        fifteen seconds, or all of something shorter. So the thing
-        to assert is not that the copies agree, but that there is
-        no copy to disagree. */
-    const apiThreshold = apiSrc.match(/seconds\s*<\s*(\d+)/);
-    ok(!apiThreshold,
-       "and api.js keeps no length rule of its own to drift from it",
-       apiThreshold ? "found `seconds < " + apiThreshold[1] + "` in api.js" : "");
-    ok(fromApp === fromSql, `and the app agrees (${fromApp}s)`);
+    /* ...and hearing a short one to the end reports it anyway. That
+       is the whole point of the change. */
+    const reportSrc = (appSrc.match(/function reportPlay\([\s\S]{0,1200}/) || [""])[0];
+    ok(/!finished\s*&&\s*realPlayedFor\s*<\s*PLAY_COUNTS_AT/.test(reportSrc),
+       "finishing a short track still reports it, below fifteen seconds");
+  }
+
+  console.log("\n52c. AND THE DATABASE LETS A SHORT ONE THROUGH");
+  {
+    /* The server half of the same rule, read from the migration that
+       made it. Without the duration clause, 33 is just the old bug
+       with a new filename. */
+    const sqlDir = APP.replace(/www\/index\.html$/, "backend/");
+    const roll = fs.readFileSync(sqlDir + "33_short_tracks_count.sql", "utf8");
+
+    ok(/duration_ms/.test(roll),
+       "roll_up_play() looks up how long the track actually is");
+    ok(/dur_s\s*<\s*15[\s\S]{0,120}new\.seconds\s*>=\s*dur_s\s*\*\s*0\.9/.test(roll),
+       "a track under fifteen seconds counts when nearly all of it was heard");
+    ok(/play_dedupe/.test(roll),
+       "and one play per person per track per day still holds the chart together");
   }
 
   /* ----------------------------------------------------------

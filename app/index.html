@@ -1927,7 +1927,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28j";
+const BUILD="2026-11-28k";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -5590,6 +5590,20 @@ function clearThisDevice(quiet){
   LIVEPOSTS=[];LIVEBANDS=[];OTHERBANDS=[];BANDREQS=[];REQUESTS=[];
   feedCursor=null;feedCursorId=null;feedEnd=false;
   save();renderAll();signOut();
+  /*  And land on the way back in.
+
+      Signing out used to clear everything, re-render, and leave you
+      standing in an empty copy of the app: no posts, no profile, no
+      sign-in screen, no way back to your account without quitting
+      and relaunching. Instagram puts you on the login screen, which
+      is the whole point of signing out on a phone you are handing
+      to somebody.
+
+      obGo(0) is the same first step a brand new user sees, and it
+      offers signing in to an account that already exists — so this
+      is a way out AND a way back in, which is what Stella asked
+      for twice. */
+  if(LIVE){obGo(0);$("#onb").classList.add("on")}
   if(!quiet)toast("Cleared this device");
 }
 
@@ -5807,7 +5821,56 @@ function openEdit(){
   };
   if($("#ed-rm"))$("#ed-rm").onclick=()=>{delete S.me.photo;save();$("#ed-prev").innerHTML=meAvatar(72);
     if($("#ed-rm"))$("#ed-rm").remove();toast("Photo removed")};
-  $("#ed-save").onclick=()=>{fields.forEach(([k])=>{S.me[k]=$("#ed-"+k).value});save();$("#sheet").classList.remove("on");renderYou();renderFeed();renderChats();toast("Profile updated")};
+  /*  Save, to the server, where the profile actually lives.
+
+      This button used to read the seven fields, write them into
+      S.me, call save() — which is localStorage on this one phone —
+      and say "Profile updated". Nothing was ever sent anywhere. The
+      next time the app loaded, loadMe() fetched the real profile
+      from the database and adoptProfile() overwrote every one of
+      them with the old values. Change your name, see your new name,
+      reload, and it is gone, with no error and no clue why.
+
+      "What you play" needs saying too: there is no `role` column.
+      adoptProfile() builds that line out of `instruments`, so the
+      only way for an edit to it to survive is to write the
+      instruments themselves. instrument_keys is kept in step by a
+      trigger in 01_schema.sql, so free text is safe here.
+
+      And the new values come back from the server rather than being
+      assumed: adoptProfile(r.data) means what is on screen after
+      saving is what the database actually holds. If the handle was
+      taken, the save fails and says so instead of showing a change
+      that did not happen. */
+  $("#ed-save").onclick=async()=>{
+    const v={};fields.forEach(([k])=>{v[k]=$("#ed-"+k).value});
+    const btn=$("#ed-save");
+    const list=s=>String(s||"").split(/[,·]/).map(x=>x.trim()).filter(Boolean);
+
+    if(LIVE){
+      const name=(v.name||"").trim();
+      if(!name)return toast("Your name can't be empty");
+      const handle=cleanHandle(v.handle);
+      if(handle.length<3)return toast("A handle needs at least 3 letters, numbers or underscores");
+
+      btn.disabled=true;btn.textContent="Saving…";
+      const r=await DB.updateProfile({
+        display_name:name,
+        handle,
+        city:(v.city||"").trim(),
+        instruments:list(v.role),
+        genres:list(v.genres),
+        looking_for:(v.want||"").trim()||null,
+        bio:(v.bio||"").trim()
+      });
+      btn.disabled=false;btn.textContent="Save";
+      if(r.error)return toast(authMessage(r.error));
+      adoptProfile(r.data);
+    }else{
+      fields.forEach(([k])=>{S.me[k]=v[k]});
+    }
+    save();$("#sheet").classList.remove("on");renderYou();renderFeed();renderChats();toast("Profile updated");
+  };
 }
 function openUpload(){
   const b=$("#sheetbody");
@@ -7781,6 +7844,13 @@ const DB = {
     if(!LIVE) return {data:null, error:null};
     return JammyAPI.profile.mine();
   },
+  /*  Editing your profile. There was no route from the Edit sheet to
+      the database at all until now — the sheet wrote to localStorage
+      and the next load overwrote it from the server. */
+  async updateProfile(patch){
+    if(!LIVE) return {data:null, error:null};
+    return JammyAPI.profile.update(patch);
+  },
   async matches(){
     if(!LIVE) return {data:null, error:null};
     const r = await JammyAPI.discover.find(S.filters);
@@ -8057,7 +8127,7 @@ function renderAll(){renderFeed();refreshDiscover();renderRadio();renderChats();
     reader expects rather than after Z. */
 const INSTRUMENTS=["Guitar","Bass","Drums","Vocals","Keys","Synths","Sax","Trumpet","Violin","Cello","Flute","Percussion","Producer","Engineer","Songwriter","DJ","Oud","Tabla","Banjo","Pedal steel"]
   .slice().sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
-const GENRES=["Indie","Rock","Punk","Jazz","Soul","R&B","Hip hop","Electronic","House","Techno","Folk","Country","Metal","Classical","Ambient","Afrobeat","Latin","Samba","Shoegaze","Gospel","Pop","Experimental"];
+const GENRES=["Indie","Rock","Punk","Ska","Reggae","Jazz","Soul","R&B","Hip hop","Electronic","House","Techno","Folk","Country","Metal","Classical","Ambient","Afrobeat","Latin","Samba","Shoegaze","Gospel","Pop","Experimental"];
 const GOALS=["Form a band","Join a band","Find session players","Co-write songs","Record remotely","Jam for fun","Find gigs","Find a producer"];
 
 /*  Which ways in are actually switched on.
