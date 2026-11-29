@@ -1427,11 +1427,28 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
                   .map(f => fs.readFileSync(sqlDir + f, "utf8")).join("\n");
 
     const fromSql = [...sql.matchAll(/new\.seconds < (\d+)/g)].map(m => +m[1]).pop();
-    const fromApi = +(apiSrc.match(/seconds < (\d+)/) || [])[1];
     const fromApp = +(appSrc.match(/PLAY_COUNTS_AT\s*=\s*(\d+)/) || [])[1];
 
     ok(fromSql === 15, `the database counts a play at ${fromSql}s`);
-    ok(fromApi === fromSql, `and api.js agrees (${fromApi}s)`);
+
+    /*  api.js must NOT have a length rule of its own.
+
+        It used to, and this test checked the two numbers matched.
+        They did — and it was still broken, because agreeing on
+        fifteen seconds is not the same as being right. A clip
+        shorter than fifteen seconds could never be played to the
+        end by anybody, so it could never reach the chart at all,
+        and api.js threw those listens away before they even
+        reached the server that might have counted them.
+
+        The rule lives in roll_up_play() now and nowhere else:
+        fifteen seconds, or all of something shorter. So the thing
+        to assert is not that the copies agree, but that there is
+        no copy to disagree. */
+    const apiThreshold = apiSrc.match(/seconds\s*<\s*(\d+)/);
+    ok(!apiThreshold,
+       "and api.js keeps no length rule of its own to drift from it",
+       apiThreshold ? "found `seconds < " + apiThreshold[1] + "` in api.js" : "");
     ok(fromApp === fromSql, `and the app agrees (${fromApp}s)`);
   }
 

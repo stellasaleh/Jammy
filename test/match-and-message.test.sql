@@ -151,3 +151,92 @@ set request.jwt.claim.sub = 'cccc0000-0000-0000-0000-00000000000b';
 select t('the other person loses the conversation as well',
          (select count(*) = 0 from my_conversations()));
 reset role;
+
+-- ============================================================
+--  YOU CANNOT MESSAGE SOMEBODY WHO HAS NOT ACCEPTED
+--
+--  Stella: "you should not be able to message someone until they
+--  have accepted your connection."
+--
+--  dm_with() has always refused without a connection, and a
+--  connection only appears once BOTH people have swiped yes — so
+--  the rule was already right. What it had was no test, which is
+--  its own problem: a rule nothing checks is a rule that can be
+--  deleted by accident, and this is the one that stops Jammy
+--  being somewhere strangers can message you.
+--
+--  The pair above have just disconnected, so they are strangers
+--  again and this picks up exactly there.
+-- ============================================================
+
+--  did dm_with() let us in, or refuse? A boolean, so t() can use it.
+create or replace function tried_dm(other uuid) returns boolean
+language plpgsql as $$
+begin
+  perform dm_with(other);
+  return true;
+exception when others then
+  return false;
+end $$;
+
+set role app_user;
+set request.jwt.claim.sub = 'cccc0000-0000-0000-0000-00000000000a';
+select t('a stranger cannot open a conversation',
+         not tried_dm('cccc0000-0000-0000-0000-00000000000b'));
+reset role;
+
+--  one person deciding they like you is not acceptance
+set role app_user;
+set request.jwt.claim.sub = 'cccc0000-0000-0000-0000-00000000000a';
+insert into swipes (from_id, to_id, direction)
+values ('cccc0000-0000-0000-0000-00000000000a',
+        'cccc0000-0000-0000-0000-00000000000b','yes')
+on conflict do nothing;
+select t('swiping yes on somebody does not let you message them',
+         not tried_dm('cccc0000-0000-0000-0000-00000000000b'));
+reset role;
+
+--  nor does being swiped on
+set role app_user;
+set request.jwt.claim.sub = 'cccc0000-0000-0000-0000-00000000000b';
+select t('nor does being swiped on',
+         not tried_dm('cccc0000-0000-0000-0000-00000000000a'));
+reset role;
+
+--  they accept. now, and only now.
+set role app_user;
+set request.jwt.claim.sub = 'cccc0000-0000-0000-0000-00000000000b';
+insert into swipes (from_id, to_id, direction)
+values ('cccc0000-0000-0000-0000-00000000000b',
+        'cccc0000-0000-0000-0000-00000000000a','yes')
+on conflict do nothing;
+reset role;
+
+select t('both saying yes makes a connection',
+         (select count(*) = 1 from connections
+           where a_id = least('cccc0000-0000-0000-0000-00000000000a'::uuid,
+                              'cccc0000-0000-0000-0000-00000000000b'::uuid)
+             and b_id = greatest('cccc0000-0000-0000-0000-00000000000a'::uuid,
+                                 'cccc0000-0000-0000-0000-00000000000b'::uuid)));
+
+set role app_user;
+set request.jwt.claim.sub = 'cccc0000-0000-0000-0000-00000000000a';
+select t('and then the conversation opens',
+         tried_dm('cccc0000-0000-0000-0000-00000000000b'));
+reset role;
+
+--  and blocking shuts it again
+insert into blocks (blocker_id, blocked_id)
+values ('cccc0000-0000-0000-0000-00000000000b',
+        'cccc0000-0000-0000-0000-00000000000a')
+on conflict do nothing;
+
+set role app_user;
+set request.jwt.claim.sub = 'cccc0000-0000-0000-0000-00000000000a';
+select t('being blocked closes the conversation again',
+         not tried_dm('cccc0000-0000-0000-0000-00000000000b'));
+reset role;
+
+delete from blocks
+ where blocker_id = 'cccc0000-0000-0000-0000-00000000000b'
+   and blocked_id = 'cccc0000-0000-0000-0000-00000000000a';

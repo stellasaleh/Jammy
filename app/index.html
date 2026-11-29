@@ -1927,7 +1927,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28i";
+const BUILD="2026-11-28j";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2065,7 +2065,7 @@ const POST_TYPES=[
  {k:"show",label:"Announce a show",short:"Show",
   blurb:"A gig anyone can come to",
   icon:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
-  fields:[["venue","Venue","e.g. The Lilypad"],
+  fields:[["venue","Venue","Where you're playing"],
           ["when","Date and time","e.g. Sat 14th, 9pm"],
           ["price","Door price","e.g. $10 / free"]]},
  {k:"track",label:"Share a track",short:"New track",
@@ -2075,7 +2075,7 @@ const POST_TYPES=[
  {k:"space",label:"Rehearsal space",short:"Rehearsal space",
   blurb:"A room to share or rent out",
   icon:'<svg viewBox="0 0 24 24"><path d="M3.5 10.5 12 4l8.5 6.5V20H3.5z"/><path d="M9.5 20v-6h5v6"/></svg>',
-  fields:[["where","Where","e.g. Sound Museum, Allston"],
+  fields:[["where","Where","Where you rehearse"],
           ["price","Rate","e.g. $22/hr"],
           ["when","Free when","e.g. Tue + Thu"]]},
  {k:"gear",label:"Gear",short:"Gear",
@@ -2117,16 +2117,21 @@ const SEED_POSTS=[
   txt:"Rhodes through a broken spring reverb. Four chords, twenty minutes, no plan. Someone please put a vocal on this.",
   fields:{},likes:229}
 ];
-const ADS=[
- {id:"ad1",kind:"brand",sponsor:"Yamaha Music USA",avatarSeed:"yamaha",headline:"The THR-II sounds like a studio and fits in a backpack.",
-  body:"Desktop amp, five mic'd cabinet models, USB interface built in. Jammy members get 15% off through the end of the month.",cta:"See the offer",seed:88},
- {id:"ad2",kind:"venue",sponsor:"The Lilypad · Cambridge",avatarSeed:"lilypad",headline:"Open slot: Thursday residency, three acts a night.",
-  body:"We pay $150 per act plus a cut of the door, house PA provided, load-in from 6pm. Boston-area acts with 25 minutes of material — send us a track.",cta:"Apply to play",seed:41},
- {id:"ad3",kind:"venue",sponsor:"Sound Museum Studios",avatarSeed:"soundmuseum",headline:"Rehearsal rooms in Allston from $22/hr.",
-  body:"Backline in every room, 24-hour access, monthly lockouts available. Ten minutes from the Green Line. First hour free for new Jammy bands.",cta:"Book a room",seed:63},
- {id:"ad4",kind:"brand",sponsor:"Focusrite",avatarSeed:"focusrite",headline:"Two inputs, zero excuses. Scarlett 2i2 4th gen.",
-  body:"If your demo is still a phone voice memo, this is the cheapest upgrade you'll ever make to your songwriting.",cta:"Learn more",seed:17}
-];
+/*  EMPTY, and it stays empty until a real business asks.
+
+    This held four invented sponsored posts — Yamaha, Focusrite,
+    The Lilypad, Sound Museum Studios — with invented offers in
+    their names: "Jammy members get 15% off", "$150 per act",
+    "first hour free". Those are real companies and those are
+    fabricated commercial claims attributed to them. That is worse
+    than filler; it is putting words in somebody else's mouth, and
+    it was showing to real testers as though Jammy had deals it
+    does not have.
+
+    liveAds() returns genuinely approved requests from the
+    advertise flow, and nothing else. An empty feed of ads is the
+    truth: nobody has bought one yet. */
+const ADS=[];
 const STORIES=[
  {id:"a8",live:true,txt:"live jam"},{id:"a1",live:false},{id:"a9",live:true,txt:"mixing"},
  {id:"a3",live:false},{id:"a6",live:false},{id:"a4",live:false},{id:"a11",live:false}
@@ -5520,11 +5525,36 @@ function renderYou(){
      were — so signing in again brought it all back. Apple rejects apps
      that let you create an account and not delete it (5.1.1(v)), and the
      privacy policy already promised otherwise. */
+  /*  Sign out.
+
+      signOut() has existed all along and nothing in the app ever
+      called it: the only way off this phone was "Delete my
+      account", which is not the same thing at all. Somebody
+      handing their phone to a bandmate to show them Jammy had no
+      way to get out of their own account first.
+
+      It clears the device as it goes. Leaving the cached state
+      behind would mean the next person to sign in on this phone
+      opens it on the last person's messages, connections and
+      drafts — which is a privacy failure, not a convenience. */
+  /*  Shown whenever somebody is signed in, however they got here.
+
+      The first version keyed off S.account, which is only written
+      during fresh onboarding — so anybody who signed BACK IN, which
+      is the exact case this button exists for, would not have been
+      offered it. S.onboarded is true for both routes. */
+  if(LIVE&&(S.onboarded||S.account)){
+    const out=el("button","btn ghost","Sign out");
+    out.style.cssText="width:100%;margin:0 0 8px";
+    out.onclick=()=>confirmSignOut();
+    set.appendChild(out);
+  }
+
   const reset=el("button","btn ghost",LIVE?"Delete my account":"Clear this device");
   reset.style.cssText="width:100%;margin:0 0 8px;color:#E5285C";
   reset.onclick=()=>LIVE?openDeleteAccount():clearThisDevice();
   set.appendChild(reset);
-  set.appendChild(el("p","dimtext",`Jammy is free. Sponsored posts from music brands and venues pay for it — see the orange and green cards in the feed.`)).style.fontSize="12.5px";
+  set.appendChild(el("p","dimtext",`Jammy is free, and it stays free. The plan is for sponsored posts from music brands and venues to pay for it — there are none yet.`)).style.fontSize="12.5px";
   /* The build stamp.
 
      Phones and browsers cache this file hard, so a tester can be looking
@@ -5539,6 +5569,21 @@ function renderYou(){
 }
 /* The signed-out demo has nothing on a server to delete, so the button
    says what it actually does there. */
+/*  Signing out is not deleting your account, and the sheet says
+    so — they sit next to each other and one of them cannot be
+    undone. */
+function confirmSignOut(){
+  menuSheet("Sign out?",
+    "Your account, your messages and your connections stay exactly as they are. This just signs you out of Jammy on this phone.",
+    /* one row: menuSheet draws its own Cancel, and it calls go()
+       without checking, so a row without one throws */
+    [{label:"Sign out",danger:true,go:()=>{
+        $("#sheet").classList.remove("on");
+        clearThisDevice(true);
+        toast("Signed out");
+      }}]);
+}
+
 function clearThisDevice(quiet){
   try{localStorage.removeItem(KEY)}catch(e){}
   S=freshState();S.firstRun=false;
@@ -5785,7 +5830,20 @@ function openUpload(){
        you're in the rotation". */
     if(LIVE){
       if(!file)return toast("Pick an audio file to upload");
-      const go=$("#up-go");go.disabled=true;go.textContent="Uploading…";
+      const go=$("#up-go");go.disabled=true;go.textContent="Checking…";
+
+      /*  Refuse a file with no sound in it, here, with a reason.
+
+          A video exported without its audio track is a normal thing
+          to end up with on a phone, and Jammy used to accept it,
+          call it a track and put it on the radio. The person found
+          out when somebody pressed play and heard nothing. */
+      if(!(await hasAudioTrack(file))){
+        go.disabled=false;go.textContent="Publish to Jammy Radio";
+        return toast("There's no sound in that file — it looks like video with the audio track missing");
+      }
+
+      go.textContent="Uploading…";
       const dur=await audioDuration(file);
       const r=await DB.uploadTrack(file,{title:t,key:k,bpm,durationMs:dur});
       go.disabled=false;go.textContent="Publish to Jammy Radio";
@@ -5807,6 +5865,51 @@ function openUpload(){
 /* How long a recording is, read from the file itself rather than asked for.
    Returns null when the browser cannot tell, which is fine — it is only
    used to show a length. */
+/*  Does this file actually contain sound?
+
+    Stella uploaded a video from her iPhone and it played in
+    silence, because the file carried no audio track. The app took
+    it, called it a track, and put it on the radio — where the only
+    way to find out was for somebody to press play and hear
+    nothing.
+
+    A recording with no recording in it is not a track, and the
+    moment to say so is before it is published, not after.
+
+    decodeAudioData is the honest test: it pulls the audio out of
+    whatever container this is — mp3, m4a, mp4, mov — and either
+    gives us samples or refuses. No playback, no guessing from the
+    file extension.
+
+    If the browser cannot tell us either way, this returns true. An
+    inconclusive check must never block somebody's upload: being
+    wrong in that direction costs a silent track, being wrong in
+    the other costs somebody their recording. */
+async function hasAudioTrack(file){
+  try{
+    const Ctx=window.AudioContext||window.webkitAudioContext;
+    if(!Ctx||!file||!file.arrayBuffer)return true;
+    const ctx=new Ctx();
+    const buf=await file.arrayBuffer();
+    try{
+      const decoded=await new Promise((res,rej)=>{
+        /* the callback form, because Safari's promise form is newer */
+        const p=ctx.decodeAudioData(buf,res,rej);
+        if(p&&p.then)p.then(res,rej);
+      });
+      try{ctx.close()}catch(e){}
+      return !!(decoded&&decoded.length>0&&decoded.numberOfChannels>0);
+    }catch(e){
+      try{ctx.close()}catch(e2){}
+      /* decodeAudioData refuses a file with no audio in it — which is
+         exactly what we are asking. But it also refuses things it
+         simply cannot decode, so only a clear "no audio" is treated
+         as one: anything else is let through. */
+      return false;
+    }
+  }catch(e){ return true }
+}
+
 function audioDuration(file){
   return new Promise(res=>{
     try{
@@ -8041,7 +8144,7 @@ function renderStep(){
       <p>Find musicians near you, hear what they actually sound like, and start a band.</p>
       <div class="free">Free. No subscription, ever.</div></div>`;
     foot.innerHTML=`<button class="btn" id="ob-next">Get started</button>
-      <p class="fine">Sponsored posts from instrument brands and venues pay for Jammy, so you never have to.</p>`;
+      <p class="fine">Sponsored posts from instrument brands and venues are how Jammy will pay for itself, so you never have to.</p>`;
     $("#ob-next").onclick=()=>obGo(1);
   }
 
