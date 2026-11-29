@@ -140,6 +140,20 @@
      which is why the file-upload paths appeared to work. */
   const baseType = (t) => String(t || "").split(";")[0].trim().toLowerCase();
 
+  /*  How big a file may be, in one place.
+
+      This must match file_size_limit on the jammy-media bucket, set
+      in 34_bigger_uploads.sql. Three minutes of video from a phone
+      is 60–300 MB depending on the camera setting, so 40 was never
+      going to be enough — and the bucket was quietly set to 25,
+      which is why files between the two failed with a storage error
+      rather than a sentence anybody could act on.
+
+      Supabase also has a project-wide ceiling in the dashboard under
+      Settings -> Storage, which no migration can raise. If an upload
+      is refused despite being under this number, that is the one. */
+  const MAX_UPLOAD = 200 * 1024 * 1024;
+
   const PROFILE_COLUMNS = [
     "id", "handle", "display_name", "bio", "city", "photo_path",
     "instruments", "instrument_keys", "genres",
@@ -645,8 +659,11 @@
         "video/quicktime": "mov",
       })[type] || (kind === "video" ? "mp4" : "jpg");
 
-      if (blob.size > 25 * 1024 * 1024)
-        return fail(new Error("That file is bigger than 25MB, which is the limit."));
+      /* one number, the same one the bucket holds */
+      if (blob.size > MAX_UPLOAD)
+        return fail(new Error(
+          `That file is ${Math.round(blob.size / 1048576)}MB and the limit is ${MAX_UPLOAD / 1048576}MB. ` +
+          `Try exporting it smaller, or filming at a lower resolution.`));
 
       const path = `${me}/posts/${crypto.randomUUID()}.${ext}`;
       const up = await call(() =>
@@ -739,8 +756,16 @@
       const me = await uid();
       if (!me) return fail(new Error("not signed in"));
       if (!blob || !blob.size) return fail(new Error("Pick an audio file first."));
-      if (blob.size > 40 * 1024 * 1024)
-        return fail(new Error("That file is bigger than 40MB. Try a shorter clip or a smaller export."));
+      /*  MAX_UPLOAD matches the bucket (34_bigger_uploads.sql). It used
+          to say 40MB while the bucket itself was set to 25, so files
+          between the two were accepted here and thrown out by the
+          server with a storage error instead of a sentence. Two numbers
+          for one rule, and they disagreed. One number now, and the
+          server is still the one that decides. */
+      if (blob.size > MAX_UPLOAD)
+        return fail(new Error(
+          `That file is ${Math.round(blob.size / 1048576)}MB and the limit is ${MAX_UPLOAD / 1048576}MB. ` +
+          `Try exporting it smaller, or filming at a lower resolution.`));
 
       const type = baseType(blob.type) || "audio/mpeg";
       const ext = ({ "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a",

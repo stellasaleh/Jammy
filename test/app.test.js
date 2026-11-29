@@ -1458,6 +1458,43 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(t1 && /audio file/i.test(t1.textContent), "it asks for one instead");
   }
 
+  console.log("\n49b. THE RADIO IS AUDIO — a video goes up as a post");
+  {
+    /*  Stella: "videos should only be able to be uploaded on your
+        profile as a POST." This sheet used to take .mp4 and .mov,
+        which is how a silent video became a track: a video exported
+        without its audio lane is an ordinary thing to end up with on
+        a phone, and nothing could tell until somebody pressed play.
+
+        Two gates, because the first one is only a hint: accept= is
+        advisory and a phone will hand over a .mov through "audio/*"
+        anyway, so the type is checked when the file arrives. */
+    const { w } = await boot(true, signedIn({}));
+    await wait(200);
+    w.__peek("openUpload()"); await wait(140);
+
+    const accept = w.document.querySelector("#up-f").getAttribute("accept") || "";
+    ok(!/video\//.test(accept) && !/\.mp4|\.mov|\.m4v/.test(accept),
+       `the picker no longer offers video (${accept.slice(0, 40)}…)`);
+    ok(/\.m4a/.test(accept),
+       "but still takes m4a, which is what an iPhone voice memo is");
+
+    ok(!!w.document.querySelector("#up-rec"),
+       "and you can record one here instead of leaving for another app");
+
+    /* a .mov handed over anyway is refused, with somewhere to put it */
+    w.__peek(`(function(){
+       var f=new File([new Uint8Array(8)],"gig.mov",{type:"video/quicktime"});
+       var i=document.querySelector("#up-f");
+       Object.defineProperty(i,"files",{value:[f],configurable:true});
+       i.onchange();
+     })()`);
+    await wait(80);
+    ok(!w.__peek("upBlob"), "a video handed over anyway is not taken as a track");
+    ok(/post/i.test(w.document.querySelector("#toast").textContent || ""),
+       "and it says to put it up as a post instead");
+  }
+
   console.log("\n50. PLAYING a real recording opens the file, not a synthesiser");
   {
     const TRACKS = [{ id: "t1", title: "Kitchen Demo 2", key: "A minor", bpm: 104,
@@ -1597,6 +1634,39 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
        "a track under fifteen seconds counts when nearly all of it was heard");
     ok(/play_dedupe/.test(roll),
        "and one play per person per track per day still holds the chart together");
+  }
+
+  console.log("\n52d. HOW BIG A FILE MAY BE, SAID ONCE");
+  {
+    /*  The app said 40MB. The bucket was set to 25. So every file
+        between the two was accepted by the app, uploaded, and thrown
+        out by the server with a storage error instead of a sentence
+        anybody could act on — and three minutes of phone video is
+        bigger than both. Two numbers for one rule, drifted apart,
+        with the smaller one invisible.
+
+        The app's number must never exceed the bucket's. */
+    const apiSrc = fs.readFileSync(APP.replace(/index\.html$/, "api.js"), "utf8");
+    const sqlDir = APP.replace(/www\/index\.html$/, "backend/");
+    const sql = fs.readdirSync(sqlDir).filter((f) => /^\d\d_.*\.sql$/.test(f)).sort()
+                  .map((f) => fs.readFileSync(sqlDir + f, "utf8")).join("\n");
+
+    const appMax = +(apiSrc.match(/MAX_UPLOAD\s*=\s*(\d+)\s*\*\s*1024\s*\*\s*1024/) || [])[1];
+    ok(appMax >= 100,
+       `the app allows a three minute video (${appMax}MB)`);
+
+    /* the last word on jammy-media's size, whichever migration said it */
+    const limits = [...sql.matchAll(/file_size_limit\s*=?\s*,?\s*(\d{6,})/g)].map((m) => +m[1]);
+    const bucketMax = Math.max(...limits) / 1048576;
+    ok(appMax <= bucketMax,
+       `and never promises more than the bucket holds (bucket ${bucketMax}MB)`);
+
+    /*  And the bucket for music has to accept music. It listed images
+        and video and no audio type at all, so an mp3 was refused by a
+        rule nothing in the app could see. */
+    const mig = fs.readFileSync(sqlDir + "34_bigger_uploads.sql", "utf8");
+    ok(/'audio\/mpeg'/.test(mig), "the media bucket accepts mp3");
+    ok(/'audio\/mp4'/.test(mig), "and m4a, which is what a phone records");
   }
 
   /* ----------------------------------------------------------

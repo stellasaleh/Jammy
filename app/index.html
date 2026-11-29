@@ -1927,7 +1927,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28k";
+const BUILD="2026-11-28m";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2062,11 +2062,19 @@ const POST_TYPES=[
   fields:[["instrument","Instrument or role","e.g. Drums"],
           ["when","When you rehearse","e.g. Tuesdays, 8pm"],
           ["where","Where","e.g. Allston"]]},
- {k:"show",label:"Announce a show",short:"Show",
+ {k:"show",label:"Announce a gig",short:"Gig",
   blurb:"A gig anyone can come to",
   icon:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  /*  A real date, picked from a calendar.
+
+      "when" was free text — "e.g. Sat 14th, 9pm" — so a gig had no
+      date the app could read: it could not be sorted, could not be
+      reminded about, and "Sat 14th" is ambiguous past a month out.
+      The fourth item in each tuple is the input type, and date and
+      time both open the phone's own picker. */
   fields:[["venue","Venue","Where you're playing"],
-          ["when","Date and time","e.g. Sat 14th, 9pm"],
+          ["when","Date","","date"],
+          ["time","Start time","","time"],
           ["price","Door price","e.g. $10 / free"]]},
  {k:"track",label:"Share a track",short:"New track",
   blurb:"Something you recorded",
@@ -2138,6 +2146,38 @@ const STORIES=[
 ];
 /* ---------- dates ---------- */
 const DOW=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+/*  YYYY-MM-DD for a date input, in the person's OWN time zone.
+
+    toISOString().slice(0,10) is the obvious way to do this and it is
+    wrong by a day every evening in Boston: it converts to UTC first,
+    so 8pm on the 14th becomes the 15th. These two helpers are the
+    pair — one writes a local day out, the other reads one back — and
+    neither goes near UTC. */
+function isoDay(t){
+  const d=new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+/*  "2026-03-14" + 19:00 -> an ISO instant at 7pm LOCAL on that day.
+
+    new Date("2026-03-14") parses as UTC midnight, which is 7pm on the
+    13th in Boston — so a gig entered for Saturday would have shown as
+    Friday to the band that entered it. Split and build instead. */
+function dayTime(ymd,h,min){
+  const parts=String(ymd||"").split("-").map(Number);
+  if(parts.length!==3||parts.some(n=>!isFinite(n)))return null;
+  const d=new Date(parts[0],parts[1]-1,parts[2],isFinite(h)?h:19,isFinite(min)?min:0,0,0);
+  return isNaN(d)?null:d.toISOString();
+}
+/*  "2026-03-14" -> "Sat 14 Mar". Anything else is handed back
+    untouched, so a post written before the date picker existed, with
+    "Sat 14th, 9pm" typed into it, still reads the way it was typed. */
+function niceDay(v){
+  const t=String(v||"").trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(t))return t;
+  const p=t.split("-").map(Number),d=new Date(p[0],p[1]-1,p[2]);
+  if(isNaN(d))return t;
+  return d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
+}
 function nextDow(dow,h,min){
   const d=new Date();d.setSeconds(0,0);
   let delta=(dow-d.getDay()+7)%7;
@@ -2281,7 +2321,15 @@ if(!S.bandPhotos)S.bandPhotos={};
 if(!S.adRequests)S.adRequests=[];
 if(!S.adStats)S.adStats={};
 if(!S.joined||!S.joined.length)S.joined=["b1","b2","b3","b4"];
-try{const th=localStorage.getItem("jammy:theme");if(th&&th!=="auto")document.documentElement.setAttribute("data-theme",th)}catch(e){} /* early paint; applyTheme() takes over on load */
+/* early paint, before any script runs, so the page never flashes the
+   wrong colour; applyTheme() takes over on load. No saved choice means
+   follow the phone — but it is written as a real mode either way,
+   because "auto" is no longer one of the two. */
+try{const th=localStorage.getItem("jammy:theme");
+  document.documentElement.setAttribute("data-theme",
+    (th==="light"||th==="dark")?th
+      :((window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches)?"dark":"light"));
+}catch(e){}
 
 /* ============ audio engine ============ */
 const NOTE={"C":261.63,"C#":277.18,"D":293.66,"D#":311.13,"E":329.63,"F":349.23,"F#":369.99,"G":392,"G#":415.3,"A":440,"A#":466.16,"B♭":466.16,"B":493.88};
@@ -2714,7 +2762,11 @@ function fieldChips(post){
   const t=PT(post.type),f=post.fields||{};
   const out=t.fields.map(([key,label])=>{
     if(!f[key])return "";
-    return `<span class="fchipx"><i>${esc(label)}</i>${esc(f[key])}</span>`;
+    /*  A date field holds "2026-03-14", which nobody wants to read on
+        a post. Shown as "Sat 14 Mar" — and anything that is not a
+        plain date is printed exactly as it was typed, so old posts
+        with "Sat 14th, 9pm" in them still read correctly. */
+    return `<span class="fchipx"><i>${esc(label)}</i>${esc(niceDay(f[key]))}</span>`;
   }).filter(Boolean).join("");
   return out?`<div class="fieldrow">${out}</div>`:"";
 }
@@ -3036,7 +3088,7 @@ function adEl(ad){
 }
 const FEED_PAGE=12;
 let feedShown=FEED_PAGE, feedTab="all";
-const FEED_TABS=[["all","All"],["mine","Yours"],["looking","Looking for"],["show","Shows"],
+const FEED_TABS=[["all","All"],["mine","Yours"],["looking","Looking for"],["show","Gigs"],
                  ["track","Tracks"],["gear","Gear"],["space","Spaces"],["saved","Saved"]];
 function feedFiltered(){
   const all=allPosts();
@@ -3391,9 +3443,9 @@ function composerForm(kind,editing){
         <span class="dimtext" style="font-size:12.5px">${editing?"Changes show straight away":esc(t.blurb)}</span></div>
     </div>
 
-    ${t.fields.length?`<div class="fieldsbox">${t.fields.map(([key,label,ph])=>`
+    ${t.fields.length?`<div class="fieldsbox">${t.fields.map(([key,label,ph,ty])=>`
       <div class="field"><label for="cf-${key}">${esc(label)}</label>
-        <input id="cf-${key}" data-f="${key}" placeholder="${esc(ph)}" value="${esc(f[key]||"")}" autocomplete="off"></div>`).join("")}
+        <input id="cf-${key}" data-f="${key}" type="${ty||"text"}"${ty==="date"?` min="${isoDay(Date.now())}"`:""} placeholder="${esc(ph||"")}" value="${esc(f[key]||"")}" autocomplete="off"></div>`).join("")}
       </div>`:""}
 
     ${kind==="track"?(myTracks.length
@@ -3991,7 +4043,7 @@ function renderGigs(err){
   });
 
   host.appendChild(el("div","privnote",
-    `${GLOBE} Only public shows appear here. Practices never do — a practice is usually somebody's home.`));
+    `${GLOBE} Only public gigs appear here. Practices never do — a practice is usually somebody's home.`));
 }
 
 /* ---------- deck ---------- */
@@ -5107,6 +5159,41 @@ const ASKI='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="curr
    hold the microphone in a message, play something, and it arrives as a
    recording. */
 
+/*  The three facts under somebody's bio — but only the ones there is
+    an answer to.
+
+    This used to be three fixed rows:
+
+        Wants · ${p.want}
+        Listening to · ${p.infl}
+        Free · ${p.avail}
+
+    On a real account from the server, infl and avail are ALWAYS empty
+    — rowToArtist sets both to "" because discover() does not return
+    influences or rehearsal_days — and want is empty for anybody who
+    skipped that question. So Ragtime Kid's profile printed three
+    labels with nothing after any of them, which ran together on one
+    line and read "Wants Listening to Free". Stella saw it and asked
+    what it meant. It meant nothing: it was furniture left over from
+    the demo profiles, where all three are filled in by hand.
+
+    A label with no value is worse than no row at all, because it
+    looks like information. */
+function factRows(p){
+  /*  Stella, on the old labels: "that makes no sense and i don't know
+      what its for." She was right twice over. Hiding the empty ones
+      was only half of it — "Wants", "Listening to" and above all
+      "Free" (which reads as free of charge, not free on Thursday)
+      say nothing on their own. They are the question the person
+      answered, written out. */
+  const rows=[["Looking for",p.want],["Influences",p.infl],["Free to play",p.avail]]
+    .filter(([,v])=>String(v||"").trim())
+    .map(([k,v])=>`<div><b style="color:var(--text)">${k}</b> · ${esc(v)}</div>`);
+  return rows.length
+    ? `<div style="font-size:13.5px;color:var(--dim);line-height:1.8;margin-bottom:14px">${rows.join("")}</div>`
+    : "";
+}
+
 /* ============ profile sheet ============ */
 function openProfile(id){
   /* never do nothing: a tap that silently fails reads as a broken app */
@@ -5132,10 +5219,7 @@ function openProfile(id){
       ${p.remote?'<span class="chip">Works remotely</span>':""}</div>`})():""}
     <p style="font-size:14.5px;margin:0 0 12px">${esc(p.bio)}</p>
     <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${p.genres.map(g=>`<span class="chip">${esc(g)}</span>`).join("")}</div>
-    <div style="font-size:13.5px;color:var(--dim);line-height:1.8;margin-bottom:14px">
-      <div><b style="color:var(--text)">Wants</b> · ${esc(p.want)}</div>
-      <div><b style="color:var(--text)">Listening to</b> · ${esc(p.infl)}</div>
-      <div><b style="color:var(--text)">Free</b> · ${esc(p.avail)}</div></div>
+    ${factRows(p)}
     <div id="pf-tracks" data-for="${esc(p.id)}" style="margin-bottom:14px">${trackRows(p)}</div>
     ${connected(p.id)
       ? `<div class="pfrow">
@@ -5599,11 +5683,13 @@ function clearThisDevice(quiet){
       is the whole point of signing out on a phone you are handing
       to somebody.
 
-      obGo(0) is the same first step a brand new user sees, and it
-      offers signing in to an account that already exists — so this
-      is a way out AND a way back in, which is what Stella asked
-      for twice. */
-  if(LIVE){obGo(0);$("#onb").classList.add("on")}
+      It lands on the AUTH step, not the welcome splash. Stella
+      signed out, landed on "Get started", and asked how to get
+      back in — because "Get started" reads as "make a new
+      account", which is the one thing somebody signing back in
+      does not want. Somebody who just signed out does not need
+      the pitch; they need the email box. */
+  if(LIVE){obGo(1);$("#onb").classList.add("on")}
   if(!quiet)toast("Cleared this device");
 }
 
@@ -5872,38 +5958,134 @@ function openEdit(){
     save();$("#sheet").classList.remove("on");renderYou();renderFeed();renderChats();toast("Profile updated");
   };
 }
+/*  THE RADIO IS AUDIO. Video belongs in a post.
+
+    Stella: "instead of uploading a video as the audio track you
+    should just be able to record an audio only clip not video for
+    the radio. videos should only be able to be uploaded on your
+    profile as a POST."
+
+    This sheet used to accept .mp4 and .mov, which is how a silent
+    video became a track in the first place — a video exported
+    without its audio lane is a normal thing to end up with on a
+    phone, and nothing here could tell until somebody pressed play
+    and heard nothing. The radio plays sound; a file whose main
+    content is a picture was never the right thing to feed it.
+
+    So: audio files only, and a microphone, because the commonest
+    thing somebody wants to put on Jammy Radio is sixteen bars they
+    just played, and making them leave for a voice-memo app and come
+    back loses most of them. Anything filmed goes up as a post from
+    the + button, where it plays as video and belongs. */
+let upBlob=null,upRec={mr:null,stream:null,chunks:[],t0:0,timer:null};
 function openUpload(){
+  upBlob=null;
   const b=$("#sheetbody");
   b.innerHTML=`<div class="grabber"></div><h2 style="font-size:22px;margin-bottom:6px">Upload a track</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">Goes to your profile and enters Jammy Radio's rotation. Plays this week count toward Sunday's chart.</p>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">Audio only — it goes on your profile and into Jammy Radio's rotation. Filming something? Put it up as a post instead.</p>
     <div class="field"><label>Title</label><input id="up-t" placeholder="Kitchen Demo 2"></div>
     <div class="split" style="display:flex;gap:10px">
       <div class="field" style="flex:1"><label>Key</label><input id="up-k" value="A minor"></div>
       <div class="field" style="flex:1"><label>Tempo</label><input id="up-b" value="104" inputmode="numeric"></div></div>
-    <div class="field"><label>Audio file</label><input type="file" id="up-f" accept="audio/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma,.mp4"></div>
+
+    <div class="field"><label>The recording</label>
+      <!--  No video types here, on purpose. .m4a and .caf are what an
+            iPhone voice memo produces and both are audio; .mp4 and .mov
+            are gone. A file input that is display:none cannot be opened
+            by its own label on iOS, which is why this is .vfile and not
+            hidden — that bug cost Sophia an afternoon. -->
+      <label class="btn ghost" for="up-f" style="width:100%;margin:0 0 9px">Choose an audio file
+        <input type="file" id="up-f" class="vfile" accept="audio/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma"></label>
+      <button class="btn ghost" id="up-rec" style="width:100%;margin:0">Record it now</button>
+      <div id="up-recbar" style="display:none;align-items:center;gap:10px;margin-top:9px">
+        <span class="live" style="flex:none"></span>
+        <b id="up-rectime" style="font-variant-numeric:tabular-nums">0:00</b>
+        <button class="btn" id="up-recstop" style="flex:1;margin:0">Stop</button>
+      </div>
+      <div id="up-have" class="dimtext" style="font-size:13px;margin-top:9px"></div>
+      <audio id="up-prev" controls style="width:100%;margin-top:8px;display:none"></audio>
+    </div>
+
     <button class="btn" id="up-go" style="width:100%">Publish to Jammy Radio</button>`;
   $("#sheet").classList.add("on");
+
+  function haveFile(f,how){
+    upBlob=f;
+    $("#up-have").textContent=f?(how+" · "+Math.max(1,Math.round(f.size/1024))+" KB"):"";
+    const pv=$("#up-prev");
+    if(pv.src)URL.revokeObjectURL(pv.src);
+    if(f){pv.src=URL.createObjectURL(f);pv.style.display="block"}
+    else{pv.removeAttribute("src");pv.style.display="none"}
+  }
+  $("#up-f").onchange=()=>{
+    const f=($("#up-f").files||[])[0];
+    if(!f)return;
+    /*  A phone will happily hand over a .mov through "audio/*" on some
+        browsers, so the type is checked here too rather than trusting
+        the accept list to have done it. */
+    if(/^video\//i.test(f.type||"")){
+      $("#up-f").value="";
+      return toast("That's a video — put it up as a post instead. The radio takes audio.");
+    }
+    haveFile(f,f.name||"Chosen file");
+  };
+
+  $("#up-rec").onclick=async()=>{
+    if(!navigator.mediaDevices||!window.MediaRecorder)
+      return toast("Recording isn't supported in this browser — choose a file instead");
+    try{
+      upRec.stream=await navigator.mediaDevices.getUserMedia({audio:{
+        echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+    }catch(e){
+      return toast(e&&e.name==="NotAllowedError"
+        ?"Microphone permission is off — turn it on in your browser settings"
+        :"Couldn't open the microphone");
+    }
+    const types=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
+    const mime=types.find(t=>window.MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
+    try{upRec.mr=mime?new MediaRecorder(upRec.stream,{mimeType:mime,audioBitsPerSecond:160000})
+                     :new MediaRecorder(upRec.stream)}
+    catch(e){stopUpRec();return toast("Couldn't start recording here")}
+    upRec.chunks=[];
+    upRec.mr.ondataavailable=e=>{if(e.data&&e.data.size)upRec.chunks.push(e.data)};
+    upRec.mr.onstop=()=>{
+      const type=(upRec.mr&&upRec.mr.mimeType)||mime||"audio/webm";
+      const blob=new Blob(upRec.chunks,{type:type.split(";")[0]});
+      stopUpRec();
+      if(blob.size)haveFile(blob,"Recorded just now");
+    };
+    upRec.mr.start();
+    upRec.t0=Date.now();
+    $("#up-rec").style.display="none";
+    $("#up-recbar").style.display="flex";
+    upRec.timer=setInterval(()=>{
+      const sec=(Date.now()-upRec.t0)/1000;
+      const el2=$("#up-rectime");if(el2)el2.textContent=mmss(sec);
+      /* ten minutes is far past any demo and keeps one slip of the
+         finger from filling her storage quota on its own */
+      if(sec>=600&&upRec.mr&&upRec.mr.state==="recording")upRec.mr.stop();
+    },250);
+  };
+  $("#up-recstop").onclick=()=>{ if(upRec.mr&&upRec.mr.state==="recording")upRec.mr.stop(); };
+
   $("#up-go").onclick=async()=>{
     const t=$("#up-t").value.trim()||"Untitled";
     const k=$("#up-k").value||null, bpm=+$("#up-b").value||null;
-    const file=($("#up-f").files||[])[0];
+    const file=upBlob;
 
     /* Signed in, the file is the point. This sheet used to read the title,
        the key and the tempo, throw the audio away, and say "Published —
        you're in the rotation". */
     if(LIVE){
-      if(!file)return toast("Pick an audio file to upload");
+      if(!file)return toast("Choose an audio file or record one");
       const go=$("#up-go");go.disabled=true;go.textContent="Checking…";
 
-      /*  Refuse a file with no sound in it, here, with a reason.
-
-          A video exported without its audio track is a normal thing
-          to end up with on a phone, and Jammy used to accept it,
-          call it a track and put it on the radio. The person found
-          out when somebody pressed play and heard nothing. */
+      /*  Refuse a file with no sound in it, here, with a reason. Still
+          worth doing with video gone: a corrupt export or a muted
+          voice memo is silent too. */
       if(!(await hasAudioTrack(file))){
         go.disabled=false;go.textContent="Publish to Jammy Radio";
-        return toast("There's no sound in that file — it looks like video with the audio track missing");
+        return toast("There's no sound in that file — nothing came through when Jammy read it");
       }
 
       go.textContent="Uploading…";
@@ -5923,7 +6105,14 @@ function openUpload(){
     save();$("#sheet").classList.remove("on");renderYou();renderRadio();toast("Published — you're in the rotation");
   };
 }
-
+function stopUpRec(){
+  if(upRec.timer)clearInterval(upRec.timer);upRec.timer=null;
+  if(upRec.stream){upRec.stream.getTracks().forEach(t=>t.stop());upRec.stream=null}
+  upRec.mr=null;
+  const r=$("#up-rec"),bar=$("#up-recbar");
+  if(r)r.style.display="";
+  if(bar)bar.style.display="none";
+}
 
 /* How long a recording is, read from the file itself rather than asked for.
    Returns null when the browser cannot tell, which is fine — it is only
@@ -6721,7 +6910,7 @@ const LOCK='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="curr
 const GLOBE='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14 0 17M12 3.5c-2.5 2.6-2.5 14 0 17"/></svg>';
 function visBadge(e){
   const pub=evVis(e)==="public";
-  const label=pub?(e.type==="gig"?"Public show":"Public")
+  const label=pub?(e.type==="gig"?"Public gig":"Public")
     :(e.type==="gig"?"Private function":"Members only");
   return `<span class="visb ${pub?"pub":""}">${pub?GLOBE:LOCK}${label}</span>`;
 }
@@ -6849,7 +7038,7 @@ function openBand(id){
     if(st==="pending"){
       box.appendChild(el("div","privnote",`${LOCK} You've asked to join. They'll see it next time they open the band.`));
     }else if(st==="declined"){
-      box.appendChild(el("div","privnote",`${GLOBE} They said not this time. You can still come to their shows.`));
+      box.appendChild(el("div","privnote",`${GLOBE} They said not this time. You can still come to their gigs.`));
     }else{
       const jb=el("button","btn","Ask to join");jb.style.width="100%";
       jb.onclick=()=>askToJoinBand(b.id,jb);
@@ -6880,8 +7069,8 @@ function openBand(id){
   const evs=visibleEvents(b,member).filter(e=>new Date(e.at)>=Date.now()-86400000);
   h.appendChild(el("div","sechead",`<h2>Schedule</h2><span class="more">${evs.length} upcoming</span>`));
   h.appendChild(el("div","privnote",member
-    ? `${LOCK} Shows are public. Practices, calls and private functions are visible only to the ${mem0+1} of you — and your notes, jobs and pay split never leave the band.`
-    : `${GLOBE} You're not in this band, so you see their public shows only.`));
+    ? `${LOCK} Gigs are public. Practices, calls and private functions are visible only to the ${mem0+1} of you — and your notes, jobs and pay split never leave the band.`
+    : `${GLOBE} You're not in this band, so you see their public gigs only.`));
   if(!evs.length)h.appendChild(el("div","empty",`<p style="font-size:13.5px">Nothing on the calendar.</p>`));
   evs.forEach(e=>{
     const d=new Date(e.at);
@@ -7429,7 +7618,7 @@ function openEventPrivacy(bandId,e){
 
     ${canAnnounce(e)?`<div class="vopt${pub?" on":""}" data-v="public">
       <div class="ic">${GLOBE}</div>
-      <div class="tx"><b>Public show</b><span>Anyone can see the venue, date and set time, and it appears in the Boston feed. Your notes, jobs and pay split stay private.</span></div>
+      <div class="tx"><b>Public gig</b><span>Anyone can see the venue, date and set time, and it appears in the Boston feed. Your notes, jobs and pay split stay private.</span></div>
       <span class="tick">${CHECK}</span></div>`
     :`<div class="vopt locked">
       <div class="ic">${LOCK}</div>
@@ -7470,8 +7659,22 @@ function openAddEvent(bandId){
     <div class="field"><label>What is it</label><select id="ne-type">
       <option value="practice">Practice</option><option value="gig">Gig</option><option value="call">Video call</option></select></div>
     <div class="split" style="display:flex;gap:10px">
-      <div class="field" style="flex:1"><label>Day</label><select id="ne-day">
-        ${DOW.map((d,i)=>`<option value="${i}">${d}</option>`).join("")}</select></div>
+      <!--  A real date, not a day of the week.
+
+            This was a dropdown of Mon–Sun and nextDow() turned it into
+            "the next one of those". So a gig on the 14th of March could
+            only ever be entered as "Saturday", and it landed on THIS
+            Saturday. Anything more than a week out was unenterable, and
+            a band announcing a show in three weeks got the wrong date on
+            their page with no way to correct it.
+
+            type="date" is a real calendar: iOS and Android both open
+            their own date picker for it, which is better than anything
+            drawn by hand here. min is today — a gig cannot be in the
+            past — and it opens on the coming Friday, since that is when
+            most of them are. -->
+      <div class="field" style="flex:1.4"><label>Date</label>
+        <input id="ne-date" type="date" value="${isoDay(nextDow(5,19,0))}" min="${isoDay(Date.now())}"></div>
       <div class="field" style="flex:1"><label>Time</label><input id="ne-time" type="time" value="19:00"></div></div>
     <div class="field"><label>Where</label><input id="ne-place" placeholder="Sound Museum, Room 214"></div>
     <div class="field"><label>Notes for the band</label><input id="ne-note" placeholder="Running the set in order, twice"></div>
@@ -7479,7 +7682,7 @@ function openAddEvent(bandId){
     <div class="field"><label>Who can see it</label>
       <div class="pickgrid" id="ne-vis">
         <button class="pick" data-v="members" id="ne-priv">Members only</button>
-        <button class="pick on" data-v="public" id="ne-pub">Public show</button></div>
+        <button class="pick on" data-v="public" id="ne-pub">Public gig</button></div>
       <p class="dimtext" style="font-size:12px;margin:7px 0 0" id="ne-vishelp"></p></div>
     <button class="btn" id="ne-go" style="width:100%">Add it</button>`;
   $("#sheet").classList.add("on");
@@ -7511,7 +7714,11 @@ function openAddEvent(bandId){
     const btn=$("#ne-go");
     const [h,m]=$("#ne-time").value.split(":").map(Number);
     const type=$("#ne-type").value;
-    const at=nextDow(+$("#ne-day").value,h||19,m||0);
+    /*  The date the person actually picked. Parsed as local time —
+        new Date("2026-03-14") is parsed as UTC and lands on the 13th
+        for anybody west of Greenwich, which is all of Boston. */
+    const at=dayTime($("#ne-date").value,h,m);
+    if(!at)return toast("Pick a date for it");
     const place=$("#ne-place").value.trim();
     const note=$("#ne-note").value.trim();
     const job=$("#ne-job").value.trim();
@@ -7779,14 +7986,29 @@ function openSearch(){
   run();setTimeout(()=>$("#sq").focus(),150);
 }
 $("#b-search").onclick=openSearch;
+/*  Two modes, not three.
+
+    The button used to cycle auto -> light -> dark, and "auto" is the
+    one nobody asked for: it looks identical to one of the other two,
+    so pressing the button appeared to do nothing one time in three
+    and there was no way to tell which mode you were in. Stella:
+    "there should just be night and light mode, not three modes".
+
+    Auto is still the DEFAULT — a phone set to dark should open dark
+    — but it is resolved to a real mode the first time anybody makes
+    a choice, and the button only ever flips between the two. */
 function currentTheme(){
-  try{return localStorage.getItem("jammy:theme")||"auto"}catch(e){return "auto"}
+  try{
+    const v=localStorage.getItem("jammy:theme");
+    if(v==="light"||v==="dark")return v;
+  }catch(e){}
+  return (window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches)?"dark":"light";
 }
 function applyTheme(v){
-  if(v==="auto")document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme",v);
+  if(v!=="light"&&v!=="dark")v="dark";
+  document.documentElement.setAttribute("data-theme",v);
   try{localStorage.setItem("jammy:theme",v)}catch(e){}
-  const dark=v==="dark"||(v==="auto"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches);
+  const dark=v==="dark";
   const bar=document.querySelector('meta[name="theme-color"]:not([media])');
   if(bar)bar.setAttribute("content",dark?"#120A0D":"#F7F0E4");
   const btn=$("#b-theme");
@@ -7795,10 +8017,9 @@ function applyTheme(v){
     : '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>';
 }
 $("#b-theme").onclick=()=>{
-  const order=["auto","light","dark"],cur=currentTheme();
-  const next=order[(order.indexOf(cur)+1)%3];
+  const next=currentTheme()==="dark"?"light":"dark";
   applyTheme(next);
-  toast(next==="auto"?"Matching your device":next==="light"?"Cream":"Black");
+  toast(next==="dark"?"Night":"Light");
 };
 applyTheme(currentTheme());
 
@@ -8211,8 +8432,16 @@ function renderStep(){
   if(st.id==="welcome"){
     body.innerHTML=`<div class="splash">
       <div class="lw">Jammy</div>
-      <p>Find musicians near you, hear what they actually sound like, and start a band.</p>
+      <p>Find musicians near you, hear what they sound like, and start a band.</p>
       <div class="free">Free. No subscription, ever.</div></div>`;
+    /*  Left exactly as it was. The "Get started" problem was never
+        this screen's wording — it was that signing out LANDED here.
+        Somebody signing back in now goes straight to the email step
+        and never sees this splash at all (see clearThisDevice).
+
+        An earlier attempt added a second button here. Stella: "make
+        it like it was before. all i am asking is that when you sign
+        back in that it doesn't say get started". Removed. */
     foot.innerHTML=`<button class="btn" id="ob-next">Get started</button>
       <p class="fine">Sponsored posts from instrument brands and venues are how Jammy will pay for itself, so you never have to.</p>`;
     $("#ob-next").onclick=()=>obGo(1);
