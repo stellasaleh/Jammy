@@ -1994,7 +1994,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-29b";
+const BUILD="2026-11-29c";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2392,7 +2392,11 @@ if(!S.reports)S.reports=[];
 if(!S.comments)S.comments={};
 if(!S.saved)S.saved={};
 if(!S.bandPhotos)S.bandPhotos={};
-if(!S.adRequests)S.adRequests=[];
+/*  S.adRequests held a moderator queue on every phone. The queue is
+    on the server now (ad_requests, staff-only, 05_ads.sql) and this
+    line clears the old one out of anybody's browser who still has
+    it, rather than leaving dead data behind. */
+if(S.adRequests){delete S.adRequests;save()}
 if(!S.adStats)S.adStats={};
 if(!S.joined||!S.joined.length)S.joined=["b1","b2","b3","b4"];
 /* early paint, before any script runs, so the page never flashes the
@@ -3014,142 +3018,72 @@ function logImpression(id){
   clearTimeout(logImpression._t);
   logImpression._t=setTimeout(save,1200);   /* batch the writes */
 }
-function liveAds(){
-  const approved=(S.adRequests||[]).filter(r=>r.status==="live").map(r=>({
-    id:r.id,kind:r.kind,sponsor:r.business,avatarSeed:r.business,
-    headline:r.headline,body:r.body,cta:r.cta,url:r.url,image:r.image,custom:true
-  }));
-  return approved.concat(ADS);
-}
+/*  What is actually on the feed as a sponsored post.
 
+    This used to concatenate anything in S.adRequests marked "live"
+    — which meant a person could fill in the advertise form on their
+    own phone, approve it themselves, and have their own invented ad
+    appear in their own feed. During a test with no invented
+    material left in the app, that was the last way to make some.
+
+    ADS is empty and has been since the fake ones came out. When
+    real placements arrive they will come from ads_for_me() on the
+    server, which only serves rows that staff have approved. */
+function liveAds(){ return ADS.slice(); }
+
+/*  Advertising, pointed at the thing that actually works.
+
+    There was a full advertise form in here — business name, email,
+    headline, pricing, image upload — and pressing Send put the whole
+    thing in localStorage on that phone and said:
+
+        "Request sent — we'll reply within two days"
+
+    Nothing was sent. Stella never saw it. A venue filling this in
+    would have waited two days for a reply to a message that existed
+    only in their own browser, and that is a worse outcome than
+    having no form at all.
+
+    Meanwhile advertise.html — the page this links to — does it
+    properly: it POSTs to the ad-request edge function, which writes
+    to ad_requests on the server, where 05_ads.sql lets only staff
+    read it, and falls back to an email to contact@jammy.social if
+    the keys are not configured.
+
+    So there is one form, on the page built for it, and this is a
+    way to hand a venue the link. A musician's settings is not where
+    a venue fills in a booking form anyway. */
 function openAdvertise(){
   const sb=$("#sheetbody");
+  const url=location.origin+location.pathname.replace(/[^/]*$/,"")+"advertise.html";
   sb.innerHTML=`<div class="grabber"></div>
     <h2 style="font-size:22px;margin-bottom:4px">Advertise on Jammy</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 12px">Jammy is free for musicians because venues and music businesses pay for placement. Every ad is reviewed by a person before it runs.</p>
-    <button class="btn ghost" id="ad-copylink" style="width:100%;margin-bottom:16px">Copy the link to send a venue</button>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">Jammy is free for musicians because venues, studios and music shops pay for placement. Every ad is read by a person before it runs — there is no self-serve.</p>
 
-    <div class="field"><label>Business name</label><input id="ad-biz" placeholder="The Lilypad"></div>
-    <div class="field"><label>Contact email</label><input id="ad-email" type="email" placeholder="booking@venue.com"></div>
-
-    <div class="field"><label>What kind of business</label>
-      <div class="pickgrid" id="ad-kind">
-        <button class="pick on" data-k="venue">Venue or studio</button>
-        <button class="pick" data-k="brand">Brand or shop</button></div></div>
-
-    <div class="field"><label>Headline</label><input id="ad-head" maxlength="80" placeholder="Open slot: Thursday residency, three acts a night"></div>
-    <div class="field"><label>The detail</label><textarea id="ad-body" maxlength="300" placeholder="What you're offering, what you pay, who should apply."></textarea></div>
-    <div class="split" style="display:flex;gap:10px">
-      <div class="field" style="flex:1"><label>Button text</label><input id="ad-cta" maxlength="24" placeholder="Apply to play"></div>
-      <div class="field" style="flex:1"><label>Link</label><input id="ad-url" placeholder="yourvenue.com"></div>
+    <div class="phsec">
+      <div class="phlabel">Know somewhere that should be on here?</div>
+      <p style="font-size:13.5px;margin:0 0 12px;color:var(--dim)">Send them this link. They fill in one form and it comes to us.</p>
+      <div style="font-family:ui-monospace,Menlo,monospace;font-size:12.5px;word-break:break-all;background:var(--surface2);padding:10px 12px;border-radius:10px;margin-bottom:10px">${esc(url)}</div>
+      <button class="btn" id="ad-copylink" style="width:100%;margin:0">Copy the link</button>
     </div>
 
-    <div class="field"><label>Image (optional)</label>
-      <label class="attachbtn" for="ad-img">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>
-        <span><b>Add a photo</b><span id="ad-imghint">A flyer, your room, your product</span></span>
-        <input type="file" id="ad-img" class="vfile" accept="image/*"></label>
-      <div id="ad-imgprev"></div></div>
-
-    <div class="field"><label>Placement</label>
-      <div id="ad-plans">${AD_PRICING.map((pl,i)=>`
-        <button class="planrow${i===0?" on":""}" data-p="${pl.k}">
-          <span class="pl"><b>${esc(pl.label)}</b><span>${esc(pl.blurb)}</span></span>
-          <span class="price">$${pl.price}</span></button>`).join("")}</div></div>
-
-    <div class="field"><label>Anything else</label><textarea id="ad-note" maxlength="300" placeholder="Dates you need, who you're trying to reach."></textarea></div>
-
-    <button class="btn" id="ad-send" style="width:100%">Send request</button>
-    <p class="dimtext" style="font-size:11.5px;margin:12px 0 0;line-height:1.5">Nothing is charged now. We review the request, reply within two days, and invoice only once the placement is approved and scheduled.</p>`;
+    <p class="dimtext" style="font-size:12.5px;margin:14px 0 0;line-height:1.55">Nothing is charged to a venue for asking. We reply, and invoice only once a placement is approved and scheduled. Questions: contact@jammy.social</p>`;
   $("#sheet").classList.add("on");
 
-  $("#ad-copylink").onclick=()=>{
-    const url=location.origin+location.pathname.replace(/[^/]*$/,"")+"advertise.html";
-    try{navigator.clipboard.writeText(url);toast("Link copied — send it to the venue")}
-    catch(e){toast(url)}
-  };
-  let kind="venue", plan=AD_PRICING[0].k, image=null;
-  sb.querySelectorAll("#ad-kind .pick").forEach(b=>b.onclick=()=>{
-    kind=b.dataset.k;
-    sb.querySelectorAll("#ad-kind .pick").forEach(x=>x.classList.toggle("on",x.dataset.k===kind));
-  });
-  sb.querySelectorAll("#ad-plans .planrow").forEach(b=>b.onclick=()=>{
-    plan=b.dataset.p;
-    sb.querySelectorAll("#ad-plans .planrow").forEach(x=>x.classList.toggle("on",x.dataset.p===plan));
-  });
-  $("#ad-img").onchange=async()=>{
-    const f=$("#ad-img").files&&$("#ad-img").files[0];if(!f)return;
-    if(!/^image\//.test(f.type))return toast("That file isn't an image");
-    $("#ad-imghint").textContent="Processing…";
-    try{const out=await shrinkImage(f,1000,0.8);image=out.url;
-      $("#ad-imgprev").innerHTML=`<div class="attached"><img src="${esc(image)}" alt=""><div class="at"><b>Image attached</b></div></div>`;
-      $("#ad-imghint").textContent="Tap to replace";
-    }catch(e){toast("Couldn't read that image");$("#ad-imghint").textContent="A flyer, your room, your product"}
-    $("#ad-img").value="";
-  };
-
-  $("#ad-send").onclick=()=>{
-    const biz=$("#ad-biz").value.trim(), email=$("#ad-email").value.trim();
-    const head=$("#ad-head").value.trim(), body=$("#ad-body").value.trim();
-    if(!biz||!email)return toast("Business name and email are required");
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return toast("That email doesn't look right");
-    if(!head||!body)return toast("Add a headline and some detail");
-    const price=(AD_PRICING.find(x=>x.k===plan)||{}).price||0;
-    S.adRequests=(S.adRequests||[]).concat([{
-      id:"adr"+Date.now(),business:biz,email,kind,headline:head,body,
-      cta:$("#ad-cta").value.trim()||"Learn more",url:$("#ad-url").value.trim(),
-      image,plan,price,note:$("#ad-note").value.trim(),
-      status:"pending",at:new Date().toISOString()}]);
-    save();$("#sheet").classList.remove("on");renderYou();
-    toast("Request sent — we'll reply within two days");
+  $("#ad-copylink").onclick=async()=>{
+    /*  Clipboard access is refused outright in some browsers and in
+        private windows. Showing the address is the fallback, and it
+        is on screen above regardless, so nobody is stuck either
+        way. */
+    try{ await navigator.clipboard.writeText(url); toast("Link copied — send it to the venue"); }
+    catch(e){ toast("Copy it from the box above"); }
   };
 }
 
-/* the review queue. In the live app this sits behind an owner-only role. */
-function openAdReview(){
-  const sb=$("#sheetbody"),reqs=(S.adRequests||[]).slice().reverse();
-  const pending=reqs.filter(r=>r.status==="pending").length;
-  sb.innerHTML=`<div class="grabber"></div>
-    <h2 style="font-size:21px;margin-bottom:4px">Ad requests</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">${pending?pending+" waiting on you":"Nothing waiting"} · ${reqs.length} total</p>
-    <div id="rev-list"></div>`;
-  const host=sb.querySelector("#rev-list");
-  if(!reqs.length)host.appendChild(el("div","empty",`<p style="font-size:13.5px">No requests yet. The "Advertise on Jammy" link at the bottom of every sponsored post is how venues find this.</p>`));
-  reqs.forEach(r=>{
-    const st=adStat(r.id);
-    const card=el("div","revcard");
-    card.innerHTML=`<div class="revtop">
-        <b>${esc(r.business)}</b>
-        <span class="revstatus ${esc(r.status)}">${r.status==="live"?"Live":r.status==="declined"?"Declined":"Pending"}</span></div>
-      <div class="dimtext" style="font-size:12px">${esc(r.email)} · ${esc(r.kind)} · $${r.price} · ${relTime(r.at)}</div>
-      <p style="font-size:14px;font-weight:600;margin:9px 0 3px">${esc(r.headline)}</p>
-      <p style="font-size:13px;color:var(--dim);margin:0">${esc(r.body)}</p>
-      ${r.note?`<p style="font-size:12px;color:var(--dim);margin:8px 0 0"><b>Note:</b> ${esc(r.note)}</p>`:""}
-      ${r.status==="live"?`<div class="revstats"><span><b>${st.imp}</b> views</span><span><b>${st.clicks}</b> clicks</span>
-        <span><b>${st.imp?((st.clicks/st.imp)*100).toFixed(1):"0.0"}%</b> rate</span></div>`:""}
-      <div class="revbtns">
-        ${r.status!=="live"?`<button class="minibtn ok" data-ok="${r.id}">Approve &amp; run</button>`:`<button class="minibtn" data-pause="${r.id}">Pause</button>`}
-        ${r.status!=="declined"?`<button class="minibtn" data-no="${r.id}">Decline</button>`:""}
-        <button class="minibtn" data-mail="${r.id}">Copy email</button>
-      </div>`;
-    host.appendChild(card);
-  });
-  host.querySelectorAll("[data-ok]").forEach(b=>b.onclick=()=>{
-    const r=S.adRequests.find(x=>x.id===b.dataset.ok);r.status="live";save();openAdReview();renderFeed();
-    toast(r.business+" is live — invoice them now");
-  });
-  host.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{
-    const r=S.adRequests.find(x=>x.id===b.dataset.pause);r.status="pending";save();openAdReview();renderFeed();toast("Paused");
-  });
-  host.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>{
-    const r=S.adRequests.find(x=>x.id===b.dataset.no);r.status="declined";save();openAdReview();renderFeed();toast("Declined");
-  });
-  host.querySelectorAll("[data-mail]").forEach(b=>b.onclick=()=>{
-    const r=S.adRequests.find(x=>x.id===b.dataset.mail);
-    try{navigator.clipboard.writeText(r.email);toast("Copied "+r.email)}catch(e){toast(r.email)}
-  });
-  $("#sheet").classList.add("on");
-}
+/*  openAdReview() used to live here: a moderator's queue, on every
+    phone, backed by localStorage. See the note in Settings. The real
+    queue is ad_requests in 05_ads.sql, readable only by is_staff().
+*/
 
 function adEl(ad){
   const d=el("div","post card ad"+(ad.kind==="venue"?" venue":""));
@@ -3287,8 +3221,11 @@ $("#feed").addEventListener("click",e=>{
     const id=ad.dataset.ad;
     S.adStats=S.adStats||{};
     const st=S.adStats[id]||{imp:0,clicks:0};st.clicks++;S.adStats[id]=st;save();
-    const req=(S.adRequests||[]).find(r=>r.id===id);
-    toast(req&&req.url?"Opening "+req.url:"Click logged — this is how Jammy stays free");
+    /*  S.adRequests is gone; a real placement carries its own url.
+        Looking the id up in a list of locally-approved ads was the
+        last reader of that array. */
+    const ad2=liveAds().find(a=>a.id===id);
+    toast(ad2&&ad2.url?"Opening "+ad2.url:"Click logged — this is how Jammy stays free");
     return;
   }
   const pm=e.target.closest("[data-media]");
@@ -5746,12 +5683,26 @@ function renderYou(){
    ["Your reports",()=>((S.reports||[]).length?(S.reports.length+" filed"):"None filed"),
     ()=>openMyReports()],
    ["Account and safety",()=>"18+ verified · data and deletion",()=>openAccount()],
-   ["Advertise on Jammy",()=>"For venues, studios and music brands",()=>openAdvertise()],
-   ["Ad requests",()=>{
-      const n=(S.adRequests||[]).filter(r=>r.status==="pending").length;
-      const live=(S.adRequests||[]).filter(r=>r.status==="live").length;
-      return n?n+" waiting · "+live+" live":(live?live+" live":"None yet");
-    },()=>openAdReview()]
+   /*  "Ad requests" used to sit here, under this, on EVERY account.
+
+       Stella: "i see ad requests is at the bottom of hey and hasan's
+       profiles. what does that do? I thought that only me stella
+       saleh on my own backend should be controlling what ads go up."
+
+       She is right, and the database already agreed with her:
+       05_ads.sql keeps ad_requests behind is_staff(), so only staff
+       can read or approve one. The panel in the app never spoke to
+       any of that. It read S.adRequests out of localStorage on that
+       phone and let whoever was holding it approve an ad into their
+       own feed.
+
+       Nobody could reach anybody else's app with it. What it could
+       do was show a tester a moderator's console that was not hers
+       to use, and put an invented sponsored post in her feed during
+       a test where there is meant to be nothing invented left.
+       Removed. Approving ads belongs on the server, behind staff,
+       and that is where it already is. */
+   ["Advertise on Jammy",()=>"Send a venue the link",()=>openAdvertise()]
   ];
   SETTINGS.forEach(([title,sub,fn])=>{
     const row=el("button","crow");row.style.paddingLeft="0";row.style.paddingRight="0";

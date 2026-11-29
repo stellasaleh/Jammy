@@ -1507,6 +1507,87 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
        "names: " + JSON.stringify(names));
   }
 
+  console.log("\n48d. NOBODY GETS A MODERATOR'S CONSOLE");
+  {
+    /*  Stella: "i see ad requests is at the bottom of hey and
+        hasan's profiles. what does that do? I thought that only me
+        stella saleh on my own backend should be controlling what
+        ads go up."
+
+        The database already agreed with her — 05_ads.sql puts
+        ad_requests behind is_staff() for both select and update, so
+        only staff can read or approve one. The app never spoke to
+        any of it. It kept its own queue in localStorage, showed the
+        row to every account, and let whoever held the phone approve
+        an ad into their own feed.
+
+        Nobody could reach anybody else's app with it. What it could
+        do was hand a tester a console that was not theirs and put
+        an invented sponsored post in the feed during a test where
+        nothing invented is meant to be left. */
+    const { w } = await boot(true, signedIn({}));
+    await wait(260);
+    w.__peek("renderYou()");
+    await wait(80);
+
+    const rows = [...w.document.querySelectorAll("#you .crow b")]
+                   .map((n) => n.textContent.trim());
+    ok(!rows.some((t) => /^ad requests$/i.test(t)),
+       "Settings does not offer an ad review queue",
+       "rows: " + JSON.stringify(rows));
+    ok(typeof w.__peek("typeof openAdReview") === "string" &&
+       w.__peek("typeof openAdReview") === "undefined",
+       "and the review screen does not exist to be reached another way");
+
+    /*  And no ad can be conjured on the phone. liveAds() used to
+        concatenate anything in S.adRequests marked "live". */
+    const conjured = w.__peek(`(function(){
+       S.adRequests=[{id:"x1",status:"live",business:"Fake Venue",
+         kind:"venue",headline:"h",body:"b",cta:"c",url:"u"}];
+       return liveAds().length;
+     })()`);
+    ok(conjured === 0,
+       "and an ad planted in this phone's own storage reaches no feed",
+       `liveAds() returned ${conjured} — local approval still works`);
+
+    /*  The server half, read from the migration. */
+    const sqlDir = APP.replace(/www\/index\.html$/, "backend/");
+    const ads = fs.readFileSync(sqlDir + "05_ads.sql", "utf8");
+    ok(/for select to authenticated[\s\S]{0,40}is_staff\(\)/.test(ads),
+       "only staff can read ad requests on the server");
+    ok(/for update to authenticated[\s\S]{0,40}is_staff\(\)/.test(ads),
+       "and only staff can approve one");
+  }
+
+  console.log("\n48e. AND THE ADVERTISE FORM DOES NOT LIE ABOUT SENDING");
+  {
+    /*  The in-app form said "Request sent — we'll reply within two
+        days" and wrote the request to localStorage. Nothing was
+        sent; Stella never saw it. A venue would have waited two
+        days for a reply to a message that existed only in their own
+        browser.
+
+        advertise.html does it properly — it POSTs to the ad-request
+        edge function and falls back to email — so the app hands
+        over that link instead of keeping a second, broken copy of
+        the form. */
+    const src = fs.readFileSync(APP, "utf8");
+    const sheet = (src.match(/function openAdvertise\(\)[\s\S]{0,2200}/) || [""])[0];
+    ok(!/Request sent/.test(sheet),
+       "nothing claims a request was sent");
+    ok(!/ad-biz|ad-email|ad-head/.test(sheet),
+       "there is no second copy of the form in the app",
+       "the in-app form is back");
+    ok(/advertise\.html/.test(sheet),
+       "it points at the page that really submits");
+
+    const page = fs.readFileSync(APP.replace(/index\.html$/, "advertise.html"), "utf8");
+    ok(/functions\.invoke\("ad-request"/.test(page),
+       "and that page sends to the server");
+    ok(/mailto/.test(page),
+       "with an email fallback if the keys are not set");
+  }
+
   console.log("\n49b. THREE WAYS IN, AND WHAT LANDS IS ALWAYS AUDIO");
   {
     /*  This test used to assert the opposite — that the picker
