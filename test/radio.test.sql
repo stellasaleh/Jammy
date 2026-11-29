@@ -246,6 +246,56 @@ begin
 end $$;
 
 -- ------------------------------------------------------------
+--  A NEW RECORDING IS ON THE RADIO IMMEDIATELY
+--
+--  Ragtime Kid uploaded a track and it never appeared. The chart
+--  was an INNER join to play_daily, so a track with no plays had
+--  no rows there and was not in the chart — and it could not be
+--  played into existence, because the radio is where people find
+--  things to play. Upload a recording and it was invisible for
+--  ever, to everybody, including you.
+-- ------------------------------------------------------------
+do $$
+declare
+  owner uuid; tid uuid; n int;
+begin
+  owner := gen_random_uuid();
+  insert into auth.users (id) values (owner);
+  perform pg_temp.be(owner);
+  insert into profiles (id, display_name, handle, city, instruments, birth_date)
+  values (owner,'Ragtime Kid','radio_rag','Bainbridge Island','{Piano}','1990-01-01');
+
+  insert into tracks (owner_id, title, audio_path, is_public)
+  values (owner, 'Bedroom Take', owner::text || '/t/take.mp3', true)
+  returning id into tid;
+
+  --  never played, not once
+  select count(*) into n from play_daily where track_id = tid;
+  perform pg_temp.chk('the new track has no plays at all', n = 0);
+
+  --  and it is on the radio anyway
+  select count(*) into n from weekly_chart_v where track_id = tid;
+  perform pg_temp.chk('a track with no plays is still on the radio', n = 1,
+    'this is what Ragtime Kid uploaded and never saw: found ' || n);
+
+  select plays into n from weekly_chart_v where track_id = tid;
+  perform pg_temp.chk('and it shows zero plays rather than nothing', n = 0);
+
+  --  a fresh upload rides near the top rather than below everything
+  select count(*) into n from (
+    select track_id, row_number() over () as pos from weekly_chart_v
+  ) c where c.track_id = tid and c.pos <= 10;
+  perform pg_temp.chk('a recording from today is findable near the top', n = 1,
+    'ordering by score alone would bury every new upload for ever');
+
+  --  a private track stays off it
+  update tracks set is_public = false where id = tid;
+  select count(*) into n from weekly_chart_v where track_id = tid;
+  perform pg_temp.chk('a private track is not on the radio', n = 0);
+  update tracks set is_public = true where id = tid;
+end $$;
+
+-- ------------------------------------------------------------
 --  Results
 -- ------------------------------------------------------------
 \pset tuples_only off

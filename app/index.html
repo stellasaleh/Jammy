@@ -1927,7 +1927,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28f";
+const BUILD="2026-11-28g";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2399,7 +2399,17 @@ function trackUid(track,artist){
 
 function stopRealAudio(){
   if(realTimer){clearInterval(realTimer);realTimer=null}
-  if(realAudio){try{realAudio.pause()}catch(e){}realAudio=null}
+  /*  Take it out of the page too.
+
+      The player is a <video> element appended to the body now, not
+      a bare Audio object — so leaving it behind would stack up one
+      silent element per track played for as long as the app is
+      open, each still holding its file. */
+  if(realAudio){
+    try{realAudio.pause();realAudio.removeAttribute("src");realAudio.load()}catch(e){}
+    try{if(realAudio.parentNode)realAudio.parentNode.removeChild(realAudio)}catch(e){}
+    realAudio=null;
+  }
   realTrackId=null;realPlayedFor=0;
 }
 
@@ -2416,7 +2426,30 @@ function playReal(track,artist,uid){
   $("#mp-btn").innerHTML=ICON_PAUSE;
   document.querySelectorAll(`[data-play="${cssEsc(uid)}"]`).forEach(b=>b.innerHTML=ICON_PAUSE);
 
-  realAudio=new Audio(url);
+  /*  A <video> element, even for audio.
+
+      Ragtime Kid uploaded a video and it played in silence. This
+      was new Audio(url) — an <audio> element — and an <audio>
+      element cannot reliably decode a video container. An .mov off
+      an iPhone, or an .mp4, gives Safari nothing to play and no
+      error worth the name: the player runs, the timer counts, and
+      there is no sound.
+
+      A <video> element plays both. It handles plain audio files
+      exactly as <audio> did, and for a video it plays the audio
+      track, which is what the radio wants.
+
+      Not display:none. A hidden media element is refused playback
+      on iOS, which is the same lesson as the file inputs — one
+      pixel and clipped instead, which counts as rendered.
+      playsinline stops Safari throwing it into fullscreen. */
+  realAudio=document.createElement("video");
+  realAudio.setAttribute("playsinline","");
+  realAudio.setAttribute("webkit-playsinline","");
+  realAudio.preload="auto";
+  realAudio.className="vfile";
+  document.body.appendChild(realAudio);
+  realAudio.src=url;
   realAudio.onended=()=>{reportPlay();stopAudio()};
   realAudio.onerror=()=>{toast("Couldn't play that recording");stopAudio()};
 
@@ -3142,7 +3175,7 @@ function openComments(postId){
         const mine=c.is_mine||c.author_id==="me";
         const who=mine?S.me:(A(c.author_id)||{name:c.author_name||"Someone"});
         const row=el("div","cmrow");
-        row.innerHTML=`<div class="av">${mine?meAvatar(34):(who.id?avatarOf(who):art(hash(c.author_name||"x"),initials(c.author_name||"?"),{k:"a"}))}</div>
+        row.innerHTML=`<div class="av"${(!mine&&who.id)?` data-avwho="${esc(who.id)}" role="button" tabindex="0" aria-label="See ${esc(who.name||"their")} profile" style="cursor:pointer"`:""}>${mine?meAvatar(34):(who.id?avatarOf(who):art(hash(c.author_name||"x"),initials(c.author_name||"?"),{k:"a"}))}</div>
           <div class="t"><b>${esc(who.name||c.author_name||"Someone")} <i>${relTime(c.created_at)}</i></b>
             <span>${esc(c.body)}</span></div>
           ${(mine||post.who==="me")?`<button class="cmdel" data-del="${esc(c.id)}" aria-label="Delete comment">
@@ -3502,6 +3535,31 @@ function composerForm(kind,editing){
 }
 $("#fab").onclick=()=>openComposer();
 $("#fab-you").onclick=()=>openComposer();
+/*  A face you can see, you can tap.
+
+    Stella: "when you click on someone's profile photo you should
+    be able to go to their profile where you can view it and
+    request to connect with them."
+
+    Most rows in the app are already buttons, so their pictures
+    work. The ones that were not: the avatar beside a comment, and
+    the one at the top of a conversation — exactly the two places
+    where you have just read something somebody wrote and want to
+    know who they are.
+
+    One delegated handler rather than wiring each site, so the next
+    avatar added anywhere only needs data-avwho on it. Capture
+    phase, so it answers before a surrounding row handler takes the
+    tap somewhere else. */
+document.addEventListener("click",e=>{
+  const av=e.target.closest("[data-avwho]");
+  if(!av)return;
+  const id=av.dataset.avwho;
+  if(!id||id==="me")return;
+  e.preventDefault();e.stopPropagation();
+  openProfile(id);
+},true);
+
 $("#sheet").addEventListener("click",e=>{
   if(e.target.id==="sheet"){$("#sheet").classList.remove("on");closeComments()}
 });
@@ -4812,6 +4870,17 @@ function openChat(id,band){
     $("#ch-av").innerHTML=p?avatarOf(p):`<span class="ph">${esc(initials("?"))}</span>`;
     $("#ch-name").textContent=p?p.name:"Someone";
     $("#ch-sub").textContent=p?(p.role+" · "+p.city):"This person is no longer on Jammy";
+    /*  The face at the top of a conversation opens their profile.
+
+        You are reading somebody's messages and their picture is
+        right there; tapping it is the obvious move and it did
+        nothing. The name goes with it, because people aim at
+        whichever is nearer. */
+    const av=$("#ch-av"), nm=$("#ch-name");
+    if(av){av.dataset.avwho=id;av.style.cursor="pointer";
+           av.setAttribute("role","button");av.setAttribute("tabindex","0");
+           av.setAttribute("aria-label",`See ${p?p.name:"their"} profile`)}
+    if(nm){nm.dataset.avwho=id;nm.style.cursor="pointer"}
   }
   msgShown=MSG_WINDOW;
   renderMsgs();
