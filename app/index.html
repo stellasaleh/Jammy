@@ -1927,7 +1927,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28g";
+const BUILD="2026-11-28i";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2405,6 +2405,8 @@ function stopRealAudio(){
       a bare Audio object — so leaving it behind would stack up one
       silent element per track played for as long as the app is
       open, each still holding its file. */
+  /*  A video player lives in the mini player's cover, so take it
+      out and leave the artwork behind for whatever plays next. */
   if(realAudio){
     try{realAudio.pause();realAudio.removeAttribute("src");realAudio.load()}catch(e){}
     try{if(realAudio.parentNode)realAudio.parentNode.removeChild(realAudio)}catch(e){}
@@ -2426,31 +2428,39 @@ function playReal(track,artist,uid){
   $("#mp-btn").innerHTML=ICON_PAUSE;
   document.querySelectorAll(`[data-play="${cssEsc(uid)}"]`).forEach(b=>b.innerHTML=ICON_PAUSE);
 
-  /*  A <video> element, even for audio.
+  /*  Audio files keep the <audio> element. Video gets a REAL one.
 
-      Ragtime Kid uploaded a video and it played in silence. This
-      was new Audio(url) — an <audio> element — and an <audio>
-      element cannot reliably decode a video container. An .mov off
-      an iPhone, or an .mp4, gives Safari nothing to play and no
-      error worth the name: the player runs, the timer counts, and
-      there is no sound.
+      Ragtime Kid uploaded a video. The first attempt at this swapped
+      in a <video> element and hid it at one pixel, the same trick
+      that makes a file input reachable — and that was wrong for
+      media. iOS refuses to play video it considers invisible, so
+      the element sat there doing nothing while the app's own
+      interval counted up beside it and looked exactly like
+      playback. "The timer counts" proved nothing: that clock is a
+      setInterval, not the media's.
 
-      A <video> element plays both. It handles plain audio files
-      exactly as <audio> did, and for a video it plays the audio
-      track, which is what the radio wants.
+      So a video is now shown, in the mini player, at a size iOS
+      will honour. That is also the honest thing to do with it: he
+      uploaded a video, and hiding the picture to play the sound was
+      always a slightly odd thing to be doing.
 
-      Not display:none. A hidden media element is refused playback
-      on iOS, which is the same lesson as the file inputs — one
-      pixel and clipped instead, which counts as rendered.
-      playsinline stops Safari throwing it into fullscreen. */
-  realAudio=document.createElement("video");
-  realAudio.setAttribute("playsinline","");
-  realAudio.setAttribute("webkit-playsinline","");
-  realAudio.preload="auto";
-  realAudio.className="vfile";
-  document.body.appendChild(realAudio);
+      Audio files go back to <audio>, which worked, because the
+      smallest change that fixes the bug is the one least likely to
+      break something that was fine. */
+  const isVideo=/\.(mov|mp4|m4v|webm|avi)$/i.test(String(track.path||""))
+             && !/\.(m4a)$/i.test(String(track.path||""));
+
+  if(isVideo){
+    realAudio=document.createElement("video");
+    realAudio.setAttribute("playsinline","");
+    realAudio.setAttribute("webkit-playsinline","");
+    realAudio.preload="auto";
+    realAudio.style.cssText="width:100%;height:100%;object-fit:cover;display:block;background:#000";
+  }else{
+    realAudio=new Audio();
+  }
   realAudio.src=url;
-  realAudio.onended=()=>{reportPlay();stopAudio()};
+  realAudio.onended=()=>{reportPlay(true);stopAudio()};
   realAudio.onerror=()=>{toast("Couldn't play that recording");stopAudio()};
 
   /* A play counts at fifteen seconds, which is the server's rule too. What
@@ -2461,18 +2471,62 @@ function playReal(track,artist,uid){
 
   /* play() returns a promise in current browsers and nothing at all in
      older Safari, so it cannot be assumed to have .catch */
+  /* a video belongs on screen, in the cover the artwork was in */
+  if(isVideo){const cov=$("#mp-cov");if(cov){cov.innerHTML="";cov.appendChild(realAudio)}}
+
   const started=realAudio.play();
   if(started&&typeof started.catch==="function")
     started.catch(()=>{toast("Tap play again to start");stopAudio()});
+
+  /*  Silence is not an error, and that is the problem.
+
+      A media element that plays a file with no audio track reports
+      no error at all: it runs, the clock advances, and nothing
+      comes out. Ragtime Kid uploaded a video and heard nothing,
+      and the app had nothing to say about it.
+
+      Safari counts the audio bytes it has decoded and Firefox says
+      outright whether there is sound, so after a moment of real
+      playback we can tell the difference between "no audio in this
+      file" and "your phone is on silent" — and say which. Where
+      the browser gives no such signal we stay quiet rather than
+      guess. */
+  setTimeout(()=>{
+    if(!realAudio||nowPlaying!==uid)return;
+    if(!(realAudio.currentTime>0))return;          /* not actually playing yet */
+    const decoded=realAudio.webkitAudioDecodedByteCount;
+    const tracks=realAudio.audioTracks;
+    const silent =
+      (typeof decoded==="number" && decoded===0) ||
+      (realAudio.mozHasAudio===false) ||
+      (tracks && typeof tracks.length==="number" && tracks.length===0);
+    if(silent)toast("That file has no sound in it — the recording is video only");
+    else if(realAudio.currentTime===0)
+      toast("That recording won't start — try again, or re-upload it");
+  },1500);
 }
 
 let reportedPlays={};
-function reportPlay(){
+function reportPlay(finished){
   if(!LIVE||!realTrackId)return;
-  if(realPlayedFor<PLAY_COUNTS_AT)return;
+  /*  A third gate used to sit here: realPlayedFor < 15 and nothing
+      was sent. So a nine-second take played right through reported
+      nothing, and the track sat at 0 plays no matter how many times
+      anybody listened to all of it.
+
+      Reaching the end IS the whole listen, whatever that took. The
+      server decides whether it counts — fifteen seconds, or all of
+      something shorter — and it is the only place that rule lives
+      now, so the two cannot disagree. */
+  if(!finished&&realPlayedFor<PLAY_COUNTS_AT)return;
   if(reportedPlays[realTrackId])return;      /* once per listen, not per second */
   reportedPlays[realTrackId]=true;
-  const id=realTrackId,secs=realPlayedFor;
+  /* the media's own clock where we have it: our interval keeps
+     ticking even when nothing is playing, which is exactly how a
+     silent video looked like a working one */
+  const heard=(realAudio&&isFinite(realAudio.currentTime)&&realAudio.currentTime>0)
+    ?realAudio.currentTime:realPlayedFor;
+  const id=realTrackId,secs=Math.max(0,Math.round(heard));
   DB.logPlay(id,secs,"radio").then(()=>{setTimeout(()=>{delete reportedPlays[id]},60000)});
 }
 
@@ -5756,7 +5810,13 @@ function openUpload(){
 function audioDuration(file){
   return new Promise(res=>{
     try{
-      const a=new Audio(), u=URL.createObjectURL(file);
+      /*  A <video> element, for the same reason the player uses one:
+          an <audio> element cannot read the metadata of a video
+          container, so a track uploaded as .mov or .mp4 got a null
+          duration here and nobody could tell why. */
+      const a=document.createElement("video");
+      a.setAttribute("playsinline","");a.preload="metadata";
+      const u=URL.createObjectURL(file);
       const done=v=>{try{URL.revokeObjectURL(u)}catch(e){}res(v)};
       a.onloadedmetadata=()=>done(isFinite(a.duration)?Math.round(a.duration*1000):null);
       a.onerror=()=>done(null);

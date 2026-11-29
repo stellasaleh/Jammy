@@ -825,8 +825,20 @@
        server would throw away, so the two numbers must agree. A play
        counts once per person per track per day however often it is
        played, which is what stops the chart being climbed by tapping. */
+    /*  The LENGTH rule lives on the server, not here.
+
+        This threw away anything under fifteen seconds before it
+        left the phone, so finishing a nine-second drum take sent
+        nothing at all and the track showed 0 plays however many
+        times it was played to the end.
+
+        roll_up_play() decides now: fifteen seconds, or all of
+        something shorter. One rule, in one place, and the server
+        is the place because it is the one that cannot be argued
+        with. Short taps still cost a round trip, which the dedupe
+        and the trigger discard. */
     logPlay: (trackId, seconds, source) =>
-      seconds < 15
+      seconds <= 0
         ? Promise.resolve(ok(null))
         : call(async () => {
             const me = await uid();
