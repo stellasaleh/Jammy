@@ -1994,7 +1994,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28n";
+const BUILD="2026-11-29a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -4578,6 +4578,24 @@ function renderRadio(){
   });
   r.appendChild(pills);
 
+  /*  Putting something ON the radio, from the radio.
+
+      There was a button for this and it only existed in the empty
+      state — the "Nothing on the chart yet" card. So the moment
+      anybody got a single track onto the chart, the way to add one
+      vanished from the whole screen, and the only remaining route
+      was a button two thirds of the way down your own profile.
+      Stella: "there is no option for me to even upload a track."
+
+      It belongs here permanently. The radio is where you come when
+      you are thinking about the radio. */
+  if(LIVE){
+    const add=el("button","btn ghost","Put a recording on the radio");
+    add.style.cssText="width:calc(100% - 32px);margin:2px 16px 10px";
+    add.onclick=()=>openUpload();
+    r.appendChild(add);
+  }
+
   const movement=row=>row.isNew?`<span class="mv new">NEW</span>`
     :row.move>0?`<span class="mv up">▲ ${row.move}</span>`
     :row.move<0?`<span class="mv dn">▼ ${-row.move}</span>`
@@ -4623,7 +4641,13 @@ function renderRadio(){
 
   renderNewArtist(r);
 
-  const note=el("div","empty",`<p style="font-size:13px">A play counts after fifteen seconds, once per person per track per day. Every listen you give someone moves them up.</p>`);
+  /*  This said "a play counts after fifteen seconds" and stopped
+      being true with 33_short_tracks_count.sql — a track shorter
+      than that now counts when you hear all of it, which is most of
+      what people actually record on a phone. A rule printed on the
+      screen has to match the one in the database, or the first
+      person to notice stops believing the numbers. */
+  const note=el("div","empty",`<p style="font-size:13px">A play counts after fifteen seconds — or after the whole thing, if it's shorter than that. Once per person per track per day. Every listen you give someone moves them up.</p>`);
   r.appendChild(note);
   np.querySelector("[data-rplay]").onclick=()=>play(top.track,top.artist);
 }
@@ -6112,25 +6136,28 @@ function openEdit(){
     just played, and making them leave for a voice-memo app and come
     back loses most of them. Anything filmed goes up as a post from
     the + button, where it plays as video and belongs. */
-let upBlob=null,upRec={mr:null,stream:null,chunks:[],t0:0,timer:null};
+let upBlob=null,upDuration=null,upRec={mr:null,stream:null,chunks:[],t0:0,timer:null};
 function openUpload(){
-  upBlob=null;
+  upBlob=null;upDuration=null;
   const b=$("#sheetbody");
   b.innerHTML=`<div class="grabber"></div><h2 style="font-size:22px;margin-bottom:6px">Upload a track</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">Audio only — it goes on your profile and into Jammy Radio's rotation. Filming something? Put it up as a post instead.</p>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">Goes on your profile and into Jammy Radio's rotation. Filmed it? Pick the video anyway — Jammy keeps the sound and leaves the picture behind.</p>
     <div class="field"><label>Title</label><input id="up-t" placeholder="Kitchen Demo 2"></div>
     <div class="split" style="display:flex;gap:10px">
       <div class="field" style="flex:1"><label>Key</label><input id="up-k" value="A minor"></div>
       <div class="field" style="flex:1"><label>Tempo</label><input id="up-b" value="104" inputmode="numeric"></div></div>
 
     <div class="field"><label>The recording</label>
-      <!--  No video types here, on purpose. .m4a and .caf are what an
-            iPhone voice memo produces and both are audio; .mp4 and .mov
-            are gone. A file input that is display:none cannot be opened
-            by its own label on iOS, which is why this is .vfile and not
-            hidden — that bug cost Sophia an afternoon. -->
-      <label class="btn ghost" for="up-f" style="width:100%;margin:0 0 9px">Choose an audio file
-        <input type="file" id="up-f" class="vfile" accept="audio/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma"></label>
+      <!--  Audio AND video, because a phone films. A video picked here
+            has its audio lane pulled out and the picture discarded
+            (extractAudio) — the radio stays sound-only, and nobody has
+            to go and convert anything first.
+
+            A file input that is display:none cannot be opened by its
+            own label on iOS, which is why this is .vfile and not
+            hidden. That bug cost Sophia an afternoon. -->
+      <label class="btn ghost" for="up-f" style="width:100%;margin:0 0 9px">Choose a file
+        <input type="file" id="up-f" class="vfile" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma,.mp4,.mov,.m4v,.webm"></label>
       <button class="btn ghost" id="up-rec" style="width:100%;margin:0">Record it now</button>
       <div id="up-recbar" style="display:none;align-items:center;gap:10px;margin-top:9px">
         <span class="live" style="flex:none"></span>
@@ -6152,16 +6179,31 @@ function openUpload(){
     if(f){pv.src=URL.createObjectURL(f);pv.style.display="block"}
     else{pv.removeAttribute("src");pv.style.display="none"}
   }
-  $("#up-f").onchange=()=>{
+  $("#up-f").onchange=async()=>{
     const f=($("#up-f").files||[])[0];
     if(!f)return;
-    /*  A phone will happily hand over a .mov through "audio/*" on some
-        browsers, so the type is checked here too rather than trusting
-        the accept list to have done it. */
-    if(/^video\//i.test(f.type||"")){
-      $("#up-f").value="";
-      return toast("That's a video — put it up as a post instead. The radio takes audio.");
+    $("#up-f").value="";          /* so picking the same file twice works */
+
+    /*  A video is accepted and stripped to its sound here, rather than
+        at publish time, so the person hears what they are about to put
+        on the radio before they commit to it — and finds out NOW if
+        the clip they filmed turns out to have no audio in it. */
+    if(fileKind(f)==="video"){
+      const have=$("#up-have");
+      have.textContent="Taking the sound out of that video…";
+      try{
+        const out=await extractAudio(f);
+        upDuration=out.durationMs;
+        haveFile(out.blob,"Sound from "+(f.name||"your video"));
+      }catch(e){
+        have.textContent="";
+        toast(String(e&&e.message)==="nosound"
+          ?"There's no sound in that video — it looks like the audio track is missing"
+          :"Couldn't read the sound out of that video — try an audio file instead");
+      }
+      return;
     }
+    upDuration=null;
     haveFile(f,f.name||"Chosen file");
   };
 
@@ -6186,6 +6228,15 @@ function openUpload(){
     upRec.mr.onstop=()=>{
       const type=(upRec.mr&&upRec.mr.mimeType)||mime||"audio/webm";
       const blob=new Blob(upRec.chunks,{type:type.split(";")[0]});
+      /*  Take the length from the clock that was running, because a
+          webm straight out of MediaRecorder carries no duration in
+          its header — audioDuration() reads Infinity or null from
+          one, and a track with no length can never satisfy the
+          short-track rule in 33_short_tracks_count.sql. So a ten
+          second recording played to the end would never count as a
+          listen, which is the exact bug that rule was written to
+          fix, arriving by another door. */
+      upDuration=Math.max(0,Math.round(Date.now()-upRec.t0));
       stopUpRec();
       if(blob.size)haveFile(blob,"Recorded just now");
     };
@@ -6224,7 +6275,9 @@ function openUpload(){
       }
 
       go.textContent="Uploading…";
-      const dur=await audioDuration(file);
+      /*  extractAudio already counted the samples, so a video's length
+          is exact and does not need measuring a second time. */
+      const dur=upDuration||await audioDuration(file);
       const r=await DB.uploadTrack(file,{title:t,key:k,bpm,durationMs:dur});
       go.disabled=false;go.textContent="Publish to Jammy Radio";
       if(r.error)return toast(authMessage(r.error));
@@ -6295,6 +6348,93 @@ async function hasAudioTrack(file){
       return false;
     }
   }catch(e){ return true }
+}
+
+/*  Take the audio out of a video and leave the picture behind.
+
+    Stella: "upload a video from my camera roll that will only have
+    its audio available to listen to for the radio."
+
+    This is the right shape for Jammy. Most recordings of somebody
+    playing are filmed, because a phone films — but the radio is for
+    listening, and a video on a chart is a video nobody watches with
+    a file four times the size it needs to be.
+
+    HOW
+
+    decodeAudioData already understands the container: it reads the
+    audio lane out of an .mp4 or a .mov and hands back raw samples,
+    ignoring the picture entirely. From there it is written out as a
+    WAV, which needs no encoder — a 44-byte header and the samples —
+    so there is no library to load and nothing to go wrong on a
+    phone that does not have one.
+
+    Mono, because one person recording themselves in a room is mono
+    in everything but file size, and halving it matters on a free
+    storage plan. Channels are averaged rather than one being
+    dropped, so a stereo recording does not lose whatever was
+    panned to one side.
+
+    WAV is uncompressed — about 5 MB a minute. A three minute clip
+    lands near 15 MB, well inside the 200 MB the bucket now holds,
+    and it uploads once and plays for ever after. Re-encoding to
+    mp3 or opus in the browser would need a library, would take
+    longer than the clip itself on a phone, and would save space
+    nobody is short of.
+
+    If the video has no audio lane, decodeAudioData refuses it, and
+    that refusal is the same signal hasAudioTrack() uses — so a
+    silent video is caught here with something useful to say rather
+    than becoming a silent track. */
+async function extractAudio(file){
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  if(!Ctx)throw new Error("noaudioapi");
+  const ctx=new Ctx();
+  let decoded;
+  try{
+    const buf=await file.arrayBuffer();
+    decoded=await new Promise((res,rej)=>{
+      const p=ctx.decodeAudioData(buf,res,rej);   /* callback form for Safari */
+      if(p&&p.then)p.then(res,rej);
+    });
+  }catch(e){
+    try{ctx.close()}catch(e2){}
+    throw new Error("nosound");
+  }
+  const rate=decoded.sampleRate||44100;
+  try{ctx.close()}catch(e){}
+  if(!decoded||!decoded.length)throw new Error("nosound");
+
+  /*  Average the channels down to one. */
+  const n=decoded.length, chans=decoded.numberOfChannels||1;
+  const mono=new Float32Array(n);
+  for(let c=0;c<chans;c++){
+    const d=decoded.getChannelData(c);
+    for(let i=0;i<n;i++)mono[i]+=d[i]/chans;
+  }
+
+  /*  16-bit PCM WAV. */
+  const bytes=44+n*2;
+  const out=new ArrayBuffer(bytes), view=new DataView(out);
+  const str=(off,txt)=>{for(let i=0;i<txt.length;i++)view.setUint8(off+i,txt.charCodeAt(i))};
+  str(0,"RIFF");  view.setUint32(4,bytes-8,true);
+  str(8,"WAVE");  str(12,"fmt ");
+  view.setUint32(16,16,true);        /* PCM header length */
+  view.setUint16(20,1,true);         /* PCM, uncompressed */
+  view.setUint16(22,1,true);         /* one channel */
+  view.setUint32(24,rate,true);
+  view.setUint32(28,rate*2,true);    /* bytes per second */
+  view.setUint16(32,2,true);         /* bytes per sample frame */
+  view.setUint16(34,16,true);        /* bits per sample */
+  str(36,"data"); view.setUint32(40,n*2,true);
+  for(let i=0,off=44;i<n;i++,off+=2){
+    /*  Clamp before scaling: a sum of channels can sit a hair over 1
+        and wrapping round would come out as a click. */
+    const v=Math.max(-1,Math.min(1,mono[i]));
+    view.setInt16(off,v<0?v*0x8000:v*0x7FFF,true);
+  }
+  return {blob:new Blob([out],{type:"audio/wav"}),
+          durationMs:Math.round((n/rate)*1000)};
 }
 
 function audioDuration(file){

@@ -1507,41 +1507,55 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
        "names: " + JSON.stringify(names));
   }
 
-  console.log("\n49b. THE RADIO IS AUDIO — a video goes up as a post");
+  console.log("\n49b. THREE WAYS IN, AND WHAT LANDS IS ALWAYS AUDIO");
   {
-    /*  Stella: "videos should only be able to be uploaded on your
-        profile as a POST." This sheet used to take .mp4 and .mov,
-        which is how a silent video became a track: a video exported
-        without its audio lane is an ordinary thing to end up with on
-        a phone, and nothing could tell until somebody pressed play.
+    /*  This test used to assert the opposite — that the picker
+        REFUSED video. That was an over-correction of mine. Stella
+        asked for audio on the radio and I read it as "reject
+        anything filmed", which left her unable to put up the thing
+        a phone actually produces:
 
-        Two gates, because the first one is only a hint: accept= is
-        advisory and a phone will hand over a .mov through "audio/*"
-        anyway, so the type is checked when the file arrives. */
+            "upload a video from my camera roll that will only have
+             its audio available to listen to for the radio"
+
+        So video is offered, and its sound is taken out before
+        anything is uploaded (extractAudio). The rule that matters
+        did not change and is checked below: the radio never
+        receives a video file. What jsdom cannot do is decode an
+        mp4 — it has no AudioContext — so the decoding itself is
+        proved against real files in upload.browser.js. */
     const { w } = await boot(true, signedIn({}));
     await wait(200);
     w.__peek("openUpload()"); await wait(140);
 
     const accept = w.document.querySelector("#up-f").getAttribute("accept") || "";
-    ok(!/video\//.test(accept) && !/\.mp4|\.mov|\.m4v/.test(accept),
-       `the picker no longer offers video (${accept.slice(0, 40)}…)`);
+    ok(/audio\//.test(accept) && /video\//.test(accept),
+       "the picker offers audio and video, because a phone films",
+       `accept: ${accept.slice(0, 50)}…`);
     ok(/\.m4a/.test(accept),
-       "but still takes m4a, which is what an iPhone voice memo is");
-
+       "including m4a, which is what an iPhone voice memo is");
     ok(!!w.document.querySelector("#up-rec"),
        "and you can record one here instead of leaving for another app");
 
-    /* a .mov handed over anyway is refused, with somewhere to put it */
-    w.__peek(`(function(){
-       var f=new File([new Uint8Array(8)],"gig.mov",{type:"video/quicktime"});
-       var i=document.querySelector("#up-f");
-       Object.defineProperty(i,"files",{value:[f],configurable:true});
-       i.onchange();
-     })()`);
-    await wait(80);
-    ok(!w.__peek("upBlob"), "a video handed over anyway is not taken as a track");
-    ok(/post/i.test(w.document.querySelector("#toast").textContent || ""),
-       "and it says to put it up as a post instead");
+    /*  The rule, read from the source: a video goes through
+        extractAudio, and the result is what gets published. If the
+        branch that does that is ever removed, a .mov reaches the
+        radio as a .mov. */
+    const src = fs.readFileSync(APP, "utf8");
+    const onchange = (src.match(/\$\("#up-f"\)\.onchange[\s\S]{0,1400}/) || [""])[0];
+    ok(/fileKind\(f\)\s*===\s*"video"/.test(onchange),
+       "a video picked here is recognised as one");
+    ok(/await extractAudio\(f\)/.test(onchange),
+       "and its sound is taken out before anything is uploaded",
+       "without this the radio receives the video itself");
+    ok(/nosound/.test(onchange),
+       "and a video with no audio lane is refused, with a reason");
+
+    const extract = (src.match(/async function extractAudio[\s\S]{0,2600}/) || [""])[0];
+    ok(/audio\/wav/.test(extract),
+       "what comes back is an audio file, not a trimmed video");
+    ok(/decodeAudioData/.test(extract),
+       "read through decodeAudioData, which ignores the picture entirely");
   }
 
   console.log("\n50. PLAYING a real recording opens the file, not a synthesiser");
