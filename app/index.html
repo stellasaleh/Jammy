@@ -1994,7 +1994,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-29a";
+const BUILD="2026-11-29b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -5619,7 +5619,10 @@ function renderYou(){
   y.appendChild(head);
   /* the picture is the obvious place to press to change it, now that
      the camera button on the banner has gone with the banner */
-  head.querySelector("#me-av").onclick=openPhotos;
+  /*  Tapping your own photo changes it, the way it does everywhere
+      else. Somebody else's photo opens larger instead (zoomableAvatar)
+      — looking at your own face bigger is not a thing anybody needs. */
+  head.querySelector("#me-av").onclick=()=>pickMyPhoto();
   const st=el("div","pstats",`
     <div class="statbtn" data-s="conn"><b>${S.connections.length}</b><span>Connections</span></div>
     <div class="statbtn" data-s="plays"><b>${nfmt(totalPlays)}</b><span>Plays</span></div>
@@ -5666,10 +5669,13 @@ function renderYou(){
   y.appendChild(newPost);
 
   const btns=el("div");btns.style.cssText="display:flex;gap:9px;padding:10px 16px 4px";
-  const ep=el("button","btn ghost","Change photos");ep.style.flex="1";ep.onclick=openPhotos;
+  /*  "Change photos" was a third route to the same picker and it is
+      gone. Your photo is changed by tapping it, or from inside Edit
+      profile — which is where somebody looking to change their name
+      and their picture in one go would look first. */
   const e1=el("button","btn ghost","Edit profile");e1.style.flex="1";e1.onclick=openEdit;
   const e2=el("button","btn ghost","Upload a track");e2.style.flex="1";e2.onclick=openUpload;
-  btns.append(e1,ep);y.appendChild(btns);
+  btns.append(e1);y.appendChild(btns);
   const btns2=el("div");btns2.style.cssText="display:flex;gap:9px;padding:0 16px 4px";
   btns2.append(e2);e2.style.flex="1";y.appendChild(btns2);
   const myPostList=S.posts.slice();
@@ -5935,95 +5941,107 @@ function confirmRemoveTrack(track,row){
 }
 
 /* photos live in their own sheet so the edit form stays short */
-function openPhotos(){
-  const sb=$("#sheetbody"),me=S.me;
-  /* The cover photo section was here. It has gone with the banner —
-     one picture to think about, not two. */
-  sb.innerHTML=`<div class="grabber"></div>
-    <h2 style="font-size:22px;margin-bottom:4px">Your photo</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 16px">A real photo gets far more replies than generated artwork.</p>
+/*  Changing your profile photo, from wherever you are.
 
-    <div class="phsec">
-      <div class="phlabel">Profile picture</div>
-      <div class="phrow">
-        <div class="av" id="av-prev" style="width:84px;height:84px">${meAvatar(84)}</div>
-        <div class="phbtns">
-          <label class="minibtn" for="av-file">${me.photo?"Replace":"Add photo"}<input type="file" id="av-file" class="vfile" accept="image/*"></label>
-          ${me.photo?`<button class="minibtn" id="av-rm">Remove</button>`:""}
-        </div>
-      </div>
-    </div>
+    There used to be THREE ways to reach this and one of them was a
+    sheet of its own. Stella: "its weird that you can change your
+    profile photo by editing your profile or by hitting the change
+    photo button."
 
-    <button class="btn" id="ph-done" style="width:100%;margin-top:6px">Done</button>`;
-  $("#sheet").classList.add("on");
+    She was right, and the sheet had become an empty room: it was
+    built to hold a profile picture AND a cover photo, and the cover
+    photo was removed days ago. What was left was a whole screen, a
+    heading, and a paragraph wrapped around a single button — which
+    also appeared inside Edit profile, pointing back at the same
+    screen.
 
-  /*  crop:true opens the framing step; the cover photo keeps the plain
-      shrink, because it is shown as a wide band rather than a circle
-      and there is nothing to centre. */
-  async function take(input,maxSide,quality,apply,crop,send,undo){
-    const f=input.files&&input.files[0];if(!f)return;
-    if(f.size>12*1024*1024){toast("That photo is over 12 MB — try a smaller one");input.value="";return}
-    if(!/^image\//.test(f.type)){toast("That file isn't an image");input.value="";return}
+    Two ways in now, both landing straight on the cropper:
+
+        tap your own photo        -> pick, frame, done
+        Edit profile -> the photo -> pick, frame, done
+
+    No sheet in between. The picker and the framing step were always
+    the actual work; everything around them was furniture. */
+function pickMyPhoto(after){
+  /*  A fresh input each time. Reusing one means picking the same
+      file twice in a row fires no change event, and the second
+      attempt looks like the app ignoring you.
+
+      .vfile and not hidden: a display:none file input cannot be
+      opened by script or by its own label on iOS. */
+  const inp=document.createElement("input");
+  inp.type="file";inp.accept="image/*";inp.className="vfile";
+  inp.id="photopick";          /* named so it can be driven in tests */
+  document.body.appendChild(inp);
+  inp.onchange=async()=>{
+    const f=inp.files&&inp.files[0];
+    const clean=()=>{try{inp.remove()}catch(e){}};
+    if(!f){clean();return}
+    if(f.size>12*1024*1024){toast("That photo is over 12 MB — try a smaller one");clean();return}
+    if(!fileKind(f)||fileKind(f)!=="photo"){toast("That file isn't a photo");clean();return}
+
+    const had=S.me.photo,hadPath=S.me.photoPath;
     try{
-      const out=crop?await cropImage(f,maxSide,quality)
-                    :(toast("Processing…"),await shrinkImage(f,maxSide,quality));
+      const out=await cropImage(f,400,0.82);
+      clean();
       /* backing out of the cropper is a decision, not a failure */
-      if(!out){input.value="";return}
+      if(!out)return;
 
       /*  Show it straight away, then put it somewhere it will last.
 
           The local data: URL used to be the whole story, which is why
           the picture "reverted to the default": it only ever existed
           in this browser, and the next load rebuilt the profile from
-          the server, where nothing had been saved. Now it is shown
-          immediately so the app feels quick, and uploaded behind it.
+          the server, where nothing had been saved.
 
           If the upload fails the local copy is taken away again. A
           picture that looks saved and is not is worse than one that
           plainly did not save. */
-      apply(out.url);save();openPhotos();renderYou();renderFeed();renderChats();
-      if(LIVE&&send&&out.blob){
+      S.me.photo=out.url;save();
+      renderYou();renderFeed();renderChats();if(after)after();
+
+      if(LIVE&&out.blob){
         toast("Saving photo…");
-        const r=await send(out.blob);
+        const r=await DB.setMyPhoto(out.blob);
         if(r&&r.error){
-          undo();save();openPhotos();renderYou();renderFeed();renderChats();
-          toast("Couldn't save that photo — "+authMessage(r.error));
-          input.value="";return;
+          if(had)S.me.photo=had;else delete S.me.photo;
+          if(hadPath)S.me.photoPath=hadPath;else delete S.me.photoPath;
+          save();renderYou();renderFeed();renderChats();if(after)after();
+          return toast("Couldn't save that photo — "+authMessage(r.error));
         }
         if(r&&r.data&&r.data.photo_path){
           /* keep the stored path, not the data: URL, so every other
              device and every other person sees the same picture */
-          apply(DB.photoUrl(r.data.photo_path));
+          S.me.photo=DB.photoUrl(r.data.photo_path);
           S.me.photoPath=r.data.photo_path;
-          save();renderYou();renderFeed();renderChats();
+          save();renderYou();renderFeed();renderChats();if(after)after();
         }
       }
       toast("Photo updated");
-    }catch(e){toast("Couldn't read that image")}
-    input.value="";
-  }
-  $("#av-file").onchange=()=>{
-    const had=S.me.photo,hadPath=S.me.photoPath;
-    take($("#av-file"),400,0.82,url=>{S.me.photo=url},true,
-      blob=>DB.setMyPhoto(blob),
-      ()=>{if(had)S.me.photo=had;else delete S.me.photo;
-           if(hadPath)S.me.photoPath=hadPath;else delete S.me.photoPath});
-  };
-  if($("#av-rm"))$("#av-rm").onclick=async()=>{
-    const had=S.me.photo,hadPath=S.me.photoPath;
-    delete S.me.photo;delete S.me.photoPath;
-    save();openPhotos();renderYou();renderFeed();
-    if(LIVE){
-      const r=await DB.clearMyPhoto();
-      if(r&&r.error){
-        if(had)S.me.photo=had;if(hadPath)S.me.photoPath=hadPath;
-        save();openPhotos();renderYou();renderFeed();
-        toast("Couldn't remove it — "+authMessage(r.error));return;
-      }
+    }catch(e){
+      clean();
+      toast(String(e&&e.message)==="decode"
+        ?"That picture couldn't be opened — try another one"
+        :"Couldn't read that image");
     }
-    toast("Photo removed");
   };
-  $("#ph-done").onclick=()=>$("#sheet").classList.remove("on");
+  inp.click();
+}
+
+async function removeMyPhoto(after){
+  const had=S.me.photo,hadPath=S.me.photoPath;
+  if(!had)return;
+  delete S.me.photo;delete S.me.photoPath;
+  save();renderYou();renderFeed();if(after)after();
+  if(LIVE){
+    const r=await DB.clearMyPhoto();
+    if(r&&r.error){
+      if(had)S.me.photo=had;if(hadPath)S.me.photoPath=hadPath;
+      save();renderYou();renderFeed();if(after)after();
+      return toast("Couldn't remove it — "+authMessage(r.error));
+    }
+  }
+  toast("Photo removed");
 }
 
 function openEdit(){
@@ -6031,15 +6049,31 @@ function openEdit(){
   const fields=[["name","Name","input"],["handle","Handle","input"],["city","City","input"],["role","What you play","input"],
     ["genres","Genres, comma separated","input"],["want","What you're looking for","input"],["bio","Bio","textarea"]];
   b.innerHTML=`<div class="grabber"></div><h2 style="font-size:22px;margin-bottom:14px">Edit profile</h2>
-    <button class="photorow" id="ed-photos" style="width:100%;text-align:left">
-      <div class="av" id="ed-prev">${meAvatar(72)}</div>
-      <div class="pt"><b>Photos</b><span>Profile picture and cover photo. A real photo gets far more replies than generated artwork.</span>
-        <span class="minibtn" style="margin-top:8px;display:inline-block">Change photos</span></div>
-    </button>`+
+    <!--  The photo itself is the button. It used to be a row that
+          opened a second sheet, which opened the picker — and that
+          sheet also said "Profile picture and cover photo" long
+          after the cover photo was removed. -->
+    <div class="photorow" style="width:100%;text-align:left">
+      <button class="av avzoom" id="ed-pick" style="width:72px;height:72px"
+        aria-label="Change your profile photo">${meAvatar(72)}</button>
+      <div class="pt"><b>Your photo</b><span>A real photo gets far more replies than generated artwork.</span>
+        <span style="display:flex;gap:8px;margin-top:8px">
+          <button class="minibtn" id="ed-photo-change">${me.photo?"Change photo":"Add a photo"}</button>
+          ${me.photo?`<button class="minibtn" id="ed-photo-rm">Remove</button>`:""}
+        </span></div>
+    </div>`+
     fields.map(([k,l,t])=>`<div class="field"><label>${l}</label>${t==="textarea"?`<textarea id="ed-${k}">${esc(me[k]||"")}</textarea>`:`<input id="ed-${k}" value="${esc(me[k]||"")}">`}</div>`).join("")+
     `<button class="btn" id="ed-save" style="width:100%">Save</button>`;
   $("#sheet").classList.add("on");
-  if($("#ed-photos"))$("#ed-photos").onclick=openPhotos;
+  /*  Both the picture and the button do the same thing, because
+      people reach for the picture. openEdit() is re-run afterwards
+      so the preview and the Remove button match what is now there
+      — without it, adding your first photo left the sheet still
+      offering "Add a photo" next to your face. */
+  const redo=()=>{ if($("#ed-pick"))openEdit(); };
+  if($("#ed-pick"))$("#ed-pick").onclick=()=>pickMyPhoto(redo);
+  if($("#ed-photo-change"))$("#ed-photo-change").onclick=()=>pickMyPhoto(redo);
+  if($("#ed-photo-rm"))$("#ed-photo-rm").onclick=()=>removeMyPhoto(redo);
   const fileEl=$("#ed-file");
   if(fileEl)fileEl.onchange=()=>{
     const f=fileEl.files&&fileEl.files[0];if(!f)return;
@@ -6832,9 +6866,14 @@ function cropImage(file,outSize,quality){
       const img=new Image();
       img.onerror=()=>reject(new Error("decode"));
       img.onload=()=>{
-        const VIEW=264;
-        const base=Math.max(VIEW/img.width,VIEW/img.height);
-        let zoom=1,tx=0,ty=0;
+        /*  The box is 264px in the stylesheet and capped at 80vw, so
+            on anything narrower than 330px it is SMALLER than 264 —
+            an iPhone SE gives 256. The maths used the hardcoded
+            number regardless, so what was cut out did not match what
+            was framed on exactly the phones where the framing matters
+            most. It is measured below, once the element is on screen. */
+        let VIEW=264;
+        let base=1,zoom=1,tx=0,ty=0;
 
         const wrap=el("div","cropwrap");
         wrap.innerHTML=`
@@ -6865,7 +6904,29 @@ function cropImage(file,outSize,quality){
           pic.style.left=(VIEW/2-w/2+tx)+"px";
           pic.style.top=(VIEW/2-h/2+ty)+"px";
         }
+        /*  Measure the real box, then draw. Appending first so the
+            stylesheet has been applied — getBoundingClientRect on a
+            detached element is all zeroes. */
+        document.body.appendChild(wrap);
+        VIEW=Math.round(box.getBoundingClientRect().width)||264;
+        base=Math.max(VIEW/img.width,VIEW/img.height);
         pic.src=img.src;draw();
+
+        /*  And again if the box changes size — turning the phone
+            sideways halfway through framing a photo used to leave the
+            picture laid out for the old width. */
+        if(window.ResizeObserver){
+          let first=true;
+          new ResizeObserver(()=>{
+            if(first){first=false;return}
+            const now=Math.round(box.getBoundingClientRect().width);
+            if(!now||now===VIEW)return;
+            /* keep the same part of the photo centred */
+            const k=now/VIEW;tx*=k;ty*=k;
+            VIEW=now;base=Math.max(VIEW/img.width,VIEW/img.height);
+            draw();
+          }).observe(box);
+        }
 
         /* one pointer moves the photo, two pinch it. Pointer events
            cover mouse, touch and pen together, so there is no separate
@@ -6915,7 +6976,6 @@ function cropImage(file,outSize,quality){
           c.toBlob(b=>finish(b?{blob:b,w:N,h:N,url:c.toDataURL("image/jpeg",0.5)}:null),
                    "image/jpeg",quality||0.82);
         };
-        document.body.appendChild(wrap);
       };
       img.src=rd.result;
     };

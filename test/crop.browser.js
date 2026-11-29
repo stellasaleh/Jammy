@@ -48,7 +48,12 @@ const makeFile = `(async () => {
   const file = new File([blob], "half.png", { type: "image/png" });
   const dt = new DataTransfer();
   dt.items.add(file);
-  const input = document.querySelector("#av-file");
+  /*  The picker's input is created by pickMyPhoto() the moment it
+      runs and removed again afterwards, so it is found by id rather
+      than being a fixed element in the markup. The separate "Your
+      photo" sheet that used to hold #av-file is gone — it had become
+      a whole screen wrapped around one button. */
+  const input = document.querySelector("#photopick");
   input.files = dt.files;
   input.dispatchEvent(new Event("change", { bubbles: true }));
 })()`;
@@ -93,9 +98,14 @@ const stubUpload = `(() => {
 async function openCropper(page) {
   await page.evaluate(() => go("you"));
   await page.waitForTimeout(200);
-  await page.evaluate("openPhotos()");
-  await page.waitForTimeout(200);
   await page.evaluate(stubUpload);
+  /*  pickMyPhoto() calls input.click(), which raises a file chooser.
+      Playwright cancels an unhandled one, and that leaves the input
+      in place — so the file is put there directly afterwards, which
+      is what a real pick does. */
+  page.once("filechooser", () => {});
+  await page.evaluate(() => pickMyPhoto());
+  await page.waitForSelector("#photopick", { timeout: 3000 });
   await page.evaluate(makeFile);
   await page.waitForSelector(".cropwrap", { timeout: 4000 });
 }
@@ -240,6 +250,114 @@ async function drag(page, dx, dy) {
     })()`);
     ok(fits, "at the smallest zoom the photo still covers the whole circle");
     await page.locator('[data-c="cancel"]').click();
+  }
+
+  console.log("\n7. TWO WAYS IN, AND NO THIRD");
+  {
+    /*  Stella: "its weird that you can change your profile photo by
+        editing your profile or by hitting the change photo button.
+        you should be able to change your profile photo either by
+        clicking edit profile or by clicking on the photo itself."
+
+        There were three routes and one of them was a sheet of its
+        own — built to hold a profile picture AND a cover photo, and
+        the cover photo went days ago. What was left was a screen
+        wrapped around a single button that also appeared inside
+        Edit profile pointing back at it. */
+    await page.evaluate(() => { const w = document.querySelector(".cropwrap");
+      if (w) w.remove();
+      document.querySelector("#sheet").classList.remove("on");
+      go("you"); });
+    await page.waitForTimeout(400);
+
+    const profileButtons = await page.evaluate(() =>
+      [...document.querySelectorAll("#you button")].map((b) => b.textContent.trim()));
+    ok(!profileButtons.some((t) => /change photo/i.test(t)),
+       "the standalone Change photos button is gone",
+       "buttons: " + JSON.stringify(profileButtons.slice(0, 8)));
+    ok(profileButtons.some((t) => /edit profile/i.test(t)),
+       "Edit profile is still there");
+
+    /* route one: tap your own photo */
+    page.once("filechooser", () => {});
+    await page.evaluate(() => document.querySelector("#me-av").click());
+    await page.waitForTimeout(250);
+    ok(await page.locator("#photopick").count() > 0,
+       "tapping your own photo opens the picker straight away",
+       "no file input appeared — the tap led somewhere else");
+    await page.evaluate(() => { const i = document.querySelector("#photopick"); if (i) i.remove(); });
+
+    /* route two: Edit profile, where the photo itself is the button */
+    await page.evaluate(() => openEdit());
+    await page.waitForTimeout(300);
+    ok(await page.locator("#ed-pick").count() > 0,
+       "Edit profile shows your photo as something you can press");
+    ok(await page.locator("#ed-photo-change").count() > 0,
+       "with a Change photo button beside it");
+
+    page.once("filechooser", () => {});
+    await page.evaluate(() => document.querySelector("#ed-pick").click());
+    await page.waitForTimeout(250);
+    ok(await page.locator("#photopick").count() > 0,
+       "and pressing the photo there opens the same picker",
+       "no file input appeared");
+    await page.evaluate(() => { const i = document.querySelector("#photopick"); if (i) i.remove();
+      document.querySelector("#sheet").classList.remove("on"); });
+  }
+
+  console.log("\n8. THE CROP MATCHES THE BOX ON A NARROW PHONE");
+  {
+    /*  The maths used a hardcoded 264px while the stylesheet caps the
+        box at 80vw — so on anything under 330px wide the box is
+        SMALLER than the number the crop was calculated from, and
+        what got cut out did not match what was framed. An iPhone SE
+        is 320px. The box is measured now.
+
+        320px viewport: 80vw = 256px. */
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.waitForTimeout(300);
+    await openCropper(page);
+
+    const seen = await page.evaluate(() => {
+      const b = document.querySelector(".cropbox").getBoundingClientRect();
+      const i = document.querySelector(".cropbox img").getBoundingClientRect();
+      return { box: Math.round(b.width), imgW: Math.round(i.width), imgH: Math.round(i.height) };
+    });
+    ok(seen.box < 264, `the box really is narrower here (${seen.box}px)`);
+    /*  The photo must still COVER that box at rest. With the old
+        hardcoded 264 the image was sized for a bigger box, so it
+        overhung — and the saved crop was taken from the wrong place. */
+    /*  EXACTLY, not merely "at least". At rest the photo is scaled to
+        cover the box, so its SHORTER side should equal the box —
+        no more. A first version of this check asked only that the
+        photo was big enough, and it passed with the bug reinstated:
+        sized for a 264px box inside a 256px one, the photo overhangs
+        by 8px, which is "covered" and is also precisely the error —
+        the crop is then taken from the wrong place. */
+    const shorter = Math.min(seen.imgW, seen.imgH);
+    ok(Math.abs(shorter - seen.box) <= 1,
+       "and the photo is sized to THIS box, not to one 264px wide",
+       `box ${seen.box}, photo ${seen.imgW}x${seen.imgH} — overhang ${shorter - seen.box}px`);
+
+    /*  The fixture is 400x200 — twice as wide as it is tall — so at
+        rest it has room to move left and right and none up and down.
+        That is the movement Stella asked about. */
+    const before = await page.evaluate(readSaved).catch(() => null);
+    await drag(page, 70, 0);
+    const moved = await page.evaluate(() => {
+      const i = document.querySelector(".cropbox img");
+      return Math.round(i.getBoundingClientRect().left);
+    });
+    await drag(page, -140, 0);
+    const back = await page.evaluate(() => {
+      const i = document.querySelector(".cropbox img");
+      return Math.round(i.getBoundingClientRect().left);
+    });
+    ok(moved > back, "and it slides left and right inside the frame",
+       `left edge ${moved} then ${back}`);
+
+    await page.evaluate(() => { const w = document.querySelector(".cropwrap"); if (w) w.remove(); });
+    await page.setViewportSize({ width: 400, height: 860 });
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

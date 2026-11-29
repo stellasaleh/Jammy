@@ -186,14 +186,28 @@ const overlaps = (a, b, slack = 2) =>
     await page.waitForTimeout(250);
 
     const sheets = [
-      ["photos", () => { try { openPhotos(); } catch (e) {} }],
+      /*  openPhotos() is gone — it was a sheet built to hold a
+          profile picture AND a cover photo, and the cover photo was
+          removed, leaving a whole screen wrapped around one button.
+          The picker it used to open is now reached directly, and its
+          input is created on the fly, so this is where the
+          display:none rule has to hold. Left in the list rather than
+          dropped: a try/catch around a function that no longer
+          exists silently tests nothing. */
+      ["photo picker", () => { try { pickMyPhoto(); } catch (e) {} }],
       ["upload", () => { try { openUpload(); } catch (e) {} }],
       ["composer", () => { try { openComposer(); composerForm("note"); } catch (e) {} }],
     ];
     let bad = [], found = 0;
     for (const [name, open] of sheets) {
+      page.once("filechooser", () => {});
       const r = await scan(name, open);
       found += r.found; bad = bad.concat(r.bad);
+      /* the picker's input outlives its sheet, so clear it between
+         rounds rather than counting it again on the next one */
+      await page.evaluate(() => {
+        const i = document.querySelector("#photopick"); if (i) i.remove();
+      });
     }
     ok(found > 0, "there are file inputs on these screens to check", "found " + found);
     ok(bad.length === 0,
