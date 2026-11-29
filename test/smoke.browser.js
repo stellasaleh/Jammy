@@ -190,6 +190,10 @@ window.JammyAPI = {
                              return okr({profile:{display_name:"Stella Saleh"},posts:[]}); },
              remove: (w) => { window.__calls.push("account.remove:"+w); return okr({deleted:true}); } },
   clips: { send: () => okr({}), url: () => okr("") },
+  /* search asks the server now; it used to filter the deck this
+     phone already had, so it could only find people already shown */
+  find: { people: (q) => { window.__calls.push("searchPeople"); return okr(rows.found || []); },
+          bands: (q) => { window.__calls.push("searchBands"); return okr([]); } },
   radio: { chart: () => okr(rows.chart || []),
            logPlay: (id,secs) => { window.__calls.push("logPlay:"+id); return okr(null); },
            upload: (blob,meta) => { window.__calls.push("uploadTrack:"+(meta&&meta.title)); return okr({id:"t9"}); },

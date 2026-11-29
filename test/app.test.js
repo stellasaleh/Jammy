@@ -137,6 +137,13 @@ function makeAPI(opts = {}) {
       send: async (c, blob, meta) => { log.push("sendClip:" + c); return opts.clipFails ? err(opts.clipFails) : { data: { id: "m1" }, error: null }; },
       url: async (p) => ({ data: { signedUrl: "https://files.example/" + p }, error: null }),
     },
+    find: {
+      /* the server answers search now — the app used to filter the
+         discovery deck it already had, so it could only find people
+         it had already been shown */
+      people: async (q) => { log.push("searchPeople:" + q); return { data: opts.foundPeople || [], error: null }; },
+      bands: async (q) => { log.push("searchBands:" + q); return { data: opts.foundBands || [], error: null }; },
+    },
     radio: {
       chart: async () => ({ data: opts.chart || [], error: null }),
       logPlay: async (id, secs, src) => { log.push("logPlay:" + id + ":" + Math.round(secs)); return { data: null, error: null }; },

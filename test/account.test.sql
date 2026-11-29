@@ -235,6 +235,103 @@ begin
 end $$;
 
 -- ------------------------------------------------------------
+--  SEARCH FINDS PEOPLE YOU HAVE NOT BEEN SHOWN
+--
+--  Ragtime Kid searched for Sophia Saleh and got nothing. Search
+--  filtered POOL() — the people already loaded into that phone's
+--  discovery deck — so it could only find somebody the app had
+--  already chosen to show him. He is on Bainbridge Island, she is
+--  in Boston, 2,500 miles outside his radius, so she was never in
+--  his deck and no spelling of her name would have found her.
+--
+--  search_people() is SECURITY DEFINER, which means the "read
+--  profiles" policy does not apply to it. Everything that policy
+--  would have done — hiding banned accounts, hiding anyone
+--  blocked in either direction — has to be done by the function,
+--  and these checks are here because the policy passing proves
+--  nothing about this path.
+-- ------------------------------------------------------------
+do $$
+declare
+  far uuid; near uuid; bad uuid;
+  n int;
+begin
+  far := gen_random_uuid(); near := gen_random_uuid(); bad := gen_random_uuid();
+  insert into auth.users (id) values (far),(near),(bad);
+
+  perform pg_temp.be(far);
+  insert into profiles (id, display_name, handle, city, instruments, birth_date, location)
+  values (far,'Ragtime Kid','srch_rag','Bainbridge Island','{Piano}','1990-01-01',
+          st_setsrid(st_makepoint(-122.52, 47.62), 4326)::geography);
+
+  perform pg_temp.be(near);
+  insert into profiles (id, display_name, handle, city, instruments, birth_date, location)
+  values (near,'Sophia Saleh','srch_sophia','Boston','{Guitar}','1998-01-01',
+          st_setsrid(st_makepoint(-71.06, 42.36), 4326)::geography);
+
+  perform pg_temp.be(bad);
+  insert into profiles (id, display_name, handle, city, instruments, birth_date)
+  values (bad,'Spam Account','srch_spam','Boston','{Drums}','1990-01-01');
+
+  --  THE BUG: 2,500 miles away and still findable by name
+  perform pg_temp.be(far);
+  select count(*) into n from search_people('Sophia');
+  perform pg_temp.chk('somebody far outside your radius is still findable', n = 1,
+    'this is what Ragtime Kid could not do: found ' || n);
+
+  select count(*) into n from search_people('sophia saleh');
+  perform pg_temp.chk('the full name works', n = 1);
+  select count(*) into n from search_people('SOPHIA');
+  perform pg_temp.chk('and case does not matter', n = 1);
+  select count(*) into n from search_people('srch_sophia');
+  perform pg_temp.chk('so does the handle', n = 1);
+  select count(*) into n from search_people('Guitar');
+  perform pg_temp.chk('and the instrument', n >= 1);
+
+  --  never yourself
+  select count(*) into n from search_people('Ragtime');
+  perform pg_temp.chk('you are not a result in your own search', n = 0);
+
+  --  one letter is a directory, not a search
+  select count(*) into n from search_people('S');
+  perform pg_temp.chk('a single letter returns nobody', n = 0,
+    'one character would hand back a list of everyone on Jammy');
+
+  --  Banning is NOT tested here, and deliberately so: 23_columns.sql
+  --  revoked update on is_banned from everybody, so this test cannot
+  --  set it — which is the lockdown working exactly as intended. The
+  --  clause is checked structurally instead, in 31_search.sql's own
+  --  proof block, which raises if `is_banned` ever leaves the
+  --  function definition.
+
+  --  and blocks hold, in both directions
+  perform pg_temp.be(near);
+  insert into blocks (blocker_id, blocked_id) values (near, far);
+  perform pg_temp.be(far);
+  select count(*) into n from search_people('Sophia');
+  perform pg_temp.chk('somebody who blocked you cannot be found', n = 0,
+    'search is definer, so the read policy does not hide them for us');
+  perform pg_temp.be(near);
+  select count(*) into n from search_people('Ragtime');
+  perform pg_temp.chk('nor somebody you blocked', n = 0);
+  delete from blocks where blocker_id = near and blocked_id = far;
+end $$;
+
+--  and it must not become a way to read what was locked away
+do $$
+declare cols text; n int;
+begin
+  select string_agg(a, ',') into cols
+    from unnest((select proargnames from pg_proc p
+                   join pg_namespace ns on ns.oid = p.pronamespace
+                  where ns.nspname = 'public' and p.proname = 'search_people')) a;
+  perform pg_temp.chk('search never hands back coordinates',
+                      cols not like '%location%', 'returns: ' || cols);
+  perform pg_temp.chk('nor a date of birth',
+                      cols not like '%birth%', 'returns: ' || cols);
+end $$;
+
+-- ------------------------------------------------------------
 --  Results
 -- ------------------------------------------------------------
 \pset tuples_only off

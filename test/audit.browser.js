@@ -143,6 +143,8 @@ window.__api = {
            media: () => ok([]) },
   clips: { send: (c,b,m) => { log("sendClip"); return maybe("clip", { id:"m1" }); },
            url: p => ok({ signedUrl: "/_t/"+p }) },
+  find: { people: (q) => { log("searchPeople"); return ok([]); },
+          bands: (q) => { log("searchBands"); return ok([]); } },
   radio: { chart: () => ok(POP ? chart : []), logPlay: () => ok(null),
            upload: (b,m) => { log("uploadTrack"); return maybe("uploadTrack", { id:"t9" }); },
            url: p => p ? "/_t/"+p : null,

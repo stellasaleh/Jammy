@@ -1927,7 +1927,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-28e";
+const BUILD="2026-11-28f";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -1939,6 +1939,13 @@ const BUILD="2026-11-28e";
     my_conversations() and asking Stella to run another migration
     for a 52px circle. */
 const BANDBY={};
+
+/*  What the server last said about a search.
+
+    Held outside the search sheet so a reply that arrives after the
+    sheet is redrawn still has somewhere to land. Cleared whenever
+    the box is emptied. */
+const SRESULTS={people:[],bands:[],busy:false};
 let bandsLoaded=false;
 async function loadMyBands(force){
   if(!LIVE||(bandsLoaded&&!force))return;
@@ -7355,21 +7362,45 @@ function openSearch(){
     const hit=t=>String(t||"").toLowerCase().includes(q);
     let n=0;
     if(kind==="All"||kind==="Musicians"){
-      const people=POOL().filter(a=>!isBlocked(a.id)&&(hit(a.name)||hit(a.handle)||hit(a.city)||hit(a.role)||
-        a.instruments.some(hit)||a.genres.some(hit)||hit(a.want)||hit(a.infl)));
+      /*  SRESULTS, not POOL().
+
+          POOL() is the people this phone has already loaded into
+          its discovery deck — which is filtered by distance. So
+          search could only find somebody the app had already
+          decided to show you, and Ragtime Kid on Bainbridge Island
+          could not find Sophia in Boston however carefully he
+          typed her name.
+
+          The server answers now (see runServerSearch below). In
+          demo mode there is no server, so the local list is still
+          the right answer there. */
+      const people=LIVE?SRESULTS.people.slice()
+        :POOL().filter(a=>!isBlocked(a.id)&&(hit(a.name)||hit(a.handle)||hit(a.city)||hit(a.role)||
+          a.instruments.some(hit)||a.genres.some(hit)||hit(a.want)||hit(a.infl)));
       if(people.length){
         host.appendChild(el("div","sechead",`<h2>Musicians</h2><span class="more">${people.length}</span>`));
-        people.slice(0,12).forEach(a=>{const o=overlap(a);
+        people.slice(0,12).forEach(a=>{
+          /*  No distance on a search result, on purpose.
+
+              search_people() does not return coordinates — 23_columns
+              locked those away so nobody can read another person's
+              location, and a search handing them back through a side
+              door would undo that. The old row printed a distance and
+              a "% fit" worked out from a location it did not have,
+              which is a number made of nothing. City and instruments
+              are what we actually know. */
           const row=el("button","rrow");
+          const known=LIVE?(a.city||""):`${a.role} · ${a.city}`;
           row.innerHTML=`<div class="av">${avatarOf(a)}</div>
-            <div class="t"><b>${esc(a.name)}</b><span>${esc(a.role)} · ${esc(a.city)}</span></div>
-            <div class="d"><b>${distLabel(o.mi)}</b>${o.score}% fit</div>`;
+            <div class="t"><b>${esc(a.name)}</b><span>${esc(LIVE?[a.role,a.city].filter(Boolean).join(" · "):known)}</span></div>
+            <div class="d">${LIVE?(a.handle?"@"+esc(a.handle):""):`<b>${distLabel(overlap(a).mi)}</b>${overlap(a).score}% fit`}</div>`;
           row.onclick=()=>{$("#sheet").classList.remove("on");openProfile(a.id)};
           host.appendChild(row);n++;});
       }
     }
     if(kind==="All"||kind==="Bands"){
-      const bands=ALLBANDS().filter(b=>hit(b.name)||hit(b.city)||(b.genres||[]).some(hit)||hit(b.about));
+      const bands=LIVE?SRESULTS.bands.slice()
+        :ALLBANDS().filter(b=>hit(b.name)||hit(b.city)||(b.genres||[]).some(hit)||hit(b.about));
       if(bands.length){
         host.appendChild(el("div","sechead",`<h2>Bands</h2><span class="more">${bands.length}</span>`));
         bands.forEach(b=>{
@@ -7401,10 +7432,51 @@ function openSearch(){
           host.appendChild(row);n++;});
       }
     }
-    if(!n)host.appendChild(el("div","empty",`<h3>Nothing for "${esc($("#sq").value.trim())}"</h3>
-      <p>Jammy is Boston-only for now, so there may genuinely be nobody. Try a broader word.</p>`));
+    if(!n)host.appendChild(el("div","empty",`<h3>${SRESULTS.busy?"Searching…":`Nothing for "${esc($("#sq").value.trim())}"`}</h3>
+      <p>${SRESULTS.busy?"Asking the server.":"Try a name, a handle, an instrument or a city. Two letters or more."}</p>`));
   };
-  $("#sq").oninput=run;
+  /*  Ask the server, but not on every keystroke.
+
+      A search for "sophia" would otherwise be six searches, five
+      of them thrown away, and the answers can arrive out of order
+      — so "sop" can land after "sophia" and overwrite the right
+      answer with a staler one. The token guards that: a reply is
+      only used if it belongs to the most recent request. */
+  let sTick=0, sTimer=null;
+  async function runServerSearch(){
+    if(!LIVE)return;
+    const q=$("#sq").value.trim();
+    if(q.length<2){SRESULTS.people=[];SRESULTS.bands=[];SRESULTS.busy=false;run();return}
+    const mine=++sTick;
+    SRESULTS.busy=true;run();
+    const [pr,br]=await Promise.all([DB.searchPeople(q),DB.searchBands(q)]);
+    if(mine!==sTick)return;          /* a newer search has started */
+    SRESULTS.busy=false;
+    SRESULTS.people=(pr.error||!Array.isArray(pr.data))?[]
+      :pr.data.filter(r=>!isBlocked(r.id)).map(r=>({
+        id:r.id, name:r.display_name||"Someone on Jammy", handle:r.handle||"",
+        city:r.city||"", photo:r.photo_path||null,
+        instruments:r.instruments||[], genres:r.genres||[],
+        role:(r.instruments||[]).slice(0,2).join(" · ")||"Musician",
+        tracks:[], lat:null, lng:null}));
+    /*  Remember them, or tapping a result opens a blank.
+
+        openProfile() looks people up in KNOWN. Somebody found by
+        search has never been in the deck — that is the whole point
+        — so without this the sheet would open on "Someone on
+        Jammy" with nothing on it. */
+    remember(SRESULTS.people);
+    SRESULTS.bands=(br.error||!Array.isArray(br.data))?[]
+      :br.data.map(r=>({id:r.id,name:r.name,city:r.city||"",
+        genres:r.genres||[],avatar_path:r.avatar_path||null,about:""}));
+    run();
+  }
+
+  $("#sq").oninput=()=>{
+    run();                                   /* paint what we have at once */
+    clearTimeout(sTimer);
+    sTimer=setTimeout(runServerSearch,220);  /* then ask, once typing pauses */
+  };
   sb.querySelectorAll("#sfilters .pill").forEach(b=>b.onclick=()=>{
     kind=b.dataset.k;
     sb.querySelectorAll("#sfilters .pill").forEach(x=>x.classList.toggle("on",x.dataset.k===kind));run();
@@ -7594,6 +7666,8 @@ const DB = {
   trackUrl(path){ return JammyAPI.radio.url(path); },
   myTracks(){ return JammyAPI.radio.mine(); },
   tracksOf(id){ return JammyAPI.radio.of(id); },
+  searchPeople(q){ return JammyAPI.find.people(q); },
+  searchBands(q){ return JammyAPI.find.bands(q); },
   setBandPhoto(bandId,blob){ return JammyAPI.profile.setBandPhoto(bandId,blob); },
   clearBandPhoto(bandId){ return JammyAPI.profile.clearBandPhoto(bandId); },
   removeTrack(id){ return JammyAPI.radio.removeTrack(id); },

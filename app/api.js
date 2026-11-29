@@ -585,6 +585,18 @@
 
 
   /* ---------------- FEED ---------------- */
+  /*  Finding people, on the server.
+
+      The app used to search the discovery deck it already had,
+      which meant you could only find somebody the app had already
+      chosen to show you — so Ragtime Kid on Bainbridge Island
+      could not find Sophia in Boston however carefully he typed
+      her name. These ask the database. */
+  const find = {
+    people: (q, lim) => call(() => sb.rpc("search_people", { q, lim: lim || 20 })),
+    bands: (q, lim) => call(() => sb.rpc("search_bands", { q, lim: lim || 20 })),
+  };
+
   const feed = {
     /* one query, counts already on the row, blocks filtered in the database.
        The old version pulled every like and comment row just to show a number. */
@@ -879,5 +891,5 @@
       }),
   };
 
-  window.JammyAPI = { sb, auth, profile, discover, chat, clips, bands, feed, radio, safety, account };
+  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account };
 })();
