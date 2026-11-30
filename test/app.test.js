@@ -1432,9 +1432,30 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(200);
     w.__peek('chatId="c1"');
     w.__peek(`sendClip(new Blob(["x"],{type:"audio/webm"}), 4, "Jam clip")`);
-    await wait(300);
-    const t = w.document.querySelector("#toast");
-    ok(t && /upload failed/i.test(t.textContent), "the reason is shown rather than silence");
+    await wait(400);
+
+    /*  This used to look for a toast. A toast is the wrong place for
+        this: it is gone in three seconds, and Stella's report was
+        that the clip "disappeared the second i hit the send button"
+        — a message that vanishes is exactly what made a failure
+        indistinguishable from a success.
+
+        A failed clip now stays in the thread, the way a failed text
+        message always has, carrying the reason and offering to try
+        again. The full path — record, send, fail, retry — is driven
+        in a real browser in clip.browser.js; this checks the state
+        the app keeps. */
+    const thread = w.__peek(`JSON.stringify((S.threads["c1"]||[]).map(m=>
+      ({kind:m.kind,failed:!!m.failed,sending:!!m.sending,why:m.why||""})))`);
+    const msgs = JSON.parse(thread || "[]");
+    ok(msgs.length === 1 && msgs[0].kind === "audio",
+       "the clip stays in the thread rather than vanishing",
+       "thread: " + thread);
+    ok(msgs[0] && msgs[0].failed && !msgs[0].sending,
+       "marked as not sent");
+    ok(msgs[0] && /upload failed/i.test(msgs[0].why || ""),
+       "with the reason the server gave, kept where you can still read it",
+       "why: " + (msgs[0] && msgs[0].why));
   }
 
   /* ----------------------------------------------------------

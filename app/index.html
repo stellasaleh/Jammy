@@ -1994,7 +1994,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-29c";
+const BUILD="2026-11-29d";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -5114,6 +5114,53 @@ function renderMsgs(){
     const d=el("div","msg "+(m.f==="me"?"me":"them"));
     if(m.kind==="audio"){
       d.classList.add("clipmsg");
+
+      /*  A clip that is still going, or that failed.
+
+          This branch used to return before the sending/failed
+          handling below, so a clip in flight drew an ordinary bubble
+          with a play button pointing at a clip id that did not exist
+          yet — a dead control — and a clip that failed drew nothing
+          at all and simply vanished. That is what Stella saw: the
+          recorder closed on Send and the clip was never there.
+
+          A text message that fails stays put and says why. A clip
+          does the same now, and can be pressed to try again: the
+          audio itself is held in PENDING_CLIPS for the session, so
+          the retry sends the real recording rather than an empty
+          bubble. */
+      if(m.sending||m.failed){
+        d.classList.add(m.failed?"failed":"sending");
+        d.innerHTML=(isBand&&who?`<span class="who">${esc(who.name.split(" ")[0])}</span>`:"")+
+          `<div class="cliprow" style="opacity:.75">
+             ${clipWave("pending-"+(m.tmp||""),m.peaks)}
+             <span class="cdur">${mmss(m.dur)}</span></div>
+           <span class="cliplab">${m.failed?"Not sent":"Sending…"} · ${esc(m.label||"Jam clip")}</span>`;
+        if(m.failed){
+          const again=PENDING_CLIPS.get(m.tmp);
+          d.title=m.why||"Not sent";
+          d.setAttribute("role","button");
+          d.setAttribute("tabindex","0");
+          d.setAttribute("aria-label","Jam clip not sent"+(m.why?": "+m.why:"")+
+            (again?". Press to try again.":""));
+          if(again){
+            const retry=()=>{
+              const list=S.threads[chatId]||[];
+              const i=list.indexOf(m);if(i>-1)list.splice(i,1);
+              PENDING_CLIPS.delete(m.tmp);
+              save();renderMsgs();
+              sendClip(again.blob,again.secs,again.label);
+            };
+            d.onclick=retry;
+            d.onkeydown=e=>{
+              if(e.key==="Enter"||e.key===" "||e.key==="Spacebar"){e.preventDefault();retry()}
+            };
+          }
+        }
+        box.appendChild(d);
+        return;
+      }
+
       d.innerHTML=(isBand&&who?`<span class="who">${esc(who.name.split(" ")[0])}</span>`:"")+
         `<div class="cliprow">
           <button class="cplay" data-clip="${esc(m.clipId)}" aria-label="Play clip">${clipPlayingId===m.clipId?ICON_PAUSE:ICON_PLAY}</button>
@@ -5213,34 +5260,69 @@ $("#ch-input").addEventListener("input",()=>{
   $("#ch-send").hidden=!has;
   $("#ch-mic").hidden=has;
 });
+/*  The music note in a message: pick a file, send it.
+
+    Stella: "there is a music note button on the messages. it should
+    just be allowed to upload an audio file or video not have a
+    recording feature or ask them for a clip thing."
+
+    It used to open a sheet with three choices. Two of them did not
+    belong:
+
+      "Record now"           — the microphone is already its own
+                               button, right next to this one. Two
+                               ways to record and one of them hidden
+                               behind a sheet.
+      "Ask them for a clip"  — sent a sentence Jammy wrote, in your
+                               name, to somebody you are talking to.
+                               A message you did not write, sent as
+                               though you had.
+
+    What is left is one thing, so there is no sheet: pressing the
+    note opens the picker. A sheet wrapped around a single button is
+    the same mistake the photo picker had.
+
+    Video is accepted, and its sound is taken out the same way the
+    radio does it — a message clip plays as a waveform, and a video
+    would arrive as a file nothing here can show. The sender is told
+    that is what happened rather than finding out later. */
 $("#ch-attach").onclick=()=>{
-  const sb=$("#sheetbody");
-  sb.innerHTML=`<div class="grabber"></div>
-    <h2 style="font-size:21px;margin-bottom:4px">Send something to listen to</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">The fastest way to find out if someone can play is to hear them. Thirty seconds is enough.</p>
-    <button class="bigopt" id="at-rec"><span class="ic">${MICI}</span>
-      <span class="tx"><b>Record now</b><span>Captured at full range with no noise processing — cymbals and quiet passages survive.</span></span></button>
-    <label class="bigopt" for="at-file"><span class="ic">${FILEI}</span>
-      <span class="tx"><b>Upload an audio file</b><span>A rough phone recording, a demo, a bounce from your DAW. Up to 20 MB.</span></span>
-      <input type="file" id="at-file" class="vfile" accept="audio/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma,.mp4"></label>
-    <button class="bigopt" id="at-ask"><span class="ic">${ASKI}</span>
-      <span class="tx"><b>Ask them for a clip</b><span>Sends a short request. Easier than asking in your own words.</span></span></button>`;
-  $("#sheet").classList.add("on");
-  $("#at-rec").onclick=()=>{$("#sheet").classList.remove("on");startRecording()};
-  $("#at-ask").onclick=()=>{$("#sheet").classList.remove("on");
-    sendMsg("Send me 30 seconds of you playing — anything, phone audio is fine. Just want to hear your tone.")};
-  $("#at-file").onchange=async()=>{
-    const f=$("#at-file").files&&$("#at-file").files[0];
-    if(!f)return;
-    if(f.size>20*1024*1024){toast("That file is over 20 MB");return}
-    $("#sheet").classList.remove("on");
+  const inp=document.createElement("input");
+  inp.type="file";
+  /*  .vfile, never display:none — a hidden file input cannot be
+      opened by script on iOS. */
+  inp.className="vfile";inp.id="at-file";
+  inp.accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma,.mp4,.mov,.m4v,.webm";
+  document.body.appendChild(inp);
+  inp.onchange=async()=>{
+    const f=inp.files&&inp.files[0];
+    const clean=()=>{try{inp.remove()}catch(e){}};
+    if(!f){clean();return}
+    if(f.size>25*1024*1024){clean();return toast("That file is over 25 MB — try a shorter clip")}
+
+    const kind=fileKind(f);
+    if(kind==="video"){
+      toast("Taking the sound out of that video…");
+      try{
+        const out=await extractAudio(f);
+        clean();
+        await sendClip(out.blob,out.durationMs/1000,
+          (f.name||"Clip").replace(/\.[^.]+$/,"").slice(0,40)||"Clip");
+      }catch(e){
+        clean();
+        toast(String(e&&e.message)==="nosound"
+          ?"There's no sound in that video — the audio track is missing"
+          :"Couldn't read the sound out of that video");
+      }
+      return;
+    }
+    clean();
     toast("Reading the file…");
-    await sendClip(f,0,f.name.replace(/\.[^.]+$/,"").slice(0,40)||"Audio file");
+    await sendClip(f,0,(f.name||"Audio file").replace(/\.[^.]+$/,"").slice(0,40)||"Audio file");
   };
+  inp.click();
 };
-const MICI='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 const FILEI='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>';
-const ASKI='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M21 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.6A8 8 0 1 1 21 11.5z"/></svg>';
 
 /* ============ video call ============ */
 /* Video calling was removed on 22 November 2026, at Stella's request.
@@ -6725,6 +6807,10 @@ function finishRecording(auto){
   };
   try{mr.stop()}catch(e){stopStream();recordingUI(false)}
 }
+/*  Recordings waiting to be sent, by their temporary id. In memory
+    only, so they last as long as the app is open — long enough to
+    press a failed clip and try it again. */
+const PENDING_CLIPS=new Map();
 async function sendClip(blob,secs,label){
   if(!chatId)return;
   const {peaks,dur}=await peaksOf(blob);
@@ -6734,15 +6820,66 @@ async function sendClip(blob,secs,label){
      phone and be answered by an invented reply — which in a real
      conversation is a message from somebody who never sent it. */
   if(LIVE){
-    const mic=$("#ch-mic");
-    if(mic)mic.disabled=true;
-    const r=await DB.sendClip(chatId,blob,{
+    const key=chatId, band=isBand;
+
+    /*  THE CONVERSATION ID, NOT THE PERSON'S.
+
+        chatId is whoever you are looking at — a person for a DM, a
+        band for a band chat. It is NOT the conversation. sendMsg has
+        always resolved it first:
+
+            const cid = await convoIdFor(key, isBand);
+            DB.sendText(cid, text);
+
+        This handed chatId straight to the server as the conversation.
+        So the clip was uploaded to clips/<the other person's id>/…,
+        and the storage policy in 07_storage.sql asks
+        in_conversation(second folder) — which that id is not. The
+        upload was refused and nothing was ever written.
+
+        Stella: "it just said it was recording then disappeared the
+        second i hit the send button." It disappeared because the
+        recorder closed and the send failed, and a failed clip left
+        nothing on screen at all.
+
+        A SENDING BUBBLE, so a failure is visible.
+
+        A text message that fails stays in the thread marked failed,
+        with the reason, and can be tried again. A clip just vanished.
+        It now behaves the same as a text message: it appears
+        immediately, says it is sending, and if it fails it stays
+        there and says why. */
+    /*  Hold the audio itself so a failed clip can be sent again.
+        Not on the message: S goes through JSON.stringify on every
+        save and a Blob would come back as {} — the bubble would
+        offer a retry with nothing behind it. */
+    const tmp="pc"+Date.now()+Math.floor(Math.random()*999);
+    PENDING_CLIPS.set(tmp,{blob,secs,label});
+    const pending={f:"me",kind:"audio",tmp,dur:dur||secs||0,peaks,
+      label:label||"Jam clip",size:blob.size,sending:true,t:""};
+    S.threads[key]=S.threads[key]||[];
+    S.threads[key].push(pending);save();renderMsgs();
+
+    const cid=await convoIdFor(key,band);
+    if(!cid){
+      delete pending.sending;pending.failed=true;
+      pending.why=convoWhy||"Jammy couldn't find a conversation with this person.";
+      save();renderMsgs();return;
+    }
+
+    const r=await DB.sendClip(cid,blob,{
       durationMs:Math.round((dur||secs||0)*1000),
       peaks:peaks||[], label:label||"Jam clip"
     });
-    if(mic)mic.disabled=false;
-    if(r.error){toast(authMessage(r.error));return}
-    await loadThread(chatId);
+    delete pending.sending;
+    if(r.error){
+      pending.failed=true;
+      pending.why=(r.error&&(r.error.message||r.error.details))||"The server refused it.";
+      save();renderMsgs();
+      return;
+    }
+    PENDING_CLIPS.delete(tmp);
+    await loadThread(key,band);
     renderChats();
     return;
   }
