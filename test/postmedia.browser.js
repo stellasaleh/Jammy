@@ -80,7 +80,10 @@ window.__api={
            if(row){ row.body=patch.body; row.fields=patch.fields||{};
                     row.edited_at=new Date().toISOString(); }
            return ok(true); } },
-  bands:{ mine:()=>ok([]), roster:()=>ok([]), schedule:()=>ok([]), create:()=>ok("b1"),
+  bands:{ mine:()=>ok([{id:"b1",name:"The Flamingos",avatar_path:null,
+            about:"",city:"Boston",member_count:3,is_member:true,role:"member",
+            genres:["Indie"],instruments:[],photo_path:null,created_at:null,
+            owner_id:"u1",slug:"the-flamingos"}]), roster:()=>ok([]), schedule:()=>ok([]), create:()=>ok("b1"),
           join:()=>ok(true), leave:()=>ok(true), addEvent:()=>ok("e1"), cancelEvent:()=>ok(true),
           schedule_mine:()=>ok([]), gigsNearMe:()=>ok([]), page:()=>ok([]), askToJoin:()=>ok("s"),
           requests:()=>ok([]), requestCount:()=>ok(0), answerRequest:()=>ok(true),
@@ -340,6 +343,136 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
     await page.waitForTimeout(200);
     ok(await page.evaluate(() => !document.querySelector(".photozoom")),
        "and a tap closes it again");
+  }
+
+  /* ---------------------------------------------------------- */
+  console.log("\n6. A PHOTO POSTED ON BEHALF OF A BAND");
+  {
+    /*  Stella: "sophia tried to post a photo on behalf of the
+        flamingos and the photo didn't post."
+
+        Two things have to survive together here: the picture AND
+        the band. Posting as a band redraws the "Post as" row while
+        a photo is already attached, so this checks the attachment
+        is still there afterwards and that BOTH reach the server on
+        the same call. */
+    await page.evaluate(() => {
+      const w = document.querySelector(".photozoom"); if (w) w.remove();
+      document.querySelector("#sheet").classList.remove("on");
+      window.__sent.addPost = null; window.__calls.length = 0;
+    });
+    await page.evaluate(() => composerForm("note", null));
+    await page.waitForTimeout(400);
+
+    ok(await page.locator("#cp-asbox [data-as='b1']").count() > 0,
+       "the composer offers posting as The Flamingos",
+       "no band chip — myBands() never reached the picker");
+
+    await page.setInputFiles("#cp-file", { name: "flyer.png", mimeType: "image/png", buffer: PNG });
+    await page.waitForFunction(
+      () => !!document.querySelector("#cp-preview .pmedia"),
+      null, { timeout: 6000 }).catch(() => {});
+    ok(await page.locator("#cp-mediaprev .attached").count() > 0,
+       "the photo attaches");
+
+    /* now choose the band, with the photo already on */
+    await page.click("#cp-asbox [data-as='b1']");
+    await page.waitForTimeout(300);
+    ok(await page.locator("#cp-mediaprev .attached").count() > 0,
+       "and it is STILL attached after choosing the band",
+       "choosing the band threw the photo away");
+
+    await page.evaluate(() => { const t = document.querySelector("#cp-text");
+      t.value = "come to our gig"; t.dispatchEvent(new Event("input", { bubbles: true })); });
+    await page.click("#cp-go");
+    await page.waitForTimeout(900);
+
+    const sent = await page.evaluate(() => ({
+      post: window.__sent.addPost || null,
+      calls: window.__calls.filter((c) => /upload|add_post/.test(c)),
+    }));
+    ok(sent.post, "the post reaches the server",
+       "calls: " + JSON.stringify(sent.calls));
+    ok(sent.post && sent.post.p_band_id === "b1",
+       "as the band",
+       "p_band_id = " + JSON.stringify(sent.post && sent.post.p_band_id));
+    ok(sent.post && sent.post.p_media_path === "u1/posts/abc.jpg",
+       "WITH the photo on it",
+       "p_media_path = " + JSON.stringify(sent.post && sent.post.p_media_path) +
+       " — the band post went up without the picture");
+  }
+
+  /* ---------------------------------------------------------- */
+  console.log("\n7. A PHONE WHERE IndexedDB DOES NOT WORK");
+  {
+    /*  This is the one that cost Sophia her post.
+
+        A photo lived only in IndexedDB between attaching it and
+        pressing Post. clipPut() reports a failed write by returning
+        false, and attachFile ignored it — so the preview appeared
+        (its thumbnail is a data: URL held in memory, nothing to do
+        with the database) and the post was refused at the very last
+        step with "Couldn't read that file".
+
+        IndexedDB fails for ordinary reasons on a phone: private
+        browsing, storage pressure, Safari evicting site data. None
+        of them should stop a photo reaching the server, because the
+        file is going there anyway.
+
+        Here the database is broken outright, the way it is for
+        somebody in a private window. */
+    await page.evaluate(() => {
+      document.querySelector("#sheet").classList.remove("on");
+      /*  idb() memoises its connection in idbP, so replacing
+          window.indexedDB alone changes nothing once a connection
+          has been opened — the first version of this check did
+          exactly that and passed with the fix removed. The cached
+          handle has to go too. */
+      idbP = null;
+      /*  window.indexedDB is a read-only accessor — a plain
+          assignment to it silently does nothing, which is why an
+          earlier version of this check still passed with the fix
+          removed. It has to be redefined. */
+      Object.defineProperty(window, "indexedDB", {
+        configurable: true,
+        get() { return { open() { throw new Error("no indexeddb here"); } }; },
+      });
+      window.__sent.addPost = null; window.__calls.length = 0;
+    });
+    await page.evaluate(() => composerForm("note", null));
+    await page.waitForTimeout(400);
+
+    await page.setInputFiles("#cp-file", { name: "flyer.png", mimeType: "image/png", buffer: PNG });
+    await page.waitForFunction(
+      () => !!document.querySelector("#cp-mediaprev .attached"),
+      null, { timeout: 6000 }).catch(() => {});
+    ok(await page.locator("#cp-mediaprev .attached").count() > 0,
+       "the photo still attaches with no database to put it in");
+
+    await page.evaluate(() => { const t = document.querySelector("#cp-text");
+      t.value = "flyer for saturday"; t.dispatchEvent(new Event("input", { bubbles: true })); });
+    await page.click("#cp-go");
+    await page.waitForTimeout(1000);
+
+    const out = await page.evaluate(() => ({
+      post: window.__sent.addPost || null,
+      uploaded: window.__calls.some((c) => c.startsWith("upload:photo:")),
+      toast: document.querySelector("#toast").textContent || "",
+      sheetOpen: document.querySelector("#sheet").classList.contains("on"),
+    }));
+    ok(out.uploaded, "the file is still uploaded",
+       "toast: " + out.toast);
+    ok(out.post && out.post.p_media_path === "u1/posts/abc.jpg",
+       "and the post goes up WITH the photo on it",
+       "p_media_path = " + JSON.stringify(out.post && out.post.p_media_path) +
+       " · toast: " + out.toast);
+    /*  Matches the old wording AND the new one. Checking only for
+        the exact old sentence let this pass while the post was being
+        refused for the same reason under a different name. */
+    ok(!/couldn't read|isn't available|attach it again/i.test(out.toast),
+       "nobody is told their photo could not be read",
+       "toast: " + out.toast);
+    ok(!out.sheetOpen, "and the composer closes, because it worked");
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

@@ -1994,7 +1994,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-29d";
+const BUILD="2026-11-30a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3629,7 +3629,10 @@ function composerForm(kind,editing){
       if(media){
         const blob=await clipGet(media.id);
         if(!blob){go.disabled=false;go.textContent="Post to the feed";
-          return toast("Couldn't read that file — try attaching it again")}
+          /*  With ATTACHED holding the file in memory this should no
+              longer be reachable while the composer is open. It stays
+              because the sheet can outlive a reload. */
+          return toast("That photo isn't available any more — attach it again")}
         const up=await DB.uploadMedia(blob,media.kind);
         if(up.error){go.disabled=false;go.textContent="Post to the feed";
           return toast(authMessage(up.error))}
@@ -3639,6 +3642,7 @@ function composerForm(kind,editing){
       const r=await DB.addPost(d.txt,kind,d.fields,path,null,postAs);
       go.disabled=false;go.textContent="Post to the feed";
       if(r.error)return toast(authMessage(r.error));
+      if(media)ATTACHED.delete(media.id);
       $("#sheet").classList.remove("on");
       feedTab="all";feedShown=FEED_PAGE;
       await loadFeed();renderYou();
@@ -6627,6 +6631,23 @@ function idb(){
   });
   return idbP;
 }
+/*  Attachments waiting to be posted, held in memory.
+
+    A photo used to live only in IndexedDB between attaching it and
+    pressing Post. clipPut() returns false when that write fails and
+    attachFile ignored it, so the preview appeared (its thumbnail is
+    a data: URL held in memory) and the post was refused at the last
+    step with "Couldn't read that file".
+
+    IndexedDB fails for real reasons on a phone: private browsing,
+    storage pressure, and Safari evicting site data. None of them
+    should stop a photo being posted, because the file is going
+    straight to the server anyway — the database copy was only ever
+    a convenience for surviving a reload.
+
+    Memory first, IndexedDB as the backup rather than the other way
+    round. Cleared when the post goes up. */
+const ATTACHED=new Map();
 async function clipPut(id,blob){
   try{const db=await idb();return new Promise((res,rej)=>{
     const tx=db.transaction("clips","readwrite");
@@ -6635,6 +6656,8 @@ async function clipPut(id,blob){
   })}catch(e){return false}
 }
 async function clipGet(id){
+  /* the copy that cannot be evicted */
+  if(ATTACHED.has(id))return ATTACHED.get(id);
   try{const db=await idb();return new Promise((res)=>{
     const tx=db.transaction("clips","readonly");
     const q=tx.objectStore("clips").get(id);
@@ -7180,10 +7203,16 @@ async function attachFile(file){
   try{
     if(isImg){
       const out=await shrinkImage(file,1440,0.82);
+      /*  Memory first. clipPut can fail and say so only by returning
+          false, which was ignored here — and then the post was
+          refused at the last step because the file could not be read
+          back. */
+      ATTACHED.set(id,out.blob);
       await clipPut(id,out.blob);
       return {id,kind:"photo",poster:out.url,w:out.w,h:out.h,size:out.blob.size};
     }
     const pos=await videoPoster(file);
+    ATTACHED.set(id,file);
     await clipPut(id,file);
     return {id,kind:"video",poster:pos?pos.url:null,dur:pos?pos.dur:0,
             w:pos?pos.w:640,h:pos?pos.h:360,size:file.size};
