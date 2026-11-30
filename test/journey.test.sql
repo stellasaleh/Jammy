@@ -257,3 +257,44 @@ select t('the staff table stays invisible',
 reset role;
 
 \echo '-- done --'
+
+-- ------------------------------------------------------------
+--  Somebody who is here to listen (37_listeners.sql)
+--
+--  Stella asked for a "Just here to listen" option and asked for
+--  it in "What are you here for" rather than in the instruments
+--  list — which was right, because instruments are what Discover
+--  matches on and a Listener put there would have been offered to
+--  every band in Boston as somebody to play with.
+-- ------------------------------------------------------------
+\echo '-- listeners --'
+reset role;
+--  profiles.id references auth.users, so the accounts come first
+insert into auth.users (id) values
+  ('cccc0000-0000-0000-0000-000000000001'),
+  ('cccc0000-0000-0000-0000-000000000002')
+on conflict (id) do nothing;
+insert into profiles (id, handle, display_name, city, instruments, genres,
+                      looking_for, location, birth_date, terms_agreed_at)
+values ('cccc0000-0000-0000-0000-000000000001','quiet_one','Quiet One','Boston',
+        '{}','{Indie}','Just here to listen',
+        (select location from profiles where handle='tester_t'),
+        '1998-04-02', now()),
+       ('cccc0000-0000-0000-0000-000000000002','both_ways','Both Ways','Boston',
+        '{Bass}','{Indie}','Join a band · Just here to listen',
+        (select location from profiles where handle='tester_t'),
+        '1996-09-14', now())
+on conflict (id) do nothing;
+
+set role app_user;
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000001';
+
+select t('somebody here only to listen is not offered as a bandmate',
+         not exists (select 1 from discover(0) where handle = 'quiet_one'));
+
+select t('but somebody who ALSO wants to join a band still is',
+         exists (select 1 from discover(0) where handle = 'both_ways'));
+
+select t('and a listener is still findable by name, so you can message them',
+         exists (select 1 from search_people('quiet', 10) where handle = 'quiet_one'));
+reset role;

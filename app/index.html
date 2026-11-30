@@ -1994,7 +1994,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-30a";
+const BUILD="2026-11-30b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -8881,7 +8881,24 @@ function renderAll(){renderFeed();refreshDiscover();renderRadio();renderChats();
 const INSTRUMENTS=["Guitar","Bass","Drums","Vocals","Keys","Synths","Sax","Trumpet","Violin","Cello","Flute","Percussion","Producer","Engineer","Songwriter","DJ","Oud","Tabla","Banjo","Pedal steel"]
   .slice().sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
 const GENRES=["Indie","Rock","Punk","Ska","Reggae","Jazz","Soul","R&B","Hip hop","Electronic","House","Techno","Folk","Country","Metal","Classical","Ambient","Afrobeat","Latin","Samba","Shoegaze","Gospel","Pop","Experimental"];
-const GOALS=["Form a band","Join a band","Find session players","Co-write songs","Record remotely","Jam for fun","Find gigs","Find a producer"];
+/*  "Just here to listen" is last on purpose, and it is the only one
+    that changes what Jammy does rather than who it shows you.
+
+    Stella asked for it here rather than in "What do you play", and
+    that was the right call: the instruments list drives matching, so
+    a Listener added there would be offered to bands as somebody to
+    play with. LISTEN_ONLY is recognised by the onboarding (which
+    stops demanding an instrument) and by the server, which keeps
+    these profiles out of Discover's match pool. They can still
+    listen to the radio, follow, comment and message. */
+const LISTEN_ONLY="Just here to listen";
+const GOALS=["Form a band","Join a band","Find session players","Co-write songs","Record remotely","Jam for fun","Find gigs","Find a producer",LISTEN_ONLY];
+/*  Somebody who ticked ONLY that box. Ticking it alongside "Join a
+    band" means they want both, and they stay in Discover. */
+function listensOnly(goals){
+  const g=(Array.isArray(goals)?goals:[]).filter(Boolean);
+  return g.length===1&&g[0]===LISTEN_ONLY;
+}
 
 /*  Which ways in are actually switched on.
 
@@ -9146,16 +9163,24 @@ function renderStep(){
   else if(st.id==="instruments"||st.id==="genres"){
     const isInst=st.id==="instruments";
     const list=isInst?INSTRUMENTS:GENRES,sel=isInst?obDraft.instruments:obDraft.genres;
-    body.innerHTML=`<h1>${isInst?"What do you play?":"What do you play it like?"}</h1>
-      <p class="sub">${isInst?"Pick everything you'd be comfortable playing in a room with strangers.":"Choose up to five. These decide who you see in Discover."}</p>
+    /*  A listener does not play anything, and this step used to
+        refuse to let anybody past without picking something. The
+        only way through was to claim an instrument you do not play
+        — which then offers you to bands as somebody to play it.
+        For them the question is optional and says so. */
+    const listener=isInst&&listensOnly(obGoals());
+    body.innerHTML=`<h1>${isInst?(listener?"Do you play anything?":"What do you play?"):"What do you play it like?"}</h1>
+      <p class="sub">${isInst?(listener?"You said you're here to listen, so this one is up to you. Skip it if you don't play.":"Pick everything you'd be comfortable playing in a room with strangers."):"Choose up to five. These decide who you see in Discover."}</p>
       <div class="pickgrid">${list.map(x=>`<button class="pick${sel.includes(x)?" on":""}" data-p="${x}">${x}</button>`).join("")}</div>`;
-    foot.innerHTML=`<button class="btn" id="ob-next" ${sel.length?"":"disabled"}>Continue${sel.length?" · "+sel.length:""}</button>`;
+    foot.innerHTML=`<button class="btn" id="ob-next" ${sel.length||listener?"":"disabled"}>${
+      listener&&!sel.length?"Skip":"Continue"}${sel.length?" · "+sel.length:""}</button>`;
     body.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
       const v=b.dataset.p,i=sel.indexOf(v);
       if(i>=0)sel.splice(i,1);
       else{if(!isInst&&sel.length>=5)return toast("Five genres maximum");sel.push(v)}
       b.classList.toggle("on",sel.includes(v));
-      const nx=$("#ob-next");nx.disabled=!sel.length;nx.textContent="Continue"+(sel.length?" · "+sel.length:"");
+      const nx=$("#ob-next");nx.disabled=!sel.length&&!listener;
+      nx.textContent=(listener&&!sel.length?"Skip":"Continue")+(sel.length?" · "+sel.length:"");
     });
     $("#ob-next").onclick=()=>obGo(obStep+1);
   }
