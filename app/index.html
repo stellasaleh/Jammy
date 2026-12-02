@@ -684,16 +684,26 @@ button.bavbig,button.avbig{cursor:pointer}
   align-items:center;gap:3px;cursor:pointer;background:none;border:0;padding:0;
   transition:transform .14s ease}
 .rdot:active{transform:translate(-50%,-50%) scale(.94)}
-.rdot .av{width:42px;height:42px;border-radius:50%;overflow:hidden;display:block;
-  box-shadow:0 0 0 2.5px var(--mag),0 0 0 5px var(--bg),0 3px 10px rgba(0,0,0,.26)}
-.rdot.wants .av{box-shadow:0 0 0 2.5px var(--amber),0 0 0 5px var(--bg),0 3px 10px rgba(0,0,0,.26)}
+/*  A plain cream halo, and nothing coloured around the face.
+    The ring used to be amber for "they need what you play", which
+    in light mode is a brownish ochre sitting directly against a
+    crimson-to-orange face — the two fought each other and both
+    lost. The signal moved to a dot in the corner instead, where it
+    reads without tinting the person. */
+.rdot .av{position:relative;width:42px;height:42px;border-radius:50%;overflow:hidden;display:block;
+  box-shadow:0 0 0 3px var(--bg),0 2px 9px rgba(0,0,0,.22)}
+.rdot .want{position:absolute;right:-1px;top:-1px;z-index:2;width:13px;height:13px;border-radius:50%;
+  /*  The logo's orange, not var(--amber): in light mode that token
+      is darkened to #B85C08 so it passes contrast as TEXT, which as
+      a solid dot just reads brown. */
+  background:#F58220;box-shadow:0 0 0 2.5px var(--bg)}
 .rdot .av svg,.rdot .av img{width:100%;height:100%;display:block;object-fit:cover}
 .rdot .nm{font-size:10.5px;font-weight:700;color:var(--text);white-space:nowrap;
   background:var(--bg);border-radius:6px;padding:1px 5px;max-width:84px;overflow:hidden;
   text-overflow:ellipsis}
 /*  Out of range: still there, still a face, just quiet. */
-.rdot.far .av{width:28px;height:28px;opacity:.45;
-  box-shadow:0 0 0 2px var(--line),0 0 0 4px var(--bg)}
+.rdot.far .av{width:28px;height:28px;opacity:.42;
+  box-shadow:0 0 0 2.5px var(--bg)}
 .rlist{margin-top:14px}
 .rrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);width:100%;text-align:left}
 .rrow .av{width:38px;height:38px}
@@ -1240,19 +1250,51 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add
 /* ============ generated cover art ============ */
 const PALETTES=[["#E5285C","#F58220"],["#B01344","#F2553F"],["#E5285C","#F2553F"],["#F2553F","#F58220"],["#B01344","#F58220"],["#E5285C","#D2402C"],["#C9174A","#F58220"]];
 function art(seed,label,opts){
-  opts=opts||{};const r=rng(seed+13),p=PALETTES[seed%PALETTES.length],a=p[0],b=p[1];
-  const id="g"+seed+(opts.k||"");
+  /*  Stella: "the colors are a little bleak... i really like the
+      colors for the main logo."
+
+      The palette WAS the logo — crimson #E5285C through orange
+      #F58220. Three things were burying it:
+
+        1. a near-black #1A1012 rectangle under the gradient, with
+           the gradient itself at opacity .92, so every colour was
+           mixed 8% toward black before anything else happened
+        2. one avatar in four got a big #000 wave painted across the
+           bottom. That is the one she sent me: bright at the top,
+           brown sludge underneath
+        3. a hardcoded #F2553F stop in the MIDDLE of every palette,
+           so all seven palettes converged on the same salmon and
+           the vivid ends only survived in the corners
+
+      She picked the flat treatment: one clean sweep of the two
+      colours, cream initials, nothing else. That is what anything
+      with initials gets — a person or a band.
+
+      Art with NO initials is a different job. Those are track
+      covers, the now-playing square, leaderboard thumbnails and
+      post placeholders, and a cover with neither a picture nor
+      letters in it is just a coloured square — ten of them in a
+      chart are indistinguishable. Those keep a texture. They lose
+      the black underlay and the dark wave along with everyone
+      else; they are brighter now, not muddier. */
+  opts=opts||{};
+  const p=PALETTES[seed%PALETTES.length],id="g"+seed+(opts.k||"");
+  const cover=(label===false||label==="");
   let s=`<svg aria-hidden="true" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">`;
-  s+=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".52" stop-color="#F2553F"/><stop offset="1" stop-color="${b}"/></linearGradient>
-  <radialGradient id="r${id}" cx=".5" cy=".4"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
-  s+=`<rect width="400" height="400" fill="#1A1012"/><rect width="400" height="400" fill="url(#${id})" opacity=".92"/>`;
-  const mode=seed%4;
-  if(mode===0){for(let i=0;i<26;i++){const y=i*16;s+=`<path d="M0 ${y+Math.sin(i)*6} Q100 ${y-24+r()*48} 200 ${y+Math.cos(i)*10} T400 ${y}" stroke="#fff" stroke-opacity=".14" fill="none" stroke-width="1.6"/>`}}
-  else if(mode===1){for(let i=0;i<5;i++)s+=`<circle cx="${r()*400}" cy="${r()*400}" r="${50+r()*130}" fill="#fff" fill-opacity=".08"/>`}
-  else if(mode===2){for(let i=0;i<22;i++){const h=30+Math.abs(Math.sin(i*.9))*250+r()*70;s+=`<rect x="${i*18+4}" y="${400-h}" width="10" height="${h}" rx="5" fill="#fff" fill-opacity=".13"/>`}}
-  else{s+=`<path d="M-20 300 Q100 ${120+r()*80} 200 260 T440 200 V420 H-20Z" fill="#000" fill-opacity=".22"/>`;
-       for(let i=0;i<3;i++)s+=`<circle cx="${60+r()*280}" cy="${60+r()*160}" r="${20+r()*60}" fill="#fff" fill-opacity=".1"/>`}
-  s+=`<rect width="400" height="400" fill="url(#r${id})"/>`;
+  s+=`<defs><linearGradient id="${id}" x1=".1" y1="0" x2=".9" y2="1">`
+   +  `<stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient></defs>`;
+  s+=`<rect width="400" height="400" fill="url(#${id})"/>`;
+
+  if(cover){
+    const r=rng(seed+13),mode=seed%3;
+    if(mode===0){for(let i=0;i<26;i++){const y=i*16;
+      s+=`<path d="M0 ${y+Math.sin(i)*6} Q100 ${y-24+r()*48} 200 ${y+Math.cos(i)*10} T400 ${y}" stroke="#fff" stroke-opacity=".14" fill="none" stroke-width="1.6"/>`}}
+    else if(mode===1){for(let i=0;i<5;i++)
+      s+=`<circle cx="${r()*400}" cy="${r()*400}" r="${50+r()*130}" fill="#fff" fill-opacity=".1"/>`}
+    else{for(let i=0;i<22;i++){const h=30+Math.abs(Math.sin(i*.9))*250+r()*70;
+      s+=`<rect x="${i*18+4}" y="${400-h}" width="10" height="${h}" rx="5" fill="#fff" fill-opacity=".15"/>`}}
+  }
+
   /*  Initials, actually centred.
 
       Was: y="245" with letter-spacing="-6". The baseline sat 45
@@ -1263,8 +1305,12 @@ function art(seed,label,opts){
       every avatar in the app.
 
       dominant-baseline="central" puts the middle of the glyphs on
-      the middle of the box, which is what "centred" means here. */
-  if(label!==false)s+=`<text x="200" y="200" text-anchor="middle" dominant-baseline="central" font-family="Bricolage Grotesque,Impact,sans-serif" font-weight="800" font-size="${opts.size||150}" fill="#fff" fill-opacity=".9">${esc(label||"")}</text>`;
+      the middle of the box, which is what "centred" means here.
+
+      The letters are the logo's cream, #F7F0E4, at full strength.
+      They were white at .9, which on a warm ground reads as a
+      slightly dirty white rather than as part of the brand. */
+  if(!cover)s+=`<text x="200" y="200" text-anchor="middle" dominant-baseline="central" font-family="Bricolage Grotesque,Impact,sans-serif" font-weight="800" font-size="${opts.size||150}" fill="#F7F0E4">${esc(label||"")}</text>`;
   return s+`</svg>`;
 }
 /*  Turn whatever we are holding into something an <img> can load.
@@ -2011,7 +2057,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-02a";
+const BUILD="2026-12-02b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -4145,7 +4191,7 @@ function dcard(a,layer){
       recording, and the player simply is not drawn for them. */
   const tr=(a.tracks&&a.tracks[0])||null,uid=tr?trackUid(tr,a):"",o=overlap(a);
   const c=el("div","dcard"+(layer?" s"+layer:""));c.dataset.id=a.id;
-  c.innerHTML=`<div class="hero">${art(hash(a.id),initials(a.name),{size:108})}
+  c.innerHTML=`<div class="hero">${art(hash(a.id),initials(a.name),{size:70})}
       <div class="badge-dist">${isRemoteMatch(a)?"Remote · "+esc(a.city)+" · "+distLabel(o.mi):(o.mi===null?esc(a.city):distLabel(o.mi)+" · "+esc(a.city))}</div>
       <div class="mscore"><i></i>${o.score}% fit</div>
       <div class="stamp y">CONNECT</div><div class="stamp n">SKIP</div></div>
@@ -4421,7 +4467,10 @@ function renderRadar(){
     pin.dataset.id=a.id;
     pin.style.left=(x/340*100).toFixed(2)+"%";
     pin.style.top=(y/348*100).toFixed(2)+"%";
-    pin.innerHTML=`<span class="av">${avatarOf(a)}</span>`+
+    pin.innerHTML=`<span class="avwrap" style="position:relative;display:block">`+
+      `<span class="av">${avatarOf(a)}</span>`+
+      (ok&&o.theyNeedMe.length?`<span class="want" title="needs what you play"></span>`:"")+
+      `</span>`+
       (ok?`<span class="nm">${esc((a.name||"").split(" ")[0])}</span>`:"");
     pin.setAttribute("aria-label",`${a.name}, ${distLabel(o.mi)} away`);
     wrap.appendChild(pin);

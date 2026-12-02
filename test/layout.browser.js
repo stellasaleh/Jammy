@@ -512,6 +512,62 @@ const overlaps = (a, b, slack = 2) =>
      "and everybody is inside the picture",
      "somebody far away used to be drawn off the edge of it");
 
+  /* ------------------------------------------------------------
+     THE PLACEHOLDER PICTURE
+
+     Stella: "the colors are a little bleak... i really like the
+     colors for the main logo."
+
+     The palette already WAS the logo. What dimmed it was a
+     near-black rectangle under the gradient, a black wave painted
+     across one avatar in four, and a salmon stop forced into the
+     middle of every palette. She picked the flat treatment, so a
+     person's picture is now one sweep of two logo colours with
+     cream initials and nothing else on top.
+     ------------------------------------------------------------ */
+  console.log("\n23. THE PLACEHOLDER PICTURE IS THE LOGO'S COLOURS");
+  const avArt = await page.evaluate(() => {
+    const seeds = [0,1,2,3,4,5,6,7];
+    return {
+      people: seeds.map(n => art(n, "SS")),
+      covers: seeds.map(n => art(n, "")),
+    };
+  });
+
+  const anyPerson = (re) => avArt.people.some(a => re.test(a));
+  ok(!anyPerson(/#1A1012/i), "no near-black layer under the colour",
+     "a #1A1012 rectangle under a gradient at .92 mixed every colour 8% toward black");
+  ok(!anyPerson(/opacity="\.92"/), "and the gradient is not dimmed to 92%");
+  ok(!anyPerson(/fill="#000"/i), "and no black wave painted across the bottom",
+     "one picture in four got a #000 wave — that is the one Stella sent me");
+  /*  #F2553F is a legitimate END of three of the seven palettes, so
+      looking for the colour at all was the wrong test — it failed on
+      a palette that was always meant to finish there. What was wrong
+      was a THIRD stop at offset .52 forcing that salmon into the
+      middle of all seven, which is why every picture converged on
+      the same colour and the vivid ends only survived in the
+      corners. So: every gradient has exactly two stops. */
+  ok(!anyPerson(/offset="\.52"/), "and no third stop forced into the middle of every palette",
+     "a hardcoded #F2553F at offset .52 made all seven palettes converge on one colour");
+  ok(avArt.people.every(a => (a.match(/<stop /g) || []).length === 2),
+     "every picture is a straight run between two logo colours",
+     "stops found: " + JSON.stringify(avArt.people.map(a => (a.match(/<stop /g) || []).length)));
+  ok(avArt.people.every(a => /#F7F0E4/.test(a)), "the initials are the logo's cream",
+     "they were white at .9 opacity, which on a warm ground reads as a dirty white");
+  ok(avArt.people.every(a => !/<path|<circle|<rect x=/.test(a.split("<text")[0].replace(/<rect width="400"[^>]*>/g, ""))),
+     "and a person's picture is flat — one sweep of colour, nothing on top",
+     "this is the treatment she chose");
+
+  /*  The same function draws track covers, now-playing art and
+      leaderboard thumbnails, and those have NO initials. Flat with
+      nothing in it is a coloured square, and ten of them in a chart
+      are indistinguishable, so those keep a texture. */
+  ok(avArt.covers.every(c => /<path|<circle|<rect x=/.test(c)),
+     "a cover with no initials still has a texture in it",
+     "with the letters gone AND the pattern gone, a track cover is a blank coloured square");
+  ok(!avArt.covers.some(c => /#1A1012|fill="#000"/i.test(c)),
+     "and the covers lost the mud along with everybody else");
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close();
   srv.close();
