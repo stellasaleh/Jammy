@@ -144,6 +144,14 @@ function makeAPI(opts = {}) {
       requestCount: async () => ({ data: (opts.bandRequests || []).length, error: null }),
       answerRequest: async (r, y) => { log.push("answerBandRequest:" + r + ":" + y); return opts.answerBandFails ? err(opts.answerBandFails) : { data: true, error: null }; },
       media: async () => ({ data: [], error: null }),
+      /*  Band invitations. A band is exclusive only if somebody
+          already inside it has to ask you in, so every one of
+          these goes to the server and none of it is kept here. */
+      invite: async (b, who) => { log.push("invite:" + b + ":" + who); return opts.inviteFails ? err(opts.inviteFails) : { data: true, error: null }; },
+      invites: async () => ({ data: opts.bandInvites || [], error: null }),
+      inviteCount: async () => ({ data: (opts.bandInvites || []).length, error: null }),
+      answerInvite: async (inv, yes) => { log.push("answerInvite:" + inv + ":" + yes); return opts.answerInviteFails ? err(opts.answerInviteFails) : { data: true, error: null }; },
+      withdrawInvite: async (inv) => { log.push("withdrawInvite:" + inv); return { data: true, error: null }; },
     },
     clips: {
       send: async (c, blob, meta) => { log.push("sendClip:" + c); return opts.clipFails ? err(opts.clipFails) : { data: { id: "m1" }, error: null }; },

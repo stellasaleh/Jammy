@@ -590,6 +590,37 @@
     answerRequest: (requestId, yes) =>
       call(() => sb.rpc("answer_band_request", { req: requestId, yes: !!yes })),
 
+    /*  INVITING SOMEBODY IN — the other direction.
+        
+        Asking to join has existed since 17_gigs.sql: you ask, a
+        member says yes. That stops anybody walking into a band
+        uninvited. What was missing is the band reaching OUT, which
+        is the half that makes a band feel like yours — you add the
+        people you actually play with, rather than waiting for them
+        to find you and ask.
+
+        29_band_invites.sql has had all five of these since it was
+        written. Nothing in the app ever called them. */
+    invite: (bandId, userId, instruments, role, note) =>
+      call(() =>
+        sb.rpc("invite_to_band", {
+          b: bandId,
+          who: userId,
+          p_instruments: instruments || [],
+          p_role: role || null,
+          p_note: note || null,
+        })),
+
+    /* invitations waiting for YOU */
+    invites: () => call(() => sb.rpc("my_band_invites")),
+    inviteCount: () => call(() => sb.rpc("my_band_invite_count")),
+    answerInvite: (inviteId, yes) =>
+      call(() => sb.rpc("answer_band_invite", { inv: inviteId, yes: !!yes })),
+
+    /* taking one back, by whoever sent it */
+    withdrawInvite: (inviteId) =>
+      call(() => sb.rpc("withdraw_band_invite", { inv: inviteId })),
+
     media: (bandId) =>
       call(() =>
         sb.from("band_media").select("*").eq("band_id", bandId)

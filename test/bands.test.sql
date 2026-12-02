@@ -108,3 +108,79 @@ select t('and the band is not left without an admin',
 select leave_band((select id from bands limit 1));
 select t('the last member out removes the band', (select count(*)=0 from bands));
 reset role;
+
+-- ------------------------------------------------------------
+--  Inviting somebody in (29_band_invites.sql)
+--
+--  Stella: "make it possible for people to invite other people to
+--  bands so that bands are exclusive, and not anyone can just say
+--  that they are in a band."
+--
+--  Asking to join was already gated — 17_gigs.sql made join_band()
+--  file a request instead of adding you. The missing half was the
+--  band reaching OUT, and these functions had existed since they
+--  were written with nothing in the app ever calling them.
+-- ------------------------------------------------------------
+\echo '-- band invites --'
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000001';
+select 'inv band: '||create_band('Invite Test Band','Boston','{Indie}','us') as z \gset
+
+select t('a member can invite somebody',
+  invite_to_band((select id from bands where name='Invite Test Band'),
+                 '11110000-0000-0000-0000-000000000002') = 'sent');
+
+--  the invitation belongs to the person invited, not to anyone else
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000003';
+select t('and nobody else can see it',
+  not exists (select 1 from my_band_invites()
+               where band_name = 'Invite Test Band'));
+
+--  a stranger cannot invite to a band they are not in. This is the
+--  whole point: without it, "invite" is just "join" with extra steps.
+do $$
+begin
+  perform invite_to_band((select id from bands where name='Invite Test Band'),
+                         '11110000-0000-0000-0000-000000000004');
+  perform t('a stranger cannot invite people to your band', false,
+            'somebody outside the band sent an invitation to it');
+exception when others then
+  perform t('a stranger cannot invite people to your band', true);
+end $$;
+
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000002';
+select t('the person invited sees it, and who sent it',
+  exists (select 1 from my_band_invites()
+           where band_name = 'Invite Test Band' and inviter_name is not null));
+
+select t('and the count agrees with the list',
+  my_band_invite_count() = (select count(*) from my_band_invites()));
+
+select t('saying yes puts them in the band',
+  answer_band_invite((select invite_id from my_band_invites()
+                       where band_name='Invite Test Band' limit 1), true));
+
+select t('really in it',
+  exists (select 1 from band_members bm join bands b on b.id = bm.band_id
+           where b.name = 'Invite Test Band'
+             and bm.user_id = '11110000-0000-0000-0000-000000000002'));
+
+select t('and the invitation is no longer waiting',
+  not exists (select 1 from my_band_invites() where band_name='Invite Test Band'));
+
+--  saying no leaves you out of the band, which is the answer that
+--  actually needs to work: an invitation you cannot refuse is a
+--  conscription.
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000001';
+select t('inviting a second person',
+  invite_to_band((select id from bands where name='Invite Test Band'),
+                 '11110000-0000-0000-0000-000000000003') = 'sent');
+
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000003';
+select t('saying no is allowed',
+  answer_band_invite((select invite_id from my_band_invites()
+                       where band_name='Invite Test Band' limit 1), false) = false);
+
+select t('and leaves you out of the band',
+  not exists (select 1 from band_members bm join bands b on b.id = bm.band_id
+           where b.name = 'Invite Test Band'
+             and bm.user_id = '11110000-0000-0000-0000-000000000003'));

@@ -360,6 +360,158 @@ const overlaps = (a, b, slack = 2) =>
        "the name used to sit on top of the logo and cover it: " + JSON.stringify(hit));
   }
 
+  /* ------------------------------------------------------------
+     THE DISCOVER RINGS
+
+     Stella: "make the Discover section look prettier and, overall,
+     just the aesthetics to look prettier, less clunky. Right now,
+     the Discover ring is kind of ugly."
+
+     It was, and every reason was geometry nobody had measured:
+
+       - the rings were thin dashed outlines, so the screen read as
+         an unfinished technical drawing
+       - the distance labels were all pinned to the same vertical
+         line above the circles, so "100mi" and "30mi" printed on
+         top of each other
+       - people were 4px dots, and their names, drawn only for the
+         better matches, overlapped each other
+       - a three-item colour legend sat underneath asking you to
+         decode which dot meant what
+
+     These checks measure the new one. Six people are seeded close
+     together on purpose — a clump is what broke the old layout.
+     ------------------------------------------------------------ */
+  console.log("\n22. THE DISCOVER RINGS ARE NOT A WIREFRAME");
+  await page.evaluate(() => {
+    go("disc");
+    /*  With no server behind the page LIVEPOOL is empty, so the six
+        people are built from a demo profile — the real shape the
+        app draws from — and pushed into whichever pool is live. */
+    const base = POOL()[0] || ARTISTS[0];
+    const into = (typeof LIVE !== "undefined" && LIVE) ? LIVEPOOL : ARTISTS;
+    [["z1","Theo Marsh",42.378,-71.11],["z2","Rosa Kim",42.391,-71.10],
+     ["z3","Dev Patel",42.252,-71.00],["z4","Ana Luz",42.337,-71.21],
+     ["z5","Jon Pike",41.820,-71.41],["z6","Mira Vance",42.362,-71.06]]
+      .forEach(([id,name,lat,lng]) => {
+        into.push(Object.assign({}, base,
+          { id, name, lat, lng, photo:null, photo_path:null }));
+      });
+    S.filters.view = "radar";
+    S.filters.radius = 0;          /* any distance, so nobody is filtered out */
+    S.seen = {};
+    save();
+    refreshDiscover();
+  });
+  await page.waitForTimeout(500);
+
+  const radar = await page.evaluate(() => {
+    const wrap = document.querySelector(".rwrap");
+    if (!wrap) return { missing: true };
+    const svg = wrap.querySelector("svg");
+    const r = (e) => { const b = e.getBoundingClientRect();
+      return { left:b.left, right:b.right, top:b.top, bottom:b.bottom, w:b.width, h:b.height }; };
+    return {
+      dashed: svg.innerHTML.includes("stroke-dasharray"),
+      mono: /JetBrains|monospace/.test(svg.innerHTML),
+      legend: !!document.querySelector(".rleg"),
+      labels: [...svg.querySelectorAll("text")]
+        .filter(t => /mi$/.test(t.textContent.trim()))
+        .map(t => ({ txt: t.textContent.trim(), ...r(t) })),
+      pins: [...wrap.querySelectorAll(".rdot")].map(d => ({
+        id: d.dataset.id,
+        hasFace: !!d.querySelector(".av svg, .av img"),
+        /*  Measure the FACE, not the whole pin. The pin's box takes
+            its width from the name plate underneath, so a pin whose
+            picture had shrunk back to a dot still measured wide
+            enough to tap — and the check passed with the bug in. */
+        face: (() => { const a = d.querySelector(".av"); return a ? r(a) : null })(),
+        box: r(d) })),
+      youLabel: (() => { const t = [...svg.querySelectorAll("text")]
+        .find(t => t.textContent.trim() === "you"); return t ? r(t) : null })(),
+      wrap: r(wrap),
+    };
+  });
+
+  ok(!radar.missing, "the rings view draws");
+  ok(!radar.missing && !radar.dashed,
+     "no dashed wireframe circles",
+     "the rings were dashed outlines, which is what made it read as a diagram");
+  ok(!radar.missing && !radar.mono,
+     "and no monospace numerals in it");
+  ok(!radar.missing && !radar.legend,
+     "and no colour legend to decode underneath");
+
+  let labelClash = null;
+  if (!radar.missing) {
+    for (let i = 0; i < radar.labels.length; i++)
+      for (let j = i + 1; j < radar.labels.length; j++)
+        if (overlaps(radar.labels[i], radar.labels[j]))
+          labelClash = radar.labels[i].txt + " on " + radar.labels[j].txt;
+  }
+  ok(!radar.missing && radar.labels.length > 0, "the distance labels are drawn",
+     JSON.stringify(radar.labels.map(l => l.txt)));
+  ok(!labelClash, "and no two distance labels sit on top of each other",
+     "100mi used to print on top of 30mi: " + labelClash);
+
+  /*  And again with EVERYBODY NEARBY, which is the case that
+      actually produced the collision and the case Stella is in:
+      twelve testers in one city. With nobody far away the outer
+      rings have nothing to spread them apart, 30mi and 100mi land
+      a few pixels from each other, and their labels print on top
+      of one another. A pool that happens to contain somebody in
+      Providence hides the whole bug. */
+  const nearLabels = await page.evaluate(() => {
+    const into = (typeof LIVE !== "undefined" && LIVE) ? LIVEPOOL : ARTISTS;
+    for (let i = into.length - 1; i >= 0; i--)
+      if (into[i].id === "z5") into.splice(i, 1);     /* the one far away */
+    refreshDiscover();
+    const svg = document.querySelector(".rwrap svg");
+    const r = (e) => { const b = e.getBoundingClientRect();
+      return { left:b.left, right:b.right, top:b.top, bottom:b.bottom }; };
+    return [...svg.querySelectorAll("text")]
+      .filter(t => /mi$/.test(t.textContent.trim()))
+      .map(t => ({ txt: t.textContent.trim(), ...r(t) }));
+  });
+  let nearClash = null;
+  for (let i = 0; i < nearLabels.length; i++)
+    for (let j = i + 1; j < nearLabels.length; j++)
+      if (overlaps(nearLabels[i], nearLabels[j]))
+        nearClash = nearLabels[i].txt + " on " + nearLabels[j].txt;
+  ok(nearLabels.length > 0 && !nearClash,
+     "including when everyone is in the same city",
+     "with nobody far away the outer rings bunch up: " + nearClash +
+     " — labels drawn " + JSON.stringify(nearLabels.map(l => l.txt)));
+
+  ok(!radar.missing && radar.pins.length >= 5,
+     "everybody in range gets a pin (" + (radar.pins || []).length + ")");
+  ok(!radar.missing && radar.pins.every(p => p.hasFace),
+     "and each pin is a face, not a dot",
+     "a 4px dot is not a person, and you could not tell who was who");
+  ok(!radar.missing && radar.pins.every(p => p.face && p.face.w >= 24 && p.face.h >= 24),
+     "and the face itself is big enough to see and to tap",
+     "they used to be 4px dots: " +
+       JSON.stringify((radar.pins || []).map(p => p.face && Math.round(p.face.w))));
+
+  let pinClash = null;
+  if (!radar.missing) {
+    for (let i = 0; i < radar.pins.length; i++)
+      for (let j = i + 1; j < radar.pins.length; j++)
+        if (overlaps(radar.pins[i].box, radar.pins[j].box, 4))
+          pinClash = radar.pins[i].id + " on " + radar.pins[j].id;
+  }
+  ok(!pinClash, "and no two people are drawn on top of each other",
+     "six people a few streets apart used to land on the same pixel: " + pinClash);
+
+  ok(!radar.missing && radar.youLabel &&
+     radar.pins.every(p => !overlaps(p.box, radar.youLabel, 2)),
+     'and nobody is standing on the "you" marker');
+
+  ok(!radar.missing && radar.pins.every(p =>
+       p.box.left >= radar.wrap.left - 24 && p.box.right <= radar.wrap.right + 24),
+     "and everybody is inside the picture",
+     "somebody far away used to be drawn off the edge of it");
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close();
   srv.close();

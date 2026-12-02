@@ -53,6 +53,10 @@ const bad = m => Promise.resolve({ data: null, error: { message: m } });
 const maybe = (name, d) => window.__fail[name] ? bad(window.__fail[name]) : ok(d);
 
 const POP = ${POPULATED};
+const invites = [{ invite_id:"inv1", band_id:"b1", band_name:"The Lantern Wires",
+  band_city:"Boston", avatar_path:null, invited_by_name:"Mira Vance",
+  instruments:["Guitar"], role:"Guitar", note:"Come play with us",
+  created_at:new Date().toISOString() }];
 
 const me = { id:"u1", display_name:"Alex Moreno", handle:"alexmoreno", city:"Boston",
   bio:"", instruments:["Guitar"], genres:["Indie"], looking_for:"Form a band",
@@ -144,6 +148,15 @@ window.__api = {
            gigsNearMe: () => { log("gigsNearMe"); return maybe("gigs", POP ? gigs : []); },
            page: () => ok([]), askToJoin: () => ok("sent"),
            requests: () => ok([]), requestCount: () => ok(0),
+           /*  Band invitations. A brand-new person on an empty Jammy
+               has none, which is exactly the state this file exists
+               to look at: the screen must say so rather than show
+               an empty box with a heading over it. */
+           invite: (b,who) => { log("band.invite:"+who); return maybe("invite", true); },
+           invites: () => ok(POP ? invites : []),
+           inviteCount: () => ok(POP ? invites.length : 0),
+           answerInvite: (inv,yes) => { log("band.answerInvite:"+yes); return maybe("answerInvite", true); },
+           withdrawInvite: (inv) => { log("band.withdrawInvite"); return ok(true); },
            answerRequest: () => ok(true), removeMember: () => ok(true),
            media: () => ok([]) },
   clips: { send: (c,b,m) => { log("sendClip"); return maybe("clip", { id:"m1" }); },

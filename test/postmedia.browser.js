@@ -87,9 +87,23 @@ window.__api={
           join:()=>ok(true), leave:()=>ok(true), addEvent:()=>ok("e1"), cancelEvent:()=>ok(true),
           schedule_mine:()=>ok([]), gigsNearMe:()=>ok([]), page:()=>ok([]), askToJoin:()=>ok("s"),
           requests:()=>ok([]), requestCount:()=>ok(0), answerRequest:()=>ok(true),
-          removeMember:()=>ok(true), media:()=>ok([]), invites:()=>ok([]), inviteCount:()=>ok(0) },
+          removeMember:()=>ok(true), media:()=>ok([]),
+          /*  The invite side. 29_band_invites.sql wrote these and
+              nothing in the app ever called them, so a band could be
+              asked to join but could never ask anybody. */
+          invite:(b,who,inst,role,note)=>{ window.__sent.invite={band:b,who:who,note:note};
+            window.__calls.push("invite:"+b+":"+who); return ok("invited"); },
+          invites:()=>ok(window.__invites||[]),
+          inviteCount:()=>ok((window.__invites||[]).length),
+          answerInvite:(id,yes)=>{ window.__sent.answer={id:id,yes:yes};
+            window.__calls.push("answerInvite:"+id+":"+yes);
+            window.__invites=[]; return ok(true); },
+          withdrawInvite:()=>ok(true) },
   clips:{ send:()=>ok({id:"m1"}), url:p=>ok({signedUrl:"/_m/"+p}) },
-  find:{ people:()=>ok([]), bands:()=>ok([]) },
+  find:{ people:(q)=>{ window.__calls.push("search:"+q);
+           return ok([{id:"u9",display_name:"Hasan Oro",handle:"hasan",city:"Boston",
+             instruments:["Bass"],genres:["Jazz"],looking_for:"",bio:"",photo_path:null}]); },
+         bands:()=>ok([]) },
   radio:{ chart:()=>ok([]), logPlay:()=>ok(null), upload:()=>ok({id:"t9"}),
           url:p=>p?"/_m/"+p:null, mine:()=>ok([]), of:()=>ok([]), removeTrack:()=>ok(true) },
   account:{ export:()=>ok({}), remove:()=>ok({}) },
@@ -400,6 +414,46 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
        "WITH the photo on it",
        "p_media_path = " + JSON.stringify(sent.post && sent.post.p_media_path) +
        " — the band post went up without the picture");
+
+    /*  AND IT COMES BACK.
+
+        Everything above only watches what LEAVES the phone. Stella:
+        "when she posted it as Flamingos Band, it disappeared" — so
+        the half that matters is the round trip. The row is fed back
+        exactly as feed_page() returns one for a band post, and the
+        card has to survive being drawn from it. */
+    await page.evaluate(() => {
+      window.__feed = [{ id: "fb1", author_id: "u1", body: "come to our gig",
+        tag: "note", track_id: null, media_path: "u1/posts/abc.jpg", fields: {},
+        created_at: new Date().toISOString(), like_count: 0, comment_count: 0,
+        author_name: "Sophia Saleh", author_handle: "sophia", author_city: "Boston",
+        author_photo: null, liked_by_me: false, mine: true,
+        band_id: "b1", band_name: "The Flamingos", band_avatar: null,
+        edited_at: null }];
+      feedCursor = null; feedEnd = false; LIVEPOSTS = [];
+      return loadFeed();
+    });
+    await page.waitForTimeout(800);
+
+    const back = await page.evaluate(() => {
+      const card = document.querySelector("#feed .post");
+      if (!card) return { card: false, feedText: (document.querySelector("#feed")||{}).textContent || "" };
+      const img = card.querySelector(".pmedia img");
+      return { card: true,
+               says: card.textContent.slice(0, 80),
+               band: /Flamingos/.test(card.textContent),
+               img: !!img,
+               src: img ? img.getAttribute("src") : null,
+               loaded: img ? (img.complete && img.naturalWidth > 0) : false };
+    });
+    ok(back.card, "the band's post is in the feed when it comes back",
+       "nothing rendered — feed reads: " + (back.feedText || "").slice(0, 100));
+    ok(back.band, "under the band's name", "card says: " + back.says);
+    ok(back.img, "and it still has the photo on it",
+       "the card drew with no picture — this is what Sophia saw");
+    ok(back.src === "/_m/u1/posts/abc.jpg",
+       "pointed at the stored file", "src was " + back.src);
+    ok(back.loaded === true, "and the picture loads");
   }
 
   /* ---------------------------------------------------------- */
@@ -473,6 +527,97 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
        "nobody is told their photo could not be read",
        "toast: " + out.toast);
     ok(!out.sheetOpen, "and the composer closes, because it worked");
+  }
+
+  /* ---------------------------------------------------------- */
+  console.log("\n8. INVITING SOMEBODY TO A BAND");
+  {
+    /*  Stella: "make it possible for people to invite other people
+        to bands so that bands are exclusive, and not anyone can
+        just say that they are in a band."
+
+        Asking to join was already gated — 17_gigs.sql made
+        join_band() file a request instead of adding you — so nobody
+        could walk in uninvited. The missing half was the band
+        reaching OUT. 29_band_invites.sql had the whole server side
+        and NOTHING in the app called any of it. */
+    await page.evaluate(() => {
+      document.querySelector("#sheet").classList.remove("on");
+      window.__sent = {}; window.__calls.length = 0;
+      BANDBY.b1 = { id: "b1", name: "The Flamingos", avatar_path: null, city: "Boston" };
+      openBandInvite(BANDBY.b1);
+    });
+    await page.waitForTimeout(300);
+
+    ok(await page.locator("#bi-q").count() > 0, "the invite sheet opens");
+    ok(await page.evaluate(() => document.querySelector("#bi-go").disabled),
+       "and will not send until somebody is picked");
+
+    await page.fill("#bi-q", "has");
+    await page.waitForFunction(
+      () => document.querySelectorAll("#bi-list .crow").length > 0,
+      null, { timeout: 4000 }).catch(() => {});
+    ok(await page.locator("#bi-list .crow").count() > 0,
+       "searching finds people",
+       "nobody came back from search_people");
+
+    await page.click("#bi-list .crow");
+    await page.waitForTimeout(150);
+    ok(!(await page.evaluate(() => document.querySelector("#bi-go").disabled)),
+       "picking one arms the button");
+
+    await page.fill("#bi-note", "Thursdays at mine");
+    await page.click("#bi-go");
+    await page.waitForTimeout(500);
+
+    const inv = await page.evaluate(() => window.__sent.invite || null);
+    ok(!!inv, "the invitation is sent to the server",
+       "nothing was sent");
+    ok(inv && inv.band === "b1" && inv.who === "u9",
+       "naming the band and the person",
+       JSON.stringify(inv));
+    ok(inv && inv.note === "Thursdays at mine", "with the line they wrote");
+    ok(!(await page.evaluate(() => document.querySelector("#sheet").classList.contains("on"))),
+       "and the sheet closes");
+  }
+
+  console.log("\n9. AND AN INVITATION YOU RECEIVE");
+  {
+    /*  An invitation is somebody asking for your time. It belongs
+        where you go when you are thinking about bands, it has to say
+        who asked, and saying no has to be as easy as saying yes. */
+    await page.evaluate(() => {
+      window.__invites = [{ invite_id: "iv1", band_id: "b1", band_name: "The Flamingos",
+        band_avatar: null, band_city: "Boston", invited_by: "u5",
+        inviter_name: "Sophia Saleh", instruments: [], role_label: null,
+        note: "Thursdays at mine", created_at: new Date().toISOString() }];
+      window.__sent = {};
+      openBandList();
+    });
+    await page.waitForTimeout(600);
+
+    const box = await page.evaluate(() => {
+      const h = document.querySelector("#bl-invites");
+      return { there: !!h, text: h ? h.textContent : "",
+               join: !!(h && h.querySelector("[data-yes]")),
+               no: !!(h && h.querySelector("[data-no]")) };
+    });
+    ok(box.there && /Flamingos/.test(box.text),
+       "the invitation shows on the Bands screen",
+       "invites box: " + (box.text || "(empty)").slice(0, 80));
+    ok(/Sophia/.test(box.text), "saying who invited you");
+    ok(/Thursdays at mine/.test(box.text), "and what they said");
+    ok(box.join && box.no, "with both answers one tap away");
+
+    await page.click("#bl-invites [data-yes]");
+    await page.waitForTimeout(600);
+    const ans = await page.evaluate(() => window.__sent.answer || null);
+    ok(ans && ans.id === "iv1" && ans.yes === true,
+       "Join answers the server",
+       JSON.stringify(ans));
+    ok(await page.evaluate(() =>
+         !document.querySelector("#bl-invites [data-yes]")),
+       "and the invitation clears once answered");
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

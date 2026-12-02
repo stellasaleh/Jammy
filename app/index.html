@@ -144,6 +144,9 @@ nav button.on{color:var(--mag)}
 
 nav .nb{position:absolute;top:4px;right:calc(50% - 20px);background:var(--mag);color:#fff;font-size:9.5px;font-weight:700;
   min-width:16px;height:16px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
+/*  `hidden` loses to `display:grid` above, which is why a red 0 sat on
+    the Chats tab in every screenshot even with an empty inbox. */
+nav .nb[hidden]{display:none}
 
 /* ---------- mini player ---------- */
 #mini{flex:none;display:none;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);
@@ -222,6 +225,7 @@ nav .nb{position:absolute;top:4px;right:calc(50% - 20px);background:var(--mag);c
 
 /* ---------- feed ---------- */
 .stories{display:flex;gap:12px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}
+.stories[hidden]{display:none}   /* `hidden` loses to display:flex above */
 .stories::-webkit-scrollbar{display:none}
 .story{flex:none;width:62px;text-align:center}
 .story .ring{width:58px;height:58px;border-radius:50%;padding:2px;background:var(--ombre)}
@@ -674,16 +678,29 @@ button.bavbig,button.avbig{cursor:pointer}
 .radar.on{display:block}
 .rwrap{position:relative;width:100%;max-width:340px;margin:4px auto 0}
 .rwrap svg{width:100%;display:block;overflow:visible}
-.rdot{cursor:pointer}
-.rleg{display:flex;gap:12px;justify-content:center;margin-top:6px;font-size:10.5px;color:var(--dim);flex-wrap:wrap}
-.rleg b{color:var(--text);font-weight:600}
+/*  A person on the map. Positioned over the rings rather than
+    drawn inside them, so it is a real button with a real face. */
+.rdot{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;
+  align-items:center;gap:3px;cursor:pointer;background:none;border:0;padding:0;
+  transition:transform .14s ease}
+.rdot:active{transform:translate(-50%,-50%) scale(.94)}
+.rdot .av{width:42px;height:42px;border-radius:50%;overflow:hidden;display:block;
+  box-shadow:0 0 0 2.5px var(--mag),0 0 0 5px var(--bg),0 3px 10px rgba(0,0,0,.26)}
+.rdot.wants .av{box-shadow:0 0 0 2.5px var(--amber),0 0 0 5px var(--bg),0 3px 10px rgba(0,0,0,.26)}
+.rdot .av svg,.rdot .av img{width:100%;height:100%;display:block;object-fit:cover}
+.rdot .nm{font-size:10.5px;font-weight:700;color:var(--text);white-space:nowrap;
+  background:var(--bg);border-radius:6px;padding:1px 5px;max-width:84px;overflow:hidden;
+  text-overflow:ellipsis}
+/*  Out of range: still there, still a face, just quiet. */
+.rdot.far .av{width:28px;height:28px;opacity:.45;
+  box-shadow:0 0 0 2px var(--line),0 0 0 4px var(--bg)}
 .rlist{margin-top:14px}
-.rrow{display:flex;align-items:center;gap:11px;padding:9px 0;border-top:1px solid var(--line);width:100%;text-align:left}
+.rrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);width:100%;text-align:left}
 .rrow .av{width:38px;height:38px}
 .rrow .t{flex:1;min-width:0}
 .rrow .t b{display:block;font-size:14px}
 .rrow .t span{display:block;font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rrow .d{font-size:11px;font-family:"JetBrains Mono",monospace;color:var(--amber);flex:none;text-align:right}
+.rrow .d{font-size:11px;color:var(--dim);flex:none;text-align:right;line-height:1.35}
 .rrow .d b{display:block;color:var(--text);font-size:12.5px}
 
 /* filter sheet */
@@ -1994,7 +2011,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-11-30b";
+const BUILD="2026-12-02a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2822,9 +2839,16 @@ async function loadFeed(more){
 }
 function renderStories(){
   const c=$("#stories");c.innerHTML="";
+  /*  The rail is for other people's faces. On its own, one circle
+      labelled "Your post" hanging above an empty feed just looks
+      like something failed to load — and the + button already
+      posts. So it only appears once there is somebody in it. */
+  const others=allStories().filter(x=>!isBlocked(x.id));
+  c.hidden=!others.length;
+  if(!others.length)return;
   const meS=el("div","story",`<div class="ring" style="background:var(--surface2)"><div class="av">${meAvatar()}</div></div><span>Your post</span>`);
   meS.onclick=()=>openComposer();c.appendChild(meS);
-  allStories().filter(x=>!isBlocked(x.id)).forEach(s=>{
+  others.forEach(s=>{
     const p=A(s.id);
     const d=el("div","story"+(s.live?" live":""),
       `<div class="ring"><div class="av">${avatarOf(p)}</div></div>${s.live?`<span class="lv">${esc(s.txt||"LIVE")}</span>`:""}<span>${esc(p.name.split(" ")[0])}</span>`);
@@ -3101,6 +3125,13 @@ function adEl(ad){
 }
 const FEED_PAGE=12;
 let feedShown=FEED_PAGE, feedTab="all";
+/*  Each tab needs its own sentence. Dropping the tab's own label into
+    "No ___ posts yet" produced "No all posts yet" and "No looking for
+    posts yet", which is the first thing a new person reads. */
+const EMPTY_FEED={all:"Nothing posted yet",mine:"You haven't posted yet",
+  looking:"Nobody is looking for anyone yet",show:"No gigs posted yet",
+  track:"No tracks posted yet",gear:"No gear for sale yet",
+  space:"No practice spaces yet",saved:"You haven't saved anything yet"};
 const FEED_TABS=[["all","All"],["mine","Yours"],["looking","Looking for"],["show","Gigs"],
                  ["track","Tracks"],["gear","Gear"],["space","Spaces"],["saved","Saved"]];
 function feedFiltered(){
@@ -3142,7 +3173,7 @@ function renderFeed(){
       ? `<h3>You haven't posted yet</h3><p>Tap the + button. Looking for a drummer is the most answered kind of post there is.</p>`
       : feedTab==="saved"
       ? `<h3>Nothing saved yet</h3><p>Tap the bookmark on any post to keep it here.</p>`
-      : `<h3>No ${esc((FEED_TABS.find(t=>t[0]===feedTab)||[])[1]||"").toLowerCase()} posts yet</h3><p>Be the first — tap the + button.</p>`));
+      : `<h3>${esc(EMPTY_FEED[feedTab]||"Nothing here yet")}</h3><p>Be the first — tap the + button.</p>`));
     renderStories();return;
   }
   let adi=0;
@@ -4114,7 +4145,7 @@ function dcard(a,layer){
       recording, and the player simply is not drawn for them. */
   const tr=(a.tracks&&a.tracks[0])||null,uid=tr?trackUid(tr,a):"",o=overlap(a);
   const c=el("div","dcard"+(layer?" s"+layer:""));c.dataset.id=a.id;
-  c.innerHTML=`<div class="hero">${art(hash(a.id),initials(a.name),{size:170})}
+  c.innerHTML=`<div class="hero">${art(hash(a.id),initials(a.name),{size:108})}
       <div class="badge-dist">${isRemoteMatch(a)?"Remote · "+esc(a.city)+" · "+distLabel(o.mi):(o.mi===null?esc(a.city):distLabel(o.mi)+" · "+esc(a.city))}</div>
       <div class="mscore"><i></i>${o.score}% fit</div>
       <div class="stamp y">CONNECT</div><div class="stamp n">SKIP</div></div>
@@ -4253,43 +4284,153 @@ $("#d-yes").onclick=()=>{const q=queue();if(q[0])swipe(q[0],"yes")};
 $("#d-hear").onclick=()=>{const q=queue();if(q[0])play(q[0].tracks[0],q[0])};
 
 /* ---------- distance rings ---------- */
+/*  Stella: "the Discover ring is kind of ugly."
+
+    It was. Thin dashed grey circles read as a wireframe somebody
+    forgot to finish, the "100mi" and "30mi" labels collided at the
+    top because they were both pinned to the same vertical line,
+    everybody landed in a clump near the middle with two thirds of
+    the circle empty, names overlapped each other, and a three-item
+    legend underneath asked you to decode a colour key.
+
+    What it is now:
+
+      - soft filled bands instead of dashed outlines, warm near the
+        middle and fading out, so distance reads as depth rather
+        than as a technical drawing
+      - only the rings that are actually in range, so no label ever
+        sits on top of another
+      - FACES instead of dots. This is a screen for finding people;
+        a 4px circle is not a person. Fit is shown by the ring
+        around the face rather than by a colour you have to look up
+      - names pushed apart when two people land close together
+      - no legend, because nothing needs decoding any more  */
 function renderRadar(){
   const host=$("#radar");host.innerHTML="";
-  const f=S.filters,R=150,cx=170,cy=170;
+  const f=S.filters,R=148,cx=170,cy=172;
   const all=POOL().filter(a=>!S.seen[a.id]).map(a=>({a,o:overlap(a)}));
   const maxRing=f.radius>0?f.radius:Math.max(30,...all.map(x=>x.o.mi));
   const scale=mi=>{const t=Math.log10(1+mi)/Math.log10(1+maxRing*1.25);return Math.min(1,t)*R};
-  const ringsToDraw=(f.radius>0?[3,7,15,30,100].filter(r=>r<=Math.max(f.radius,3)):[3,7,15,30,100]);
-  let svg=`<svg viewBox="0 0 340 352" role="img" aria-label="Musicians by distance from you">`;
+
+  /*  Only rings that fit, and never two labels within 14px of each
+      other — that is what put "100mi" on top of "30mi". */
+  let ringsToDraw=(f.radius>0?[3,7,15,30,100].filter(r=>r<=Math.max(f.radius,3)):[3,7,15,30,100])
+    .filter(r=>scale(r)>18);
+  /*  A label is about 34px wide, so two rings 14px apart still
+      print their labels on top of each other — which is how "100mi"
+      ended up sitting on "30mi". The gap has to clear the WORDS,
+      not the lines, and three readable rings beat five unreadable
+      ones. */
+  const kept=[];
+  ringsToDraw.slice().reverse().forEach(r=>{
+    if(!kept.length||Math.abs(scale(kept[kept.length-1])-scale(r))>38)kept.push(r);
+  });
+  ringsToDraw=kept.reverse();
+  const labelSpots=[];
+
+  let svg=`<svg viewBox="0 0 340 348" role="img" aria-label="Musicians by distance from you">
+    <defs>
+      <radialGradient id="rgfade" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="var(--mag)" stop-opacity=".13"/>
+        <stop offset="55%" stop-color="var(--mag)" stop-opacity=".05"/>
+        <stop offset="100%" stop-color="var(--mag)" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#rgfade)"/>`;
+
   ringsToDraw.forEach(r=>{
     const rr=scale(r),sel=f.radius===r;
     svg+=`<circle cx="${cx}" cy="${cy}" r="${rr.toFixed(1)}" fill="none"
-      stroke="${sel?"var(--mag)":"var(--line)"}" stroke-width="${sel?1.6:1}" ${sel?"":'stroke-dasharray="3 4"'}/>`;
-    svg+=`<text x="${cx}" y="${(cy-rr-4).toFixed(1)}" text-anchor="middle" font-size="8.5"
-      fill="${sel?"var(--mag)":"var(--dim)"}" font-family="JetBrains Mono,monospace">${r}mi</text>`;
+      stroke="${sel?"var(--mag)":"var(--line)"}" stroke-width="${sel?1.6:1}" opacity="${sel?1:.8}"/>`;
+    /*  Labels run out to the left along one line, each sitting on
+        its own ring. On the diagonal they were readable until
+        somebody's face landed on one; on this line they are
+        readable always, because the spot each one occupies is
+        handed to the placement below as ground already taken. */
+    const lx=cx-rr, ly=cy;
+    labelSpots.push({x:lx,y:ly});
+    svg+=`<g opacity="${sel?1:.75}">
+      <rect x="${(lx-17).toFixed(1)}" y="${(ly-8).toFixed(1)}" width="34" height="15" rx="7.5"
+        fill="var(--bg)"/>
+      <text x="${lx.toFixed(1)}" y="${(ly+3).toFixed(1)}" text-anchor="middle" font-size="9.5"
+        font-weight="600" fill="${sel?"var(--mag)":"var(--dim)"}">${r} mi</text></g>`;
   });
-  svg+=`<circle cx="${cx}" cy="${cy}" r="5" fill="var(--text)"/>
-        <text x="${cx}" y="${cy+18}" text-anchor="middle" font-size="9" fill="var(--dim)">you</text>`;
-  const shown=[];
+
+  /* you, at the centre */
+  svg+=`<circle cx="${cx}" cy="${cy}" r="7" fill="var(--mag)"/>
+        <circle cx="${cx}" cy="${cy}" r="12" fill="none" stroke="var(--mag)" stroke-width="1.5" opacity=".3"/>
+        <text x="${cx}" y="${cy+26}" text-anchor="middle" font-size="10" font-weight="600"
+          fill="var(--dim)">you</text>`;
+
+  /*  The people.
+
+      Faces, not dots. This is a screen for finding musicians, and a
+      4px circle is not a person — you could not tell who was who
+      without reading a legend, which is exactly what made the old
+      one feel like a diagram instead of a place to look at people.
+
+      They are real elements positioned over the drawing rather than
+      shapes inside it, so each one is a proper tap target with the
+      same avatar (and the same broken-photo fallback) used
+      everywhere else in the app. */
+  /*  "you" and its label are occupied ground: seed them so nobody
+      is placed on top of the one marker that has to stay readable. */
+  const shown=[],placed=[{x:cx,y:cy},{x:cx,y:cy+24}].concat(labelSpots),pins=[];
   all.forEach(({a,o})=>{
     const ok=passes(a);
     const ang=toRad(bearing(myLoc(),{lat:a.lat,lng:a.lng})-90);
-    const rr=scale(o.mi);
-    const x=cx+Math.cos(ang)*rr,y=cy+Math.sin(ang)*rr;
-    const size=ok?(4+o.score/22):3.2;
-    const fill=ok?(o.theyNeedMe.length?"var(--amber)":"var(--mag)"):"var(--surface2)";
-    svg+=`<g class="rdot" data-id="${a.id}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${size.toFixed(1)}"
-      fill="${fill}" ${ok?"":'stroke="var(--line)"'}/>`;
-    if(ok&&o.score>55)svg+=`<text x="${x.toFixed(1)}" y="${(y-size-4).toFixed(1)}" text-anchor="middle" font-size="8"
-      fill="var(--dim)">${esc(a.name.split(" ")[0])}</text>`;
-    svg+=`</g>`;
+    let rr=scale(o.mi);
+    /*  Two people a few streets apart used to land on the same
+        pixel, one hidden under the other. Nudge outward until
+        there is room: the ring still says how far away they are,
+        and one face covering another says nothing at all. */
+    if(rr<42)rr=42;               /* never sit on top of "you" */
+    /*  Four people in the same neighbourhood used to land on the
+        same pixel. Walk AROUND the ring first — a step to one
+        side, then the other, widening — and only move outward once
+        that circle is full. Sliding straight out instead, which is
+        what I tried first, just stacks a clump into a line and
+        tells you they are further away than they are. */
+    /*  A person is not a circle on this screen — it is a face with
+        a name plate under it, taller than it is wide. Testing with
+        a plain radius let the next face sit right on somebody's
+        name, so the test is the box each one really occupies. */
+    const FREE=50,WIDE=50,TALL=62, pos=(r,t)=>({x:cx+Math.cos(t)*r,y:cy+Math.sin(t)*r});
+    const clear=q=>placed.every(w=>Math.abs(w.x-q.x)>=WIDE||Math.abs(w.y-q.y)>=TALL);
+    let spot=null;
+    for(let band=0;band<8&&!spot;band++){
+      const r=rr+band*44, step=Math.min(Math.PI/3,FREE/Math.max(r,1));
+      for(let k=0;k<=Math.ceil(Math.PI/step)&&!spot;k++){
+        for(const sign of (k?[1,-1]:[1])){
+          const q=pos(r,ang+sign*k*step);
+          if(clear(q)){spot=q;break}
+        }
+      }
+    }
+    let {x,y}=spot||pos(rr,ang);
+    const lim=R+12,d=Math.hypot(x-cx,y-cy)||1;
+    if(d>lim){x=cx+(x-cx)/d*lim;y=cy+(y-cy)/d*lim}
+    placed.push({x,y});
+    pins.push({a,o,ok,x,y});
     if(ok)shown.push({a,o});
   });
   svg+=`</svg>`;
   const wrap=el("div","rwrap",svg);
+  pins.forEach(({a,o,ok,x,y})=>{
+    const pin=el("button","rdot"+(ok?"":" far")+(ok&&o.theyNeedMe.length?" wants":""));
+    pin.dataset.id=a.id;
+    pin.style.left=(x/340*100).toFixed(2)+"%";
+    pin.style.top=(y/348*100).toFixed(2)+"%";
+    pin.innerHTML=`<span class="av">${avatarOf(a)}</span>`+
+      (ok?`<span class="nm">${esc((a.name||"").split(" ")[0])}</span>`:"");
+    pin.setAttribute("aria-label",`${a.name}, ${distLabel(o.mi)} away`);
+    wrap.appendChild(pin);
+  });
   host.appendChild(wrap);
-  host.appendChild(el("div","rleg",
-    `<span><b>●</b> fits your filters</span><span style="color:var(--amber)"><b>●</b> needs your instrument</span><span>○ filtered out</span>`));
+
+  /*  The legend is gone. It explained a colour code that the ring
+      around each face now carries on its own, and three lines of
+      key under a picture is the definition of clunky. */
   const list=el("div","rlist");
   list.appendChild(el("div","sechead",`<h2>${shown.length} ${shown.length===1?"match":"matches"}</h2><span class="more">${filterSummary()}</span>`));
   shown.sort((x,y)=>x.o.mi-y.o.mi).forEach(({a,o})=>{
@@ -5374,6 +5515,131 @@ function factRows(p){
   return rows.length
     ? `<div style="font-size:13.5px;color:var(--dim);line-height:1.8;margin-bottom:14px">${rows.join("")}</div>`
     : "";
+}
+
+/*  ============ inviting somebody to a band ============
+
+    Search by name, pick a person, send. The server checks that YOU
+    are in the band (invite_to_band refuses otherwise), that they
+    are not already in it, and that there is not already an invite
+    waiting — so none of those are this screen's job to get right.
+    What this screen owes the person is a clear picture of who they
+    are about to add and an honest answer afterwards. */
+function openBandInvite(band){
+  const sb=$("#sheetbody");
+  let found=[],picked=null,tick=0;
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 style="font-size:22px;margin-bottom:4px">Invite to ${esc(band.name)}</h2>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">They get an invitation and can say no. Nobody is added to a band without agreeing to it.</p>
+    <div class="field"><label>Who?</label>
+      <input id="bi-q" placeholder="Search by name or @handle" autocomplete="off" autocapitalize="none"></div>
+    <div id="bi-list" style="max-height:46vh;overflow:auto;margin-bottom:12px"></div>
+    <div class="field"><label>Add a line (optional)</label>
+      <input id="bi-note" placeholder="e.g. Thursdays at mine, bring the bass" maxlength="140"></div>
+    <button class="btn" id="bi-go" style="width:100%" disabled>Pick somebody first</button>`;
+  $("#sheet").classList.add("on");
+
+  const list=$("#bi-list"),go=$("#bi-go");
+  const paint=()=>{
+    list.innerHTML="";
+    if(!found.length){
+      const q=$("#bi-q").value.trim();
+      list.innerHTML=`<p class="dimtext" style="font-size:13px;padding:8px 2px">${
+        q.length<2?"Type at least two letters."
+          :(SRESULTS.busy?"Looking…":"Nobody by that name on Jammy yet.")}</p>`;
+      return;
+    }
+    found.forEach(p=>{
+      const row=el("button","crow");
+      row.style.cssText="width:100%;text-align:left";
+      row.innerHTML=`<div class="av" style="width:42px;height:42px">${avatarOf(p)}</div>
+        <div class="t"><b>${esc(p.name)}</b><span>${esc([p.handle,p.city].filter(Boolean).join(" · "))}</span></div>
+        ${picked&&picked.id===p.id?'<span class="who me">Picked</span>':""}`;
+      row.onclick=()=>{picked=p;paint();go.disabled=false;go.textContent="Invite "+p.name.split(" ")[0];};
+      list.appendChild(row);
+    });
+  };
+  paint();
+
+  /*  Debounced, with a token, so a slow answer to an old query can
+      never overwrite the results of a newer one — the same guard
+      the main search uses. */
+  $("#bi-q").oninput=()=>{
+    const q=$("#bi-q").value.trim();
+    const mine=++tick;
+    picked=null;go.disabled=true;go.textContent="Pick somebody first";
+    if(q.length<2){found=[];paint();return}
+    SRESULTS.busy=true;paint();
+    clearTimeout($("#bi-q")._t);
+    $("#bi-q")._t=setTimeout(async()=>{
+      const r=await DB.searchPeople(q);
+      if(mine!==tick)return;               /* a newer keystroke won */
+      SRESULTS.busy=false;
+      found=(r.data||[]).map(rowToArtist)
+        .filter(p=>p.id!==S.me.id);        /* you are already in it */
+      paint();
+    },220);
+  };
+
+  go.onclick=async()=>{
+    if(!picked)return;
+    go.disabled=true;go.textContent="Sending…";
+    const r=await DB.inviteToBand(band.id,picked.id,[],null,$("#bi-note").value.trim()||null);
+    go.disabled=false;
+    if(r.error){
+      go.textContent="Invite "+picked.name.split(" ")[0];
+      return toast(authMessage(r.error));
+    }
+    $("#sheet").classList.remove("on");
+    toast(picked.name.split(" ")[0]+" has been invited — they have to say yes");
+  };
+}
+
+/*  ============ invitations waiting for you ============
+
+    Shown on the Bands screen, because that is where somebody goes
+    when they are thinking about bands. An invitation is somebody
+    asking for your time, so it says who asked and what they said,
+    and both answers are one tap. */
+async function loadMyInvites(){
+  if(!LIVE)return;
+  const host=$("#bl-invites");
+  if(!host)return;
+  const r=await DB.myBandInvites();
+  const rows=(r.data||[]);
+  if(!rows.length){host.innerHTML="";return}
+  host.innerHTML=`<div class="sechead"><h2>Invitations</h2><span class="more">${rows.length}</span></div>`;
+  rows.forEach(iv=>{
+    const card=el("div","card");
+    card.style.cssText="padding:14px;margin-bottom:10px";
+    card.innerHTML=`<div style="display:flex;gap:11px;align-items:center;margin-bottom:10px">
+        <div class="av" style="width:46px;height:46px;flex:none">${bandAvatarHTML({id:iv.band_id,name:iv.band_name,avatar_path:iv.band_avatar})}</div>
+        <div style="min-width:0">
+          <b style="display:block">${esc(iv.band_name)}</b>
+          <span class="dimtext" style="font-size:13px">${esc([iv.inviter_name?iv.inviter_name+" invited you":"You were invited",iv.band_city].filter(Boolean).join(" · "))}</span>
+        </div></div>
+      ${iv.note?`<p style="font-size:13.5px;margin:0 0 10px">${esc(iv.note)}</p>`:""}
+      <div style="display:flex;gap:8px">
+        <button class="btn" data-yes="${esc(iv.invite_id)}" style="flex:1;margin:0">Join</button>
+        <button class="btn ghost" data-no="${esc(iv.invite_id)}" style="flex:1;margin:0">No thanks</button>
+      </div>`;
+    const answer=async(yes,btn)=>{
+      card.querySelectorAll("button").forEach(x=>x.disabled=true);
+      btn.textContent=yes?"Joining…":"…";
+      const a=await DB.answerBandInvite(iv.invite_id,yes);
+      if(a.error){
+        card.querySelectorAll("button").forEach(x=>x.disabled=false);
+        btn.textContent=yes?"Join":"No thanks";
+        return toast(authMessage(a.error));
+      }
+      await loadBands();await loadMyInvites();loadConvos();renderYou();
+      openBandList();
+      toast(yes?"You're in "+iv.band_name:"Turned down");
+    };
+    card.querySelector("[data-yes]").onclick=e=>answer(true,e.currentTarget);
+    card.querySelector("[data-no]").onclick=e=>answer(false,e.currentTarget);
+    host.appendChild(card);
+  });
 }
 
 /* ============ profile sheet ============ */
@@ -7441,6 +7707,15 @@ function evIcon(t){
 
 function openBandList(){
   const host=$("#bl-body"),mine=myBandList();
+  /*  Invitations sit above your own bands, because an invitation is
+      somebody waiting on an answer from you and your own bands are
+      not going anywhere. Its own container so refreshing one does
+      not redraw the other. */
+  if(!$("#bl-invites")){
+    const inv=el("div","");inv.id="bl-invites";
+    host.parentNode.insertBefore(inv,host);
+  }
+  loadMyInvites();
   $("#bl-sub").textContent=mine.length+(mine.length===1?" band":" bands")+" · "+
     mine.filter(b=>b.kind==="jammy").length+" on Jammy";
   host.innerHTML="";
@@ -7775,8 +8050,25 @@ function openBand(id){
     };
     foot.appendChild(jb);
   }
+  /*  Inviting somebody in.
+
+      Asking to join has worked since 17_gigs.sql — you ask, a member
+      says yes — so nobody can walk into a band uninvited. What was
+      missing is the band reaching OUT, and that is the half that
+      makes a band feel like yours: you add the people you actually
+      play with instead of waiting to be found.
+
+      29_band_invites.sql has had the whole server side since it was
+      written, and nothing in the app ever called it. Members only,
+      which the server enforces as well — the button being hidden is
+      a convenience, not the rule. */
+  if(b.kind==="jammy"&&member&&LIVE){
+    const ib=el("button","btn","Invite someone to the band");ib.style.cssText="width:100%;margin-bottom:9px";
+    ib.onclick=()=>openBandInvite(b);
+    foot.appendChild(ib);
+  }
   if(b.kind==="jammy"&&member){
-    const cb=el("button","btn","Open band chat");cb.style.width="100%";
+    const cb=el("button","btn ghost","Open band chat");cb.style.width="100%";
     cb.onclick=()=>{$("#bandview").classList.remove("on");$("#bandlist").classList.remove("on");go("chats");openChat(b.id,true)};
     foot.appendChild(cb);
   }
@@ -8733,6 +9025,14 @@ const DB = {
   gigsNearMe(miles,days){ return JammyAPI.bands.gigsNearMe(miles,days); },
   bandPage(id){ return JammyAPI.bands.page(id); },
   askToJoin(id,inst,role,note){ return JammyAPI.bands.askToJoin(id,inst,role,note); },
+  /*  Inviting somebody IN. 29_band_invites.sql wrote all of these
+      and nothing ever called them, so a band could be asked to join
+      but could never ask anybody. */
+  inviteToBand(bandId,userId,inst,role,note){ return JammyAPI.bands.invite(bandId,userId,inst,role,note); },
+  myBandInvites(){ return LIVE?JammyAPI.bands.invites():Promise.resolve({data:[],error:null}); },
+  myBandInviteCount(){ return LIVE?JammyAPI.bands.inviteCount():Promise.resolve({data:0,error:null}); },
+  answerBandInvite(id,yes){ return JammyAPI.bands.answerInvite(id,yes); },
+  withdrawBandInvite(id){ return JammyAPI.bands.withdrawInvite(id); },
   removeBandMember(id,userId){ return JammyAPI.bands.removeMember(id,userId); },
   bandRequests(id){ return JammyAPI.bands.requests(id); },
   bandRequestCount(){ return JammyAPI.bands.requestCount(); },

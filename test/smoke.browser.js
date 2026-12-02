@@ -89,6 +89,10 @@ const rows = {
               ends_at:null,place:"The Middle East",address:null,note:null,
               visibility:"public",mine:false}],
   convos: [], requests: [], messages: [],
+  bandInvites: [{ invite_id:"inv1", band_id:"band1", band_name:"The Lantern Wires",
+    band_city:"Boston", avatar_path:null, invited_by_name:"Mira Vance",
+    instruments:["Guitar"], role:"Guitar", note:"Come play with us",
+    created_at:new Date().toISOString() }],
   gigs: [{event_id:"e9",band_id:"band9",band_name:"The Fog Signals",
           band_genres:["Indie"],band_avatar:null,
           starts_at:new Date(Date.now()+6*864e5).toISOString(),
@@ -177,7 +181,15 @@ window.JammyAPI = {
            requestCount: () => okr(rows.bandRequests.length),
            answerRequest: (r,y) => { window.__calls.push("bands.answerRequest:"+r+":"+y);
                                      rows.bandRequests = []; return okr(true); },
-           media: () => okr([]) },
+           media: () => okr([]),
+           /*  Band invitations — the walk opens every band screen,
+               and the invite list is now one of them. */
+           invite: (b,who) => { window.__calls.push("bands.invite:"+who); return okr(true); },
+           invites: () => okr(rows.bandInvites),
+           inviteCount: () => okr(rows.bandInvites.length),
+           answerInvite: (inv,yes) => { window.__calls.push("bands.answerInvite:"+inv+":"+yes);
+                                        rows.bandInvites = []; return okr(true); },
+           withdrawInvite: (inv) => { window.__calls.push("bands.withdrawInvite:"+inv); return okr(true); } },
   feed: { posts: (b,n,bid) => { window.__calls.push("feed.posts:"+(b?"more":"first")); return okr(rows.feed); },
           comments: () => okr([]), comment: () => okr({}),
           deleteComment: () => okr({}), subscribeComments: () => ({}), unsubscribe: () => {},
