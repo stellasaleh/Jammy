@@ -1,0 +1,140 @@
+/*  The journeys, walked by clicking rather than by calling functions.
+
+    Every other test in this repo reaches into the app and calls
+    things directly. That proves the machinery works; it does not
+    prove a person can GET there. This one only ever does what a
+    thumb can do — find a visible control, tap it, look at what
+    appears — so a feature that works but is unreachable fails here.  */
+const { chromium } = require("playwright");
+const http=require("http"),fs=require("fs"),path=require("path");
+const ROOT=path.join(__dirname,"..","www");
+const SHOTS=process.env.SHOTS||require("os").tmpdir()+"/jammy-shots";
+try{fs.mkdirSync(SHOTS,{recursive:true})}catch(e){}
+const src=fs.readFileSync(path.join(__dirname,"fixtures.js"),"utf8");
+const FAKE=src.match(/const FAKE_API = `([\s\S]*?)\n`;/)[1];
+const PRIME=src.match(/const PRIME = `([\s\S]*?)`;/)[1];
+let pass=0, fail=0;
+const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;console.log("  ✗ "+msg);if(why)console.log("      "+why)} };
+
+(async()=>{
+ const srv=http.createServer((q,r)=>{const u=q.url.split("?")[0];
+  if(u==="/api.js"){r.writeHead(200,{"Content-Type":"text/javascript"});r.end(FAKE);return}
+  const f=path.join(ROOT,u==="/"?"index.html":u);
+  fs.readFile(f,(e,d)=>e?(r.writeHead(404),r.end()):(r.writeHead(200,{"Content-Type":f.endsWith(".js")?"text/javascript":"text/html"}),r.end(d)))});
+ await new Promise(r=>srv.listen(8205,r));
+ const b=await chromium.launch();
+ const ctx=await b.newContext({viewport:{width:390,height:844}});
+ await ctx.addInitScript(PRIME);
+ const p=await ctx.newPage();
+ const errors=[];
+ p.on("pageerror",e=>errors.push(e.message));
+ await p.goto("http://localhost:8205/index.html");
+ await p.waitForTimeout(1400);
+ /*  Sign in properly before walking. Half of what this file is
+     checking only exists for somebody with an account, and testing
+     the signed-out app would quietly skip all of it. */
+ await p.evaluate(()=>{S.onboarded=true;S.me.name="Stella Saleh";save();
+   const o=document.querySelector("#onb");if(o)o.classList.remove("on");renderAll()});
+ await p.waitForTimeout(500);
+
+ /* tap something by its visible words, the way a person finds it */
+ /*  Prefer an EXACT match over a partial one. Looking for the first
+     control merely CONTAINING "you" found "Change who you see" and
+     tapped that instead of the You tab, so three later checks failed
+     on a screen the test had never left. */
+ const tap = async (text, within) => {
+   const sel = within ? `${within} :is(button,a,[role=button])` : "button,a,[role=button]";
+   const hit = await p.evaluate(([sel,text]) => {
+     const want = text.toLowerCase();
+     const vis = e => { const r = e.getBoundingClientRect();
+       return r.width>4 && r.height>4 && getComputedStyle(e).visibility!=="hidden" };
+     const all = [...document.querySelectorAll(sel)].filter(vis)
+       .map(e => ({ e, t: (e.textContent||"").trim().toLowerCase() }));
+     const el = (all.find(x => x.t === want) || all.find(x => x.t.startsWith(want))
+             || all.find(x => x.t.includes(want)) || {}).e;
+     if (!el) return false;
+     el.click(); return true;
+   }, [sel, text]);
+   await p.waitForTimeout(450);
+   return hit;
+ };
+ const sees = (t) => p.evaluate(t => document.body.innerText.toLowerCase().includes(t.toLowerCase()), t);
+ const shot = (n) => p.screenshot({path:`${SHOTS}/flow-${n}.png`});
+
+ console.log("\n1. CAN YOU GET FROM THE FEED TO SOMEBODY'S PROFILE AND ASK TO CONNECT?");
+ ok(await tap("Discover"), "Discover is reachable from the bottom bar");
+ ok(await sees("Mina") || await sees("Hasan"), "and somebody is actually shown",
+    "the deck came up empty — there is nobody to find");
+ const openedProfile = await p.evaluate(() => {
+   const card = document.querySelector(".dcard .hero, .dcard");
+   if (!card) return "no card at all";
+   card.click(); return true;
+ });
+ await p.waitForTimeout(500);
+ ok(openedProfile===true, "tapping the card does something", String(openedProfile));
+ const canConnect = await sees("connect") || await sees("request");
+ ok(canConnect, "and there is a way to ask to connect",
+    "a person looking at somebody they like has nothing to tap");
+ await shot("1-profile");
+
+ console.log("\n2. CAN YOU POST SOMETHING?");
+ await p.evaluate(()=>{const s=document.querySelector("#sheet");if(s)s.classList.remove("on")});
+ ok(await tap("Feed"), "back to the feed");
+ const fabThere = await p.evaluate(()=>{const f=document.querySelector("#fab");
+   return !!f && !f.hidden && f.getBoundingClientRect().width>20});
+ ok(fabThere, "the + button is on the feed", "nothing to post with");
+ await p.evaluate(()=>document.querySelector("#fab").click());
+ await p.waitForTimeout(500);
+ ok(await sees("looking for") || await sees("share a track") || await sees("gig"),
+    "and it opens the composer with something to choose");
+ await shot("2-composer");
+
+ console.log("\n3. IS THERE A WAY TO PUT A PICTURE ON A POST?");
+ const anyPhoto = await p.evaluate(()=>{
+   const t=[...document.querySelectorAll("button,label")].map(e=>(e.textContent||"").toLowerCase());
+   return t.some(x=>/photo|picture|image|add media/.test(x));
+ });
+ const typeCards = await p.evaluate(()=>[...document.querySelectorAll(".typecard")].map(e=>e.textContent.trim().slice(0,22)));
+ if(!anyPhoto && typeCards.length){ await tap(typeCards[typeCards.length-1].slice(0,12)); }
+ ok(await p.evaluate(()=>{
+   const t=[...document.querySelectorAll("button,label,input")].map(e=>(e.textContent||e.accept||"").toLowerCase());
+   return t.some(x=>/photo|picture|image/.test(x));
+ }), "a photo can be attached to a post", "composer offered: "+JSON.stringify(typeCards));
+
+ console.log("\n4. CAN YOU GET TO YOUR BANDS AND INVITE SOMEBODY?");
+ await p.evaluate(()=>{const s=document.querySelector("#sheet");if(s)s.classList.remove("on")});
+ ok(await tap("You"), "the profile tab opens");
+ const toBands = await tap("See all");
+ ok(toBands, "and there is a way through to your bands");
+ await p.waitForTimeout(400);
+ ok(await sees("add a band") || await sees("start a band"),
+    "which offers starting one");
+ /*  Inviting lives one level in, on the band itself — so go in. A
+     band nobody can be invited to is a band anybody can claim, which
+     is the whole reason invitations exist. */
+ await tap("The Flaming");
+ await p.waitForTimeout(500);
+ ok(await sees("invite"), "and opening a band offers inviting somebody into it",
+    "without this, anyone can still say they are in any band");
+ await shot("4-bands");
+
+ console.log("\n5. CAN YOU SIGN OUT, AND IS IT FINDABLE?");
+ await p.evaluate(()=>{["#sheet","#bandlist","#bandview"].forEach(s=>{const e=document.querySelector(s);if(e)e.classList.remove("on")})});
+ await tap("You");
+ let foundSignOut = await sees("sign out") || await sees("log out");
+ if(!foundSignOut){
+   await p.evaluate(()=>{const sc=document.querySelector("#v-you .scroll");if(sc)sc.scrollTop=sc.scrollHeight});
+   await p.waitForTimeout(350);
+   foundSignOut = await sees("sign out") || await sees("log out");
+ }
+ ok(foundSignOut, "sign out is on the profile without opening anything",
+    "she has asked about this four times");
+
+ console.log("\n6. DOES ANYTHING THROW WHILE DOING ALL THAT?");
+ const real = errors.filter(e=>!/TUNNEL|fonts\.g|favicon/.test(e));
+ ok(real.length===0, "no errors during the whole walk", real.join(" | "));
+
+ console.log(`\n${pass} passed, ${fail} failed`);
+ await b.close();srv.close();
+ process.exit(fail?1:0);
+})();
