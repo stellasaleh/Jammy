@@ -1,177 +1,190 @@
-# Getting Jammy ready for more than two people an hour
+# Getting jammy.social open to more than two people an hour
 
-Not code. This is the list of things that have to happen outside the
-app before you invite anybody else, in the order they have to happen.
+Not code. The things that have to happen outside the app, in order.
+All of it is free — you already bought the domain.
 
-Everything here is free except step 2, which is about twelve dollars
-a year.
-
----
-
-## THE PROBLEM, IN ONE PARAGRAPH
-
-Email is currently the only way into Jammy. In the app that is
-`AUTH_ON={email:true, phone:false, google:false, apple:false}` — the
-other three doors are switched off because nothing is configured
-behind them. And Supabase's built-in email sender allows **two auth
-emails per hour for the entire project**, not per person. So the
-first two people to ask for a code in any given hour get one, and
-everybody after them gets "email rate limit exceeded". With eighteen
-testers that is sixteen people who think Jammy is broken.
-
-Supabase documents this limit, and it is the one number on the page
-that cannot be raised from the dashboard. The only way up is to send
-the mail yourself.
+Correction to what I told you yesterday: I said "buy a domain." You
+already had. `contact@jammy.social` is written through your privacy
+policy, your terms, the landing page and the advertise page. I was
+wrong and this file is rewritten around what you actually have.
 
 ---
 
-## STEP 1 — TURN ON "CONTINUE WITH GOOGLE" (free, about 20 minutes)
+## WHERE THINGS ACTUALLY STAND
 
-This is the fastest way to unblock everybody, because it sends no
-email at all, so no limit applies. Most musicians have a Gmail.
+**The domain is bought and is not serving the app.** Jammy is still
+at `stellasaleh.github.io/Jammy/app/index.html`. The repository had
+no `CNAME` file and never has had one — that file is how GitHub
+Pages knows to answer for a custom domain, and without it the domain
+points nowhere even if the DNS is set. I have added it; it says
+`jammy.social`. The rest of that is DNS, which only you can do.
 
-**1a. Make a Google OAuth client**
+**Email is still the only way in, and it is capped at two an hour.**
+`AUTH_ON` had Google, Apple and phone switched off because nothing
+is configured behind them. Supabase's built-in sender allows two
+auth emails per hour across the whole project — not per person — so
+the third person to try in any hour is turned away.
 
-1. Go to `console.cloud.google.com` and sign in.
-2. Top bar → the project dropdown → **New project**. Call it Jammy.
-   Create it, then make sure it is selected in that dropdown.
-3. Left menu → **APIs & Services** → **OAuth consent screen**.
-   - User type: **External**. Create.
-   - App name: Jammy. Support email: yours.
-   - Developer contact: your email. Save and continue.
-   - Scopes: skip, continue. Test users: skip, continue.
-   - You can leave it in **Testing** mode for now. While it is in
-     testing, ONLY email addresses you add under "Test users" can
-     sign in — so add your eighteen testers there, or press
-     **Publish app** to open it to anybody. Publishing an app that
-     only asks for name and email does not need Google's review.
-4. Left menu → **Credentials** → **Create credentials** →
-   **OAuth client ID**.
-   - Application type: **Web application**.
-   - Name: Jammy web.
-   - Under **Authorised redirect URIs**, add exactly this, with your
-     own project reference in place of `YOUR-PROJECT-REF`:
-
-         https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback
-
-     Your project ref is the first part of your Supabase URL — it is
-     in `app/config.js`, and in the Supabase dashboard under
-     Settings → API.
-   - Create. Google shows you a **Client ID** and a **Client secret**.
-     Keep that tab open.
-
-**1b. Give them to Supabase**
-
-1. Supabase dashboard → **Authentication** → **Sign In / Providers**.
-2. Find **Google**, switch it on.
-3. Paste the Client ID and Client secret. Save.
-
-**1c. Tell me it is done**
-
-I flip `AUTH_ON.google` to true, push, and the button appears. Do
-not flip it before 1a and 1b are finished — a button that opens a
-Google error page is worse than no button.
+**The app no longer decides which doors exist.** It now asks the
+server, on every load, through the public `/auth/v1/settings`
+endpoint. The moment you switch Google on in the Supabase dashboard,
+the button appears. No code change, no push, no waiting for me.
 
 ---
 
-## STEP 2 — A DOMAIN, AND YOUR OWN EMAIL SENDER (about $12/year)
+## STEP 1 — FINISH THE DOMAIN (free, 10 minutes + waiting)
 
-Two problems, one fix.
+**1a.** At whichever registrar you bought `jammy.social` from, add
+these five records. The four A records are GitHub's Pages servers
+and are the same for everybody:
 
-The first is the link. Right now Jammy lives at
+    Type   Name    Value
+    A      @       185.199.108.153
+    A      @       185.199.109.153
+    A      @       185.199.110.153
+    A      @       185.199.111.153
+    CNAME  www     stellasaleh.github.io
 
-    stellasaleh.github.io/Jammy/app/index.html
+**1b.** GitHub → your Jammy repository → **Settings** → **Pages** →
+**Custom domain** → type `jammy.social` → **Save**. It will check
+the DNS; that can take anywhere from ten minutes to a few hours.
 
-Nobody types that, nobody remembers it, and it does not look like a
-thing you can trust with your location and your photos. A domain
-fixes that.
+**1c.** Once the check passes, tick **Enforce HTTPS** on that same
+page. Do not skip it — without it people get a browser warning on
+the page where they type their email.
 
-The second is email. Custom SMTP replaces the two-an-hour sender
-with your own, and the limit becomes whatever your provider allows.
+**1d.** Then Jammy lives at:
 
-**2a. Buy a domain.** Namecheap, Cloudflare or Porkbun. Something
-short: `jammy.fm`, `jammyapp.com`, `playjammy.com` — whatever is
-free. Expect $10–15 for the year.
+    jammy.social/app/          <- the app
+    jammy.social/              <- the landing page
 
-**2b. Point it at GitHub Pages.** In your repository: Settings →
-Pages → Custom domain → type the domain → Save. GitHub then tells
-you which DNS records to add at your registrar. Add them, tick
-**Enforce HTTPS**, and wait — it can take an hour.
+**1e.** Tell Supabase the address changed: **Authentication** →
+**URL Configuration**.
 
-**2c. Sign up at resend.com.** Free tier is 3,000 emails a month,
-100 a day, which is far beyond anything you need. Add your domain,
-add the DNS records it gives you (same place as 2b), wait for it to
-verify.
+    Site URL:       https://jammy.social/app/
+    Redirect URLs:  https://jammy.social/app/
+                    https://jammy.social/app/index.html
+                    https://stellasaleh.github.io/Jammy/app/index.html
 
-**2d. Create an SMTP credential in Resend** and put it into Supabase
-under **Authentication → Emails → SMTP Settings**:
-
-    Host:     smtp.resend.com
-    Port:     465
-    Username: resend
-    Password: the API key Resend gives you
-    Sender:   something like hello@yourdomain
-    Name:     Jammy
-
-**2e. Turn OFF link tracking in Resend.** It rewrites the URLs in
-your emails, and a rewritten sign-in link does not work. Supabase
-calls this out specifically.
-
-**2f. Raise the rate limit.** Supabase → Authentication → Rate
-Limits. With custom SMTP connected, the email limit becomes editable
-and defaults to 30 new users an hour. Set it where you want it.
+Keep the github.io one in the list until you are sure nobody is
+still using an old link.
 
 ---
 
-## STEP 3 — LOCK THE DOOR BEHIND YOU (free, 15 minutes)
+## STEP 2 — TURN ON CONTINUE WITH GOOGLE (free, ~20 minutes)
 
-- **Two-factor on your Supabase account.** You have been meaning to
-  do this. Everything — every account, every message, every photo —
-  is behind that one password right now.
-- **Turn on CAPTCHA** for sign-up and sign-in: Supabase →
-  Authentication → Attack Protection. Supabase's own production
-  checklist asks for this. It is the difference between a public app
-  and a public app somebody writes a script against.
-- **Check the upload ceiling.** Supabase → Settings → Storage. The
-  bucket is set to 200MB by migration 34, but the PROJECT has its
-  own cap — 50MB on the free plan — and the smaller of the two wins.
-  Tell me what it says.
-- **Make yourself staff** so moderation works. That is job 1 in
-  `MODERATOR.sql`, which you have already run — but confirm it took,
-  because without it the report queue is invisible to you.
+This is what makes signing up easy. It sends no email, so no limit
+applies, and most musicians have a Gmail.
 
----
+**2a. Make a Google OAuth client**
 
-## STEP 4 — THE ONE REAL BUG STILL OPEN
+1. `console.cloud.google.com`, sign in.
+2. Project dropdown → **New project** → call it Jammy → Create, and
+   make sure it is selected afterwards.
+3. **APIs & Services** → **OAuth consent screen**:
+   - User type **External**, Create.
+   - App name: Jammy. Support email: yours. Developer contact:
+     yours. Save and continue.
+   - Skip scopes, skip test users, continue.
+   - **App domain** (if it asks): `jammy.social`, privacy policy
+     `https://jammy.social/privacy.html`, terms
+     `https://jammy.social/terms.html`. You already have both pages.
+   - Press **Publish app**. While it sits in Testing mode, only
+     addresses you list by hand can sign in — which is precisely
+     what you do not want. An app asking only for name and email
+     does not need Google's review to publish.
+4. **Credentials** → **Create credentials** → **OAuth client ID**:
+   - Type: **Web application**. Name: Jammy web.
+   - **Authorised redirect URI** — one entry, exactly:
 
-Sophia's band post. `CHECK_sophia_band_post.sql` is seven read-only
-queries; paste the whole thing into the Supabase SQL editor and send
-back what it prints. I could not reproduce it — 52 browser checks
-walk that exact path and pass — so the difference is in your data
-and that file is how we find it rather than guessing a fourth time.
+         https://hzkwfmudbefiktiptazo.supabase.co/auth/v1/callback
 
----
+     (That is your project, read out of `app/config.js`. It is the
+     Supabase address, not jammy.social — this is the step people
+     get wrong.)
+   - Create. Keep the **Client ID** and **Client secret** on screen.
 
-## STEP 5 — THEN INVITE PEOPLE
+**2b. Give them to Supabase**
 
-In waves, not all eighteen at once. Four or five, watch what breaks,
-fix it, then the rest. The first wave are the ones who find the
-thing nobody thought of.
+Dashboard → **Authentication** → **Sign In / Providers** → **Google**
+→ switch on → paste both → Save.
 
-Two things worth having ready before that message goes out:
-
-- **A way for them to tell you something is wrong** that is not a
-  text message you lose. Even a Google Form.
-- **What you want to know.** "Does it work?" gets you "yeah, cool".
-  "Did you find anyone you would actually play with?" gets you the
-  truth.
+**2c. Nothing else.** Reload Jammy and the button is there. The app
+asks the server what is switched on, so this is the whole step.
 
 ---
 
-## WHAT IS ALREADY DONE
+## STEP 3 — YOUR OWN EMAIL SENDER (free, ~20 minutes + waiting)
 
-- 1,112 automated checks across the app, the server and the database
-- Row-level security on every table, re-proved on every migration run
-- 18+ gate, privacy policy, terms, blocking, reporting, moderation
-- Band invitations, so bands cannot be claimed by strangers
-- A usability sweep: every screen in both themes, 0 findings
+Google covers most people. This covers everybody else, and it is
+what lifts two-an-hour.
+
+**3a.** Sign up at `resend.com`. Free tier is 3,000 emails a month.
+
+**3b.** Add `jammy.social` as a domain there. Resend gives you three
+DNS records — a TXT for DKIM, an MX and a TXT for the return path.
+Add them at the same registrar as step 1a. They live alongside the A
+records; nothing conflicts.
+
+**3c.** **Turn link tracking OFF** in Resend. It rewrites URLs, and
+a rewritten sign-in link does not work. Supabase calls this out by
+name.
+
+**3d.** Resend → API Keys → create one. Then Supabase →
+**Authentication** → **Emails** → **SMTP Settings**:
+
+    Host:        smtp.resend.com
+    Port:        465
+    Username:    resend
+    Password:    the Resend API key
+    Sender email: hello@jammy.social
+    Sender name:  Jammy
+
+**3e.** Supabase → **Authentication** → **Rate Limits**. With your
+own SMTP connected, the email limit becomes editable — it was not
+before. The default becomes 30 an hour. Raise it if you want.
+
+---
+
+## STEP 4 — LOCK UP BEFORE STRANGERS ARRIVE (free, 15 minutes)
+
+- **Two-factor on your Supabase account.** Every account, message
+  and photo in Jammy is behind that one password right now.
+- **CAPTCHA** on sign-up and sign-in: **Authentication** → **Attack
+  Protection**. Supabase's own production checklist asks for this
+  before a public launch.
+- **The storage ceiling.** **Settings** → **Storage**. Migration 34
+  sets the bucket to 200MB but the PROJECT has its own cap — 50MB on
+  the free plan — and the smaller wins. Tell me the number.
+- **Confirm you are staff**, or the moderation queue is invisible to
+  you. Job 1 in `MODERATOR.sql`.
+
+---
+
+## STEP 5 — THE ONE REAL BUG STILL OPEN
+
+Sophia's band post. `CHECK_sophia_band_post.sql`, seven read-only
+queries, paste into the SQL editor and send me what it prints. I
+cannot reproduce it — 52 browser checks walk that exact path and
+pass — so the difference is in your data.
+
+---
+
+## STEP 6 — THEN INVITE PEOPLE
+
+Waves of four or five, not eighteen at once. The first wave finds
+what nobody thought of; fix that before the rest arrive.
+
+Worth having ready:
+- Somewhere for them to report a problem that is not a text you
+  lose. A Google Form is enough.
+- Better questions than "does it work?" — that gets "yeah, cool."
+  "Did you find anyone you'd actually play with?" gets the truth.
+
+---
+
+## THE ORDER MATTERS
+
+Step 2 alone unblocks the rollout and costs nothing. Step 1 makes
+the link something a person will type. Step 3 catches everybody
+without a Gmail. If you only have twenty minutes today, do step 2.

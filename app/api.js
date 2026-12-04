@@ -110,9 +110,57 @@
     verifyEmail: (email, token) =>
       call(() => sb.auth.verifyOtp({ email, token, type: "email" })),
 
+    /*  Where Google and Apple send somebody back to.
+
+        Without redirectTo, Supabase returns them to the project's
+        configured Site URL, which is a different address from the
+        one they were standing on — so somebody who tapped Continue
+        with Google on jammy.social could land back on a stale URL,
+        or on nothing. Handing it the page they actually came from
+        means they return exactly where they left.
+
+        The address has to be on the project's redirect allowlist
+        (Authentication -> URL Configuration), or Supabase refuses
+        it and sends them to the Site URL instead. */
+    oauthReturn: () => location.origin + location.pathname,
+
     /* Apple sign-in is REQUIRED by App Store rules if you offer Google */
-    appleOAuth: () => call(() => sb.auth.signInWithOAuth({ provider: "apple" })),
-    googleOAuth: () => call(() => sb.auth.signInWithOAuth({ provider: "google" })),
+    appleOAuth: () => call(() => sb.auth.signInWithOAuth({ provider: "apple",
+      options: { redirectTo: auth.oauthReturn() } })),
+    googleOAuth: () => call(() => sb.auth.signInWithOAuth({ provider: "google",
+      options: { redirectTo: auth.oauthReturn() } })),
+
+    /*  WHICH WAYS IN ARE ACTUALLY SWITCHED ON.
+
+        The app used to carry a hardcoded list, which meant turning
+        Google on in the Supabase dashboard did nothing until
+        somebody edited the app, pushed it, and waited for the
+        deploy. Worse, the list could be WRONG in the dangerous
+        direction: a button for a provider with nothing behind it
+        sends people to an error page.
+
+        /auth/v1/settings is public and is the server's own answer
+        to the question. Asking it means the sign-in screen can
+        never disagree with the project. */
+    providers: async () => {
+      try {
+        const r = await fetch(cfg.url + "/auth/v1/settings",
+          { headers: { apikey: cfg.anonKey } });
+        if (!r.ok) return null;
+        const j = await r.json();
+        const x = j.external || {};
+        return {
+          google: !!x.google,
+          apple:  !!x.apple,
+          /*  Older servers report these two in `external`, newer
+              ones leave them out. Absent is not the same as off, so
+              an absent key keeps whatever the app already assumed
+              rather than silently closing a door that works. */
+          email:  ("email" in x) ? !!x.email : null,
+          phone:  ("phone" in x) ? !!x.phone : null,
+        };
+      } catch (e) { return null }
+    },
 
     signOut: () => call(() => sb.auth.signOut()),
     session: () => call(() => sb.auth.getSession()),

@@ -34,6 +34,15 @@ function makeAPI(opts = {}) {
       verifyPhone: async () => ({ data: {}, error: null }),
       /* OAuth leaves the page and returns signed in, so there is
          nothing to hand back but "the redirect started" */
+      /*  Which ways in the project has switched on. The app asks the
+          server this on every load rather than carrying a hardcoded
+          list, so turning Google on in the Supabase dashboard makes
+          the button appear with no code change. `null` for a key
+          means "the server did not say", which must leave the app's
+          own assumption alone rather than closing a working door. */
+      providers: async () => (opts.providers === undefined
+        ? { google:false, apple:false, email:null, phone:null }
+        : opts.providers),
       googleOAuth: async () => { log.push("oauth:google"); return { data: {}, error: null }; },
       appleOAuth: async () => { log.push("oauth:apple"); return { data: {}, error: null }; },
       signOut: async () => { log.push("signOut"); return { data: {}, error: null }; },

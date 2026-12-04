@@ -152,7 +152,43 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
  ok(/wrong|expired/i.test(msgs.expired), "and a bad code still reads plainly",
     "said: " + msgs.expired);
 
- console.log("\n7. DOES ANYTHING THROW WHILE DOING ALL THAT?");
+ console.log("\n7. DOES THE SIGN-IN SCREEN ASK THE SERVER WHICH DOORS ARE OPEN?");
+ /*  The list of sign-in methods used to be hardcoded in the app, so
+     switching Google on in the Supabase dashboard did nothing until
+     somebody edited the file and pushed it — and a provider listed
+     here but not configured there gave people a button to an error
+     page. Both directions are wrong. */
+ const prov = await p.evaluate(async () => {
+   const before = JSON.stringify(AUTH_ON);
+   /*  Pretend the project has Google switched on and nothing else
+       has changed, exactly as the real endpoint would report it. */
+   JammyAPI.auth.providers = async () => ({ google:true, apple:false, email:null, phone:null });
+   await askProviders();
+   const after = JSON.stringify(AUTH_ON);
+   /*  And a server that reports everything off must not leave a
+       sign-in screen with no buttons on it. */
+   JammyAPI.auth.providers = async () => ({ google:false, apple:false, email:false, phone:false });
+   await askProviders();
+   const locked = JSON.stringify(AUTH_ON);
+   /*  A failed request must change nothing at all. */
+   JammyAPI.auth.providers = async () => null;
+   await askProviders();
+   return { before, after, locked, afterNull: JSON.stringify(AUTH_ON) };
+ });
+ ok(JSON.parse(prov.after).google === true,
+    "turning Google on at the server turns the button on here",
+    "it stayed " + prov.after + " — somebody would have to edit and redeploy the app");
+ ok(JSON.parse(prov.after).email === true,
+    "and a provider the server does not mention is left alone",
+    "absent is not the same as off; this closed a working door");
+ ok(JSON.parse(prov.locked).email === true,
+    "nobody is ever left with a sign-in screen and no way in",
+    "every provider reported off produced a screen with no buttons");
+ ok(prov.afterNull === prov.locked,
+    "and a failed check changes nothing",
+    "a flaky network must not rearrange the sign-in screen");
+
+ console.log("\n8. DOES ANYTHING THROW WHILE DOING ALL THAT?");
  const real = errors.filter(e=>!/TUNNEL|fonts\.g|favicon/.test(e));
  ok(real.length===0, "no errors during the whole walk", real.join(" | "));
 

@@ -2113,7 +2113,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-04a";
+const BUILD="2026-12-04b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -9370,7 +9370,40 @@ function listensOnly(goals){
       apple   needs an Apple Developer account, $99 a year
       phone   needs an SMS provider such as Twilio; costs per message
               sent, plus a few dollars a month for the number */
-const AUTH_ON={email:true,phone:false,google:false,apple:false};
+/*  Which ways in the sign-in screen offers.
+
+    These are the starting assumptions, not the truth. The truth is
+    on the Supabase project, and askProviders() below replaces these
+    with the server's own answer as soon as it comes back.
+
+    Hardcoding them had it backwards in both directions. Turning
+    Google on in the dashboard did nothing until somebody edited
+    this line, pushed, and waited for a deploy — so the setup could
+    be finished and the button still missing. And if a provider was
+    listed here but not configured there, the button existed and
+    took people to an error page, which is worse than no button. */
+let AUTH_ON={email:true,phone:false,google:false,apple:false};
+
+/*  Ask the server which doors are open, and redraw if the answer
+    differs from what we guessed.
+
+    Runs on every load rather than being cached: the whole point is
+    that switching a provider on in the dashboard shows up without
+    anyone touching the app. It is one small public request, and if
+    it fails for any reason the screen keeps the assumptions above
+    and still works. */
+async function askProviders(){
+  if(!LIVE||!window.JammyAPI||!JammyAPI.auth.providers)return;
+  const got=await JammyAPI.auth.providers();
+  if(!got)return;
+  const was=JSON.stringify(AUTH_ON);
+  Object.keys(got).forEach(k=>{ if(got[k]!==null)AUTH_ON[k]=got[k] });
+  /*  Never leave somebody with no way in at all. If the server
+      somehow reports every provider off, keep email rather than
+      drawing a sign-in screen with no buttons on it. */
+  if(!AUTH_ON.email&&!AUTH_ON.phone&&!AUTH_ON.google&&!AUTH_ON.apple)AUTH_ON.email=true;
+  if(JSON.stringify(AUTH_ON)!==was&&$("#onb")&&$("#onb").classList.contains("on"))renderStep();
+}
 let obStep=0,obDraft={instruments:[],genres:[],goals:[],goal:null,agreed:false,method:null};
 
 /*  The goals, and the one string the server stores them in.
@@ -9826,6 +9859,12 @@ if(LIVE)resumeSession();
     nothing. A few seconds after launch is soon enough to tell
     somebody they are looking at last week's code. */
 setTimeout(checkForUpdate, 2500);
+
+/*  Ask the server which ways in are switched on. Not awaited: the
+    sign-in screen draws immediately with its assumptions and
+    redraws itself if the answer differs, so a slow network delays
+    nothing. */
+askProviders();
 
 /*  Every form field says what it is on screen, and none of them said
     it to a screen reader.
