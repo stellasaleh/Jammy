@@ -214,6 +214,70 @@ async function record(page, ms) {
     ok(retried && retried.cid === "c-sophia", "to the conversation, again");
   }
 
+  /* ---------------------------------------------------------- */
+  console.log("\nA VIDEO SENT IN A MESSAGE STAYS A VIDEO");
+  {
+    /*  Stella: "Videos that are sent over chat, or anything like
+        that, work well."
+
+        They did not. Picking a video in a chat made Jammy say
+        "Taking the sound out of that video…", strip the picture
+        off and send the soundtrack. The person on the other end
+        got an audio clip of a video they were sent. Saying what it
+        was doing is not the same as asking.
+
+        That is right for the RADIO, which Stella asked be audio
+        only. A message is the opposite: it is where somebody sends
+        thirty seconds of themselves playing, and the picture is
+        most of the point. */
+    const drawn = await page.evaluate(() => {
+      /*  A row exactly as the server returns one for a video
+          message — clip_mime has always been on the row, it was
+          simply never read. */
+      const m = dbRowToMsg({
+        id: "m-vid", sender_id: "a2", created_at: new Date().toISOString(),
+        clip_path: "clips/c1/abc.mp4", clip_mime: "video/mp4",
+        clip_duration_ms: 18000, clip_peaks: [], clip_label: null });
+      S.threads["c-sophia"] = [m];
+      chatId = "c-sophia";
+      renderMsgs();
+      const bubble = document.querySelector("#ch-msgs .msg.vidmsg");
+      return {
+        mapped: m,
+        bubble: !!bubble,
+        hasVideo: !!(bubble && bubble.querySelector("video")),
+        hasWave: !!(bubble && bubble.querySelector(".cwave")),
+        label: bubble ? bubble.textContent.trim() : "",
+      };
+    });
+    ok(drawn.mapped.video === true,
+       "a video message is recognised as one",
+       "clip_mime said video/mp4 and the app read it as " + JSON.stringify(drawn.mapped.video));
+    ok(drawn.bubble && drawn.hasVideo,
+       "and draws as something you can watch",
+       "it drew as audio — the picture is gone again");
+    ok(!drawn.hasWave,
+       "not as a waveform",
+       "a waveform is a picture of the soundtrack with the actual picture thrown away");
+    ok(/Video/.test(drawn.label), "and says it is a video", "said: " + drawn.label);
+
+    /*  And an ordinary jam clip must be untouched by all of that. */
+    const audio = await page.evaluate(() => {
+      const m = dbRowToMsg({
+        id: "m-aud", sender_id: "a2", created_at: new Date().toISOString(),
+        clip_path: "clips/c1/abc.webm", clip_mime: "audio/webm",
+        clip_duration_ms: 9000, clip_peaks: [2,5,3], clip_label: "Jam clip" });
+      S.threads["c-sophia"] = [m];
+      renderMsgs();
+      const b = document.querySelector("#ch-msgs .msg.clipmsg");
+      return { video: m.video, wave: !!(b && b.querySelector(".cwave")),
+               play: !!(b && b.querySelector(".cplay")) };
+    });
+    ok(audio.video === false, "a recorded jam clip is still audio");
+    ok(audio.wave && audio.play, "and still draws a waveform you can play",
+       "the recording feature must survive the video one");
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close(); srv.close();
   process.exit(fail ? 1 : 0);

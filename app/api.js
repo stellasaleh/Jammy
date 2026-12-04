@@ -532,13 +532,36 @@
     async send(conversationId, blob, { durationMs, peaks, label }) {
       const me = await uid();
       if (!me) return fail(new Error("not signed in"));
-      const ext = baseType(blob.type).includes("mp4") ? "m4a" : "webm";
+
+      /*  A VIDEO SENT IN A MESSAGE STAYS A VIDEO.
+
+          The extension used to be worked out from one question —
+          "is this mp4?" — and everything became .m4a or .webm,
+          because this path only ever carried audio. Sending a video
+          meant having its picture stripped off first.
+
+          A message is where somebody sends thirty seconds of
+          themselves playing the riff they cannot describe, and the
+          picture is most of the point. The radio is different and
+          stays audio-only, deliberately. 42_chat_video.sql opens
+          the bucket; this stops forcing the file into an audio
+          shape on the way in. */
+      const type = baseType(blob.type) || "audio/webm";
+      const isVideo = type.startsWith("video/");
+      const EXT = {
+        "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm",
+        "video/x-m4v": "m4v",
+        "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/mpeg": "mp3",
+        "audio/mp3": "mp3", "audio/wav": "wav", "audio/x-wav": "wav",
+        "audio/ogg": "ogg", "audio/opus": "opus", "audio/aac": "aac",
+      };
+      const ext = EXT[type] || (isVideo ? "mp4" : "webm");
       const id = crypto.randomUUID();
       const path = `clips/${conversationId}/${id}.${ext}`;
 
       const up = await call(() =>
         sb.storage.from("jam-clips").upload(path, blob, {
-          contentType: baseType(blob.type) || "audio/webm",
+          contentType: type,
           cacheControl: "3600",
         })
       );
@@ -549,10 +572,12 @@
           conversation_id: conversationId,
           sender_id: me,
           clip_path: path,
-          clip_mime: baseType(blob.type) || "audio/webm",
+          clip_mime: type,
           clip_duration_ms: Math.round(durationMs || 0),
-          clip_peaks: peaks || [],
-          clip_label: label || "Jam clip",
+          /*  Peaks draw a waveform, which a video does not have and
+              does not need — it has a picture. */
+          clip_peaks: isVideo ? [] : (peaks || []),
+          clip_label: label || (isVideo ? "Video" : "Jam clip"),
         }).select().single()
       );
     },

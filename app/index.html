@@ -608,6 +608,13 @@ button.bavbig,button.avbig{cursor:pointer}
   background:var(--surface);border:1px solid var(--line);border-radius:11px;
   padding:9px 12px;font-size:12.5px;color:var(--dim);text-align:center;
   box-shadow:0 4px 16px rgba(0,0,0,.18);pointer-events:none}
+/*  A video in a message. Capped in height so one clip cannot take
+    over the thread, and the width of a bubble rather than the
+    screen. */
+.msg.vidmsg{padding:7px 7px 9px;max-width:80%}
+.vidwrap{border-radius:11px;overflow:hidden;background:#000;line-height:0}
+.vidwrap video{width:100%;max-height:340px;display:block;background:#000}
+.msg.vidmsg .cliplab{display:block;padding:6px 4px 0}
 .pinbox{margin-top:10px}
 #cp-pin.on svg{stroke:var(--mag-ink)}
 #cp-pin.on b{color:var(--mag-ink)}
@@ -2179,7 +2186,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-04f";
+const BUILD="2026-12-04g";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -5684,7 +5691,13 @@ function dbRowToMsg(m){
   const mine=!!(S.me&&m.sender_id===S.me.id);
   return m.clip_path
     ? {f:mine?"me":m.sender_id,kind:"audio",clipId:"srv:"+m.clip_path,
-       dur:Math.round((m.clip_duration_ms||0)/1000),label:m.clip_label||"Jam clip",
+       /*  Whether this is a video is a property of the FILE, and
+           clip_mime has always been on the row — it simply was
+           never read, because until 42_chat_video.sql the bucket
+           refused video and everything here was audio. */
+       video:String(m.clip_mime||"").startsWith("video/"),
+       dur:Math.round((m.clip_duration_ms||0)/1000),
+       label:m.clip_label||(String(m.clip_mime||"").startsWith("video/")?"Video":"Jam clip"),
        peaks:m.clip_peaks||null,at:m.created_at,id:m.id}
     : {f:mine?"me":m.sender_id,t:m.body||"",at:m.created_at,id:m.id};
 }
@@ -5930,7 +5943,7 @@ function renderChats(){
       }).join("")}</div>
       <div class="t"><b>${esc(b.name)}</b><span>${esc(
         (last.f==="me"?"You: ":(A(last.f)?A(last.f).name.split(" ")[0]+": ":""))+
-        (last.kind==="audio"?"Jam clip · "+mmss(last.dur):(last.t||"")))}</span></div>
+        (last.kind==="audio"?(last.video?"Video":"Jam clip")+" · "+mmss(last.dur):(last.t||"")))}</span></div>
       <div class="r"><i>${b.members.length} ${plural(b.members.length,"member")}</i>${S.unread[b.id]?'<span class="u">new</span>':""}</div>`;
     row.onclick=()=>openChat(b.id,true);
     const info=el("button","iconbtn");info.style.cssText="flex:none;width:30px;height:30px";
@@ -5954,7 +5967,8 @@ function renderChats(){
     const srv=LIVE?LIVECONVOS.find(r=>r.other_id===id):null;
     let preview;
     if(last){
-      preview=(last.f==="me"?"You: ":"")+(last.kind==="audio"?"🎵 Jam clip · "+mmss(last.dur):last.t);
+      preview=(last.f==="me"?"You: ":"")+(last.kind==="audio"
+        ?(last.video?"🎬 Video · ":"🎵 Jam clip · ")+mmss(last.dur):last.t);
     }else if(srv&&srv.last_body){
       preview=(srv.last_sender_id===(S.me&&S.me.id)?"You: ":"")+srv.last_body;
     }else if(srv&&srv.last_clip_label){
@@ -6104,6 +6118,29 @@ function renderMsgs(){
         return;
       }
 
+      /*  A VIDEO IS SHOWN, NOT PLOTTED.
+
+          A waveform is the right drawing for a recording you cannot
+          see. For a video it is a picture of the soundtrack with
+          the actual picture thrown away, which is exactly what this
+          feature used to do to the file itself. */
+      if(m.video){
+        d.classList.add("vidmsg");
+        d.innerHTML=(isBand&&who?`<span class="who">${esc(who.name.split(" ")[0])}</span>`:"")+
+          `<div class="vidwrap"><video playsinline preload="metadata" controls
+             aria-label="${esc(m.label||"Video")}"></video></div>
+           <span class="cliplab">${esc(m.label||"Video")}${m.dur?" · "+mmss(m.dur):""}</span>`;
+        /*  jam-clips is a private bucket, so the source is a
+            short-lived signed URL fetched when the bubble is drawn
+            — never a permanent public link, for the reason the
+            clips API gives: if the sender is later blocked or
+            leaves, a fresh URL simply is not issued. */
+        const v=d.querySelector("video");
+        clipURL(m.clipId).then(u=>{ if(u)v.src=u });
+        box.appendChild(d);
+        return;
+      }
+
       d.innerHTML=(isBand&&who?`<span class="who">${esc(who.name.split(" ")[0])}</span>`:"")+
         `<div class="cliprow">
           <button class="cplay" data-clip="${esc(m.clipId)}" aria-label="Play clip">${clipPlayingId===m.clipId?ICON_PAUSE:ICON_PLAY}</button>
@@ -6241,22 +6278,30 @@ $("#ch-attach").onclick=()=>{
     const f=inp.files&&inp.files[0];
     const clean=()=>{try{inp.remove()}catch(e){}};
     if(!f){clean();return}
-    if(f.size>25*1024*1024){clean();return toast("That file is over 25 MB — try a shorter clip")}
+    if(f.size>50*1024*1024){clean();return toast("That file is over 50 MB — try a shorter clip")}
 
     const kind=fileKind(f);
     if(kind==="video"){
-      toast("Taking the sound out of that video…");
-      try{
-        const out=await extractAudio(f);
-        clean();
-        await sendClip(out.blob,out.durationMs/1000,
-          (f.name||"Clip").replace(/\.[^.]+$/,"").slice(0,40)||"Clip");
-      }catch(e){
-        clean();
-        toast(String(e&&e.message)==="nosound"
-          ?"There's no sound in that video — the audio track is missing"
-          :"Couldn't read the sound out of that video");
-      }
+      /*  A VIDEO SENT IN A MESSAGE STAYS A VIDEO.
+
+          This used to say "Taking the sound out of that video…",
+          strip the picture off and send the soundtrack. Saying what
+          it was doing is not the same as asking, and the person on
+          the other end got an audio clip of a video they were sent.
+
+          That is right for the RADIO, which Stella asked be audio
+          only — a chart of phone videos is not a radio station. A
+          message is the opposite: it is where you send thirty
+          seconds of yourself playing the thing you cannot describe,
+          and the picture is most of it.
+
+          The duration comes from the file rather than the clock,
+          because a video carries its own length and the bubble
+          needs it to say how long the thing is. */
+      clean();
+      let secs=0;
+      try{const pos=await videoPoster(f);secs=pos&&pos.dur?pos.dur:0}catch(e){}
+      await sendClip(f,secs,(f.name||"Video").replace(/\.[^.]+$/,"").slice(0,40)||"Video");
       return;
     }
     clean();
