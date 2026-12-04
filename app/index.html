@@ -2113,7 +2113,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-04b";
+const BUILD="2026-12-04c";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2884,7 +2884,7 @@ function dbRowToPost(r){
     likes:r.like_count||0,
     comments:r.comment_count||0,
     liked:!!r.liked_by_me,
-    media:serverMedia(r.media_path),
+    media:serverMedia(r.media_path,r.poster_path),
     mine:!!r.mine,
     /*  A post changed after people have read it says so. edited_at
         arrives from 36_edit_post.sql; a database that has not had
@@ -2906,12 +2906,20 @@ function dbRowToPost(r){
    `url` is what marks it as living on the server rather than on this phone:
    everything that draws media prefers it and falls back to local storage,
    which is what the demo still uses. */
-function serverMedia(path){
+function serverMedia(path,posterPath){
   if(!path)return null;
   const ext=(path.split(".").pop()||"").toLowerCase();
   const video=["mp4","webm","mov","m4v"].includes(ext);
   const url=DB.mediaUrl(path);
-  return {id:path, kind:video?"video":"photo", url, poster:video?null:url, path};
+  return {id:path, kind:video?"video":"photo", url,
+          poster:video?null:url,
+          /*  The still frame, which every viewer can load — as
+              opposed to `poster`, which for a video was null for
+              everybody but the person who attached it. Posts made
+              before 38_video_posters.sql have none, and fall back
+              to the gradient exactly as they did. */
+          posterUrl:(video&&posterPath)?DB.mediaUrl(posterPath):null,
+          path};
 }
 
 async function loadFeed(more){
@@ -3758,7 +3766,7 @@ function composerForm(kind,editing){
     if(LIVE&&!editing){
       const go=$("#cp-go");
       go.disabled=true;go.textContent=media?"Uploading…":"Posting…";
-      let path=null;
+      let path=null,poster=null;
       if(media){
         const blob=await clipGet(media.id);
         if(!blob){go.disabled=false;go.textContent="Post to the feed";
@@ -3770,9 +3778,18 @@ function composerForm(kind,editing){
         if(up.error){go.disabled=false;go.textContent="Post to the feed";
           return toast(authMessage(up.error))}
         path=up.data;
+        /*  The still frame, for everybody else's feed.
+
+            If it fails the post still goes up — a video with a dull
+            thumbnail is worth far more than no video — so this is
+            deliberately not checked for an error. */
+        if(media.kind==="video"&&media.posterBlob){
+          const pu=await DB.uploadMedia(media.posterBlob,"photo");
+          if(!pu.error)poster=pu.data;
+        }
         go.textContent="Posting…";
       }
-      const r=await DB.addPost(d.txt,kind,d.fields,path,null,postAs);
+      const r=await DB.addPost(d.txt,kind,d.fields,path,null,postAs,poster);
       go.disabled=false;go.textContent="Post to the feed";
       if(r.error)return toast(authMessage(r.error));
       if(media)ATTACHED.delete(media.id);
@@ -7540,7 +7557,20 @@ function videoPoster(file){
         const c=document.createElement("canvas");
         c.width=Math.round((v.videoWidth||640)*scale);c.height=Math.round((v.videoHeight||360)*scale);
         c.getContext("2d").drawImage(v,0,0,c.width,c.height);
-        done({url:c.toDataURL("image/jpeg",0.5),dur:v.duration||0,w:c.width,h:c.height});
+        /*  A data: URL is enough to SHOW the frame on this phone and
+            useless for anything else. The frame also has to be
+            uploadable, because until now it never left the device —
+            which is why a video posted to the feed appeared as a
+            blank coloured square to everybody except the person who
+            posted it. toBlob gives a real file to send.
+
+            Quality 0.62 rather than 0.5: this is no longer a
+            thumbnail glimpsed for a second before posting, it is
+            what every other person sees in their feed. It lands
+            around 40 KB. */
+        const meta={url:c.toDataURL("image/jpeg",0.5),dur:v.duration||0,w:c.width,h:c.height};
+        if(c.toBlob)c.toBlob(bl=>done(Object.assign(meta,{blob:bl||null})),"image/jpeg",0.62);
+        else done(meta);
       }catch(e){bail()}
     };
     v.onloadedmetadata=()=>{try{v.currentTime=Math.min(0.5,(v.duration||1)/3)}catch(e){}};
@@ -7596,8 +7626,12 @@ async function attachFile(file){
     const pos=await videoPoster(file);
     ATTACHED.set(id,file);
     await clipPut(id,file);
-    return {id,kind:"video",poster:pos?pos.url:null,dur:pos?pos.dur:0,
-            w:pos?pos.w:640,h:pos?pos.h:360,size:file.size};
+    /*  posterBlob rides along to the composer so it can be uploaded
+        with the video. Held in memory only: it is regenerated in a
+        moment from a file that is itself in memory, so there is
+        nothing to gain by writing it to the database as well. */
+    return {id,kind:"video",poster:pos?pos.url:null,posterBlob:pos?pos.blob:null,
+            dur:pos?pos.dur:0,w:pos?pos.w:640,h:pos?pos.h:360,size:file.size};
   }catch(e){
     /*  "Couldn't read that file" told somebody holding a photo that
         the app had failed and nothing about what to do. The two
@@ -7617,9 +7651,23 @@ function mediaBlock(m){
   if(!m)return "";
   const ratio=(m.w&&m.h)?(m.w/m.h):1.5;
   const pad=Math.min(125,Math.max(56,100/ratio));
-  /* m.url means the file is on the server, so it is the same picture on
-     every device. m.poster is the local copy the demo makes on this phone. */
-  const src=m.poster||(m.kind!=="video"?m.url:null)||null;
+  /*  Where a thumbnail comes from, in order of how many people can
+      see it.
+
+      m.posterUrl is the still frame on the server: everybody sees
+      it. m.poster is the copy made on the phone that attached the
+      file, and only that phone has it. m.url is the file itself,
+      which works as an <img> for a photo and never for a video.
+
+      That last gap is what broke video. The old line was
+
+          m.poster || (m.kind !== "video" ? m.url : null)
+
+      so for a video, anybody who was not the person who posted it
+      fell through both branches to null and got the generic
+      gradient. Every video on Jammy was a blank swatch to everyone
+      else. */
+  const src=m.posterUrl||m.poster||(m.kind!=="video"?m.url:null)||null;
   return `<div class="pmedia" data-media="${esc(m.id)}" style="padding-bottom:${pad.toFixed(1)}%">
     ${src?`<img src="${esc(src)}" alt="${m.kind==="video"?"Video":"Photo"} attached to this post" loading="lazy">`
              :`<div class="noposter">${art(hash(m.id),"",{k:"pm"})}</div>`}
@@ -9095,11 +9143,16 @@ const DB = {
   feedPage(before,n,beforeId){ return JammyAPI.feed.posts(before,n,beforeId); },
   watchPosts(fn){ return JammyAPI.chat.watchPosts(fn); },
   unwatch(ch){ return JammyAPI.chat.unsubscribe(ch); },
-  addPost(body,tag,fields,mediaPath,trackId,bandId){
+  addPost(body,tag,fields,mediaPath,trackId,bandId,posterPath){
     const args={
       p_body:body||"", p_tag:tag||null, p_fields:fields||{},
       p_media_path:mediaPath||null, p_track_id:trackId||null
     };
+    /*  Same reasoning as p_band_id below: only sent when there is
+        one, so a database that has not had 38_video_posters.sql run
+        on it keeps working. Naming an argument a function does not
+        have fails the whole call. */
+    if(posterPath)args.p_poster_path=posterPath;
     /*  Only sent when a band was actually chosen.
 
         A database that has not had 30_post_as_band.sql run on it

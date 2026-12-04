@@ -139,3 +139,59 @@ begin
     || 'a file from another person''s folder is refused';
 end $$;
 reset role;
+
+-- ------------------------------------------------------------
+--  6. A VIDEO POST CARRIES A STILL FRAME EVERYBODY CAN SEE
+--
+--  Posting a video worked and watching one worked. What did not
+--  work was SEEING it in the feed, unless you were the person who
+--  posted it: the poster frame was drawn on a canvas and kept as a
+--  data: URL that never left the phone, so every video on Jammy
+--  was a blank coloured square to everyone else.
+-- ------------------------------------------------------------
+delete from posts;
+set role app_user;
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000001';
+
+select t('a video post takes a poster frame',
+  add_post(
+    p_body => 'take a listen',
+    p_media_path => '11110000-0000-0000-0000-000000000001/posts/v.mp4',
+    p_poster_path => '11110000-0000-0000-0000-000000000001/posts/v.jpg'
+  ) is not null);
+reset role;
+
+set role app_user;
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000002';
+select t('and SOMEBODY ELSE gets the frame, not a blank square',
+  (select poster_path is not null from feed_page()));
+select t('along with the video itself',
+  (select media_path like '%.mp4' from feed_page()));
+reset role;
+
+set role app_user;
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000001';
+do $$
+declare refused boolean := false;
+begin
+  begin
+    perform add_post(p_body => 'x',
+      p_media_path => '11110000-0000-0000-0000-000000000001/posts/v.mp4',
+      p_poster_path => '99990000-0000-0000-0000-000000000009/posts/stolen.jpg');
+  exception when others then refused := true;
+  end;
+  raise notice '%', case when refused then 'PASS  ' else 'FAIL  ' end
+    || 'a poster from somebody else''s folder is refused';
+end $$;
+do $$
+declare refused boolean := false;
+begin
+  begin
+    perform add_post(p_body => 'x',
+      p_poster_path => '11110000-0000-0000-0000-000000000001/posts/orphan.jpg');
+  exception when others then refused := true;
+  end;
+  raise notice '%', case when refused then 'PASS  ' else 'FAIL  ' end
+    || 'a poster with no video behind it is refused';
+end $$;
+reset role;

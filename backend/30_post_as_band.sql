@@ -44,6 +44,24 @@ begin;
 --  safely apply to a database whose state you are unsure of.
 drop function if exists add_post(text, text, jsonb, text, uuid);
 
+--  38_video_posters.sql supersedes this with a seven-argument
+--  version. If that one is already here, STOP: re-running this file
+--  would stand a second add_post() up beside it, and PostgREST would
+--  have to guess which one a call meant.
+--
+--  Migrations get re-run — that is the point of them being
+--  re-runnable — and "re-runnable" has to mean "ends in the right
+--  state", not "executes without error". A file that quietly
+--  reinstates the version before it is a downgrade wearing a
+--  migration's clothes.
+do $guard$
+begin
+  if to_regprocedure('public.add_post(text,text,jsonb,text,uuid,uuid,text)') is not null then
+    raise notice 'SKIPPING — a newer add_post() from migration 38 is already installed.';
+    return;
+  end if;
+
+  execute $fn$
 create or replace function add_post(
   p_body text default '',
   p_tag text default null,
@@ -53,7 +71,7 @@ create or replace function add_post(
   p_band_id uuid default null
 )
 returns uuid
-language plpgsql security definer set search_path = public, extensions as $$
+language plpgsql security definer set search_path = public, extensions as $body$
 declare
   me uuid := (select auth.uid());
   id_out uuid;
@@ -93,10 +111,12 @@ begin
   returning id into id_out;
 
   return id_out;
-end $$;
+end $body$;
+  $fn$;
 
-revoke all on function add_post(text, text, jsonb, text, uuid, uuid) from public;
-grant execute on function add_post(text, text, jsonb, text, uuid, uuid) to authenticated;
+  execute 'revoke all on function add_post(text, text, jsonb, text, uuid, uuid) from public';
+  execute 'grant execute on function add_post(text, text, jsonb, text, uuid, uuid) to authenticated';
+end $guard$;
 
 commit;
 
@@ -106,7 +126,10 @@ commit;
 do $$
 declare n int;
 begin
-  --  exactly one add_post, or calls become ambiguous
+  --  exactly one add_post, or calls become ambiguous. This holds
+  --  whether this file installed it or skipped because 38 had
+  --  already put a newer one here — in both cases there must be
+  --  exactly one, and it must take a band.
   select count(*) into n from pg_proc p
     join pg_namespace ns on ns.oid = p.pronamespace
    where ns.nspname = 'public' and p.proname = 'add_post';

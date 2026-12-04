@@ -457,6 +457,82 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
   }
 
   /* ---------------------------------------------------------- */
+  /* ---------------------------------------------------------- */
+  console.log("\n6b. A VIDEO IN THE FEED, SEEN BY SOMEBODY ELSE");
+  {
+    /*  Posting a video worked. Watching one worked. SEEING one in
+        the feed did not, unless you were the person who posted it.
+
+        The poster frame was drawn onto a canvas and kept as a data:
+        URL for the preview, and it never left the phone. The card
+        then chose its thumbnail like this:
+
+            m.poster || (m.kind !== "video" ? m.url : null)
+
+        A photo falls back to its own URL. A video deliberately does
+        not — you cannot point an <img> at an mp4 — so for every
+        viewer who was not the author, both branches came back null
+        and the card drew the generic gradient instead.
+
+        Every video on Jammy was a blank coloured square to everyone
+        else. This feeds back a row the way feed_page() now returns
+        one, from somebody ELSE's point of view (mine: false), and
+        the card has to show the real frame. */
+    await page.evaluate(() => {
+      window.__feed = [{ id: "fv1", author_id: "u9", body: "take a listen",
+        tag: "note", track_id: null,
+        media_path: "u9/posts/v.mp4", poster_path: "u9/posts/v.jpg",
+        fields: {}, created_at: new Date().toISOString(),
+        like_count: 0, comment_count: 0,
+        author_name: "Hasan Oro", author_handle: "hasan", author_city: "Boston",
+        author_photo: null, liked_by_me: false, mine: false,
+        band_id: null, band_name: null, band_avatar: null, edited_at: null }];
+      feedCursor = null; feedEnd = false; LIVEPOSTS = [];
+      return loadFeed();
+    });
+    await page.waitForTimeout(800);
+
+    const vid = await page.evaluate(() => {
+      const card = document.querySelector("#feed .post");
+      if (!card) return { card: false };
+      const img = card.querySelector(".pmedia img");
+      return { card: true,
+               img: !!img,
+               src: img ? img.getAttribute("src") : null,
+               gradient: !!card.querySelector(".pmedia .noposter"),
+               play: !!card.querySelector(".vplay") };
+    });
+    ok(vid.card, "somebody else's video post renders");
+    ok(vid.img && !vid.gradient,
+       "with a real still frame, not the gradient placeholder",
+       "this is what every video looked like to everyone but its author");
+    ok(vid.src === "/_m/u9/posts/v.jpg",
+       "pointed at the uploaded frame", "src was " + vid.src);
+    ok(vid.play, "and it still says it is a video");
+
+    /*  A post made before the poster existed must not break. Every
+        video posted up to today has no poster_path at all. */
+    await page.evaluate(() => {
+      window.__feed = [{ id: "fv2", author_id: "u9", body: "older one",
+        tag: "note", track_id: null, media_path: "u9/posts/old.mp4",
+        fields: {}, created_at: new Date().toISOString(),
+        like_count: 0, comment_count: 0,
+        author_name: "Hasan Oro", author_handle: "hasan", author_city: "Boston",
+        author_photo: null, liked_by_me: false, mine: false,
+        band_id: null, band_name: null, band_avatar: null, edited_at: null }];
+      feedCursor = null; feedEnd = false; LIVEPOSTS = [];
+      return loadFeed();
+    });
+    await page.waitForTimeout(700);
+    const old = await page.evaluate(() => {
+      const card = document.querySelector("#feed .post");
+      return { card: !!card, play: !!(card && card.querySelector(".vplay")) };
+    });
+    ok(old.card && old.play,
+       "and a video posted before today still draws, frame or no frame",
+       "older posts have no poster_path and must keep working");
+  }
+
   console.log("\n7. A PHONE WHERE IndexedDB DOES NOT WORK");
   {
     /*  This is the one that cost Sophia her post.
