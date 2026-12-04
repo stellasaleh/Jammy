@@ -188,7 +188,72 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
     "and a failed check changes nothing",
     "a flaky network must not rearrange the sign-in screen");
 
- console.log("\n8. DOES ANYTHING THROW WHILE DOING ALL THAT?");
+ console.log("\n8. THE STRIP AT THE TOP OF THE FEED");
+ /*  Stella asked what belongs in that row of circles. Not stories:
+     those need a density eighteen testers do not have, and the rail
+     was dead code anyway — allStories() returns [] for anybody
+     signed in, so it has never shown a thing in the live app.
+
+     It is availability now. Yours first, always, because the strip
+     has to ask for the thing the app exists for even when nobody
+     else has answered yet. */
+ await p.evaluate(() => {
+   JammyAPI.free.nearby = async () => ({ data: [
+     { id:"f1", display_name:"Mira Vance", handle:"mira", city:"Boston",
+       instruments:["Bass"], photo_path:null, miles:1.2,
+       free_until:new Date(Date.now()+3*3600000).toISOString() }], error:null });
+   go("feed"); return loadFree();
+ });
+ await p.waitForTimeout(500);
+ const strip = await p.evaluate(() => {
+   const rail = document.querySelector("#stories");
+   const mine = rail && rail.querySelector(".story.me");
+   return { hidden: !rail || rail.hidden,
+            count: rail ? rail.querySelectorAll(".story").length : 0,
+            mineFirst: !!(mine && rail.firstElementChild === mine),
+            minePrompt: mine ? mine.textContent.trim() : "",
+            other: rail ? [...rail.querySelectorAll(".story")]
+              .map(x => x.textContent.trim()).join(" / ") : "" };
+ });
+ ok(!strip.hidden, "the strip shows", "it is hidden, so nobody can say they are free");
+ ok(strip.mineFirst, "and yours is first");
+ ok(/free/i.test(strip.minePrompt), "asking you whether you are free",
+    "yours says: " + strip.minePrompt);
+ ok(/Mira/.test(strip.other), "with the people near you who said yes",
+    "strip reads: " + strip.other);
+
+ /*  And alone. A stories rail with one item looks broken; an
+     availability rail with one item is an invitation, so this is
+     the case that must NOT be hidden. */
+ const alone = await p.evaluate(async () => {
+   JammyAPI.free.nearby = async () => ({ data: [], error: null });
+   await loadFree();
+   const rail = document.querySelector("#stories");
+   return { hidden: rail.hidden, count: rail.querySelectorAll(".story").length };
+ });
+ ok(!alone.hidden && alone.count === 1,
+    "and it still shows when you are the only one on it",
+    "hidden=" + alone.hidden + " count=" + alone.count);
+
+ /*  Saying yes has to reach the server. Keeping it on the phone is
+     the bug that has bitten this app three times — the profile
+     edit, the ad queue, the post edit. */
+ const said = await p.evaluate(async () => {
+   let sent = null;
+   JammyAPI.free.set = async (u) => { sent = u; return { data: u, error: null } };
+   openFreeSheet();
+   const b = [...document.querySelectorAll("#fr-opts button")][0];
+   b.click();
+   await new Promise(r => setTimeout(r, 300));
+   return { sent, mine: S.me.freeUntil };
+ });
+ ok(!!said.sent, "choosing a time tells the server",
+    "nothing was sent — this would live on one phone and nowhere else");
+ ok(!!said.mine, "and the app remembers it for the strip");
+ ok(new Date(said.sent).getTime() > Date.now(),
+    "and the time it sends is in the future", "sent: " + said.sent);
+
+ console.log("\n9. DOES ANYTHING THROW WHILE DOING ALL THAT?");
  const real = errors.filter(e=>!/TUNNEL|fonts\.g|favicon/.test(e));
  ok(real.length===0, "no errors during the whole walk", real.join(" | "));
 

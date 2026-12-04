@@ -162,6 +162,13 @@ function makeAPI(opts = {}) {
       answerInvite: async (inv, yes) => { log.push("answerInvite:" + inv + ":" + yes); return opts.answerInviteFails ? err(opts.answerInviteFails) : { data: true, error: null }; },
       withdrawInvite: async (inv) => { log.push("withdrawInvite:" + inv); return { data: true, error: null }; },
     },
+    /*  Free to jam — the strip at the top of the feed, which
+        replaced a stories rail that never showed anything to a
+        signed-in person. 39_free_to_jam.sql has the reasoning. */
+    free: {
+      set: async (until) => { log.push("free.set:" + until); return { data: until, error: null }; },
+      nearby: async () => ({ data: opts.freeNearby || [], error: null }),
+    },
     clips: {
       send: async (c, blob, meta) => { log.push("sendClip:" + c); return opts.clipFails ? err(opts.clipFails) : { data: { id: "m1" }, error: null }; },
       url: async (p) => ({ data: { signedUrl: "https://files.example/" + p }, error: null }),

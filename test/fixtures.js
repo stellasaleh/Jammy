@@ -30,7 +30,7 @@ const rows = {
   roster: [{user_id:"u1",display_name:"Stella Saleh",handle:"stella",photo_path:null,
             instruments:["Trumpet"],role_label:"Horns",is_admin:true,on_jammy:true}],
   schedule: [],
-  convos: [], requests: [], messages: [], invites: []
+  convos: [], requests: [], messages: [], freeNearby: [], invites: []
 };
 window.__calls = [];
 const okr = (d) => Promise.resolve({ data: d, error: null });
@@ -79,6 +79,11 @@ window.JammyAPI = {
       account" threw against every suite that uses this file. The real
       server has them (20_account.sql); only the stand-in was missing,
       which looks exactly like a broken button. */
+  /*  Free to jam — the strip at the top of the feed. */
+  free: {
+    set: (until) => { window.__calls.push("free.set:"+until); return okr(until); },
+    nearby: () => okr(rows.freeNearby||[]),
+  },
   account: {
     export: () => okr({ profile:{}, posts:[], messages:[], tracks:[] }),
     remove: (confirm) => { window.__calls.push("account.remove:"+confirm); return okr(true); },

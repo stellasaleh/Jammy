@@ -208,7 +208,11 @@
     "looking_for", "looking_for_instruments", "influences",
     "rehearsal_days", "remote_ok",
     "verified_at", "is_banned", "terms_agreed_at", "created_at",
-    "has_location"
+    "has_location",
+    /*  Your own availability, for the strip at the top of the feed.
+        Readable by everyone, writable only through set_free_until()
+        — see 39_free_to_jam.sql, which grants exactly that. */
+    "free_until"
   ].join(",");
 
   const profile = {
@@ -822,6 +826,21 @@
   };
 
   /* ---------------- YOUR ACCOUNT ---------------- */
+  /*  "Free to jam" — the strip at the top of the feed.
+
+      It replaced a stories rail that returned [] for every signed-in
+      person, so it has never shown anything in the live app. The
+      reasoning for choosing availability over stories is written out
+      in 39_free_to_jam.sql. */
+  const free = {
+    /*  Until when, or null to clear. The server caps it at a week:
+        availability somebody set and forgot sends people to a
+        musician who is not there. */
+    set: (until) => call(() => sb.rpc("set_free_until", { p_until: until })),
+    nearby: (radiusMiles = 30, limit = 20) =>
+      call(() => sb.rpc("free_nearby", { radius_miles: radiusMiles, max_results: limit })),
+  };
+
   const account = {
     /* Everything Jammy holds about you, as one JSON document — the
        "Download my data" the privacy policy promises. Neither of these
@@ -1025,5 +1044,5 @@
       }),
   };
 
-  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account };
+  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account, free };
 })();

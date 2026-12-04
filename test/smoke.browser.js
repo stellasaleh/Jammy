@@ -88,7 +88,7 @@ const rows = {
               starts_at:new Date(Date.now()+6*864e5).toISOString(),
               ends_at:null,place:"The Middle East",address:null,note:null,
               visibility:"public",mine:false}],
-  convos: [], requests: [], messages: [],
+  convos: [], requests: [], messages: [], freeNearby: [],
   bandInvites: [{ invite_id:"inv1", band_id:"band1", band_name:"The Lantern Wires",
     band_city:"Boston", avatar_path:null, invited_by_name:"Mira Vance",
     instruments:["Guitar"], role:"Guitar", note:"Come play with us",
@@ -190,6 +190,9 @@ window.JammyAPI = {
            answerInvite: (inv,yes) => { window.__calls.push("bands.answerInvite:"+inv+":"+yes);
                                         rows.bandInvites = []; return okr(true); },
            withdrawInvite: (inv) => { window.__calls.push("bands.withdrawInvite:"+inv); return okr(true); } },
+  /*  Free to jam — the strip above the feed. */
+  free: { set:(u)=>{ window.__calls.push("free.set:"+u); return okr(u) },
+          nearby: () => okr(rows.freeNearby) },
   feed: { posts: (b,n,bid) => { window.__calls.push("feed.posts:"+(b?"more":"first")); return okr(rows.feed); },
           comments: () => okr([]), comment: () => okr({}),
           deleteComment: () => okr({}), subscribeComments: () => ({}), unsubscribe: () => {},

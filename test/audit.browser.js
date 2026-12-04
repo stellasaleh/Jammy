@@ -53,6 +53,9 @@ const bad = m => Promise.resolve({ data: null, error: { message: m } });
 const maybe = (name, d) => window.__fail[name] ? bad(window.__fail[name]) : ok(d);
 
 const POP = ${POPULATED};
+const freeRows = [{ id:"f1", display_name:"Mira Vance", handle:"mira", city:"Boston",
+  instruments:["Bass"], photo_path:null, miles:1.2,
+  free_until:new Date(Date.now()+3*3600000).toISOString() }];
 const invites = [{ invite_id:"inv1", band_id:"b1", band_name:"The Lantern Wires",
   band_city:"Boston", avatar_path:null, invited_by_name:"Mira Vance",
   instruments:["Guitar"], role:"Guitar", note:"Come play with us",
@@ -91,7 +94,8 @@ window.__api = {
           signOut: () => { log("signOut"); return ok({}); }, onChange: () => {},
           sendEmailCode: (e) => { log("sendCode:"+e); return maybe("sendCode", {}); },
           sendPhoneCode: (e) => { log("sendCode:"+e); return maybe("sendCode", {}); },
-          verifyEmail: (e,c) => { log("verify:"+c); return maybe("verify", { user:{ id:"u1" } }); },
+          providers: async () => ({ google:false, apple:false, email:null, phone:null }),
+    verifyEmail: (e,c) => { log("verify:"+c); return maybe("verify", { user:{ id:"u1" } }); },
           verifyPhone: (e,c) => { log("verify:"+c); return maybe("verify", { user:{ id:"u1" } }); },
           /* OAuth leaves the page and comes back signed in, so there is
              nothing to return here beyond "the redirect started" */
@@ -163,6 +167,10 @@ window.__api = {
            url: p => ok({ signedUrl: "/_t/"+p }) },
   find: { people: (q) => { log("searchPeople"); return ok([]); },
           bands: (q) => { log("searchBands"); return ok([]); } },
+  /*  Free to jam. An empty answer is the interesting one here: a
+      brand-new person on an empty Jammy is the only one on the
+      strip, and it still has to show and still has to ask. */
+  free: { set: (u) => maybe("free", u), nearby: () => ok(POP ? freeRows : []) },
   radio: { chart: () => ok(POP ? chart : []), logPlay: () => ok(null),
            upload: (b,m) => { log("uploadTrack"); return maybe("uploadTrack", { id:"t9" }); },
            url: p => p ? "/_t/"+p : null,

@@ -257,7 +257,16 @@ nav .nb[hidden]{display:none}
 .stories{display:flex;gap:12px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}
 .stories[hidden]{display:none}   /* `hidden` loses to display:flex above */
 .stories::-webkit-scrollbar{display:none}
-.story{flex:none;width:62px;text-align:center}
+.story{flex:none;width:64px;text-align:center;background:none;border:0;padding:0;cursor:pointer}
+/*  Yours, before you have said anything: a dashed ring and a +, so
+    it reads as something to fill in rather than as a face in a row
+    of faces. */
+.story.me .ring{background:none;border:1.5px dashed var(--line);position:relative}
+.story.me.on .ring{background:var(--ombre);border:0}
+.story .plus{position:absolute;right:-1px;bottom:-1px;width:20px;height:20px;border-radius:50%;
+  background:var(--mag-btn,var(--mag));color:#fff;font-size:15px;font-weight:700;line-height:19px;
+  box-shadow:0 0 0 2.5px var(--bg)}
+.story .sub{font-size:9.5px;color:var(--mag-ink);font-weight:700;margin-top:0}
 .story .ring{width:58px;height:58px;border-radius:50%;padding:2px;background:var(--ombre)}
 .story .ring .av{width:100%;height:100%;border:2px solid var(--bg)}
 .story span{display:block;font-size:10.5px;color:var(--dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2113,7 +2122,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-04c";
+const BUILD="2026-12-04d";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2924,6 +2933,11 @@ function serverMedia(path,posterPath){
 
 async function loadFeed(more){
   if(!LIVE||feedLoading)return;
+  /*  Who is free is refreshed alongside the feed rather than on its
+      own timer: it is the strip directly above the posts, and the
+      two should never disagree about how fresh they are. Not
+      awaited — a slow answer must not hold up the feed. */
+  if(!more)loadFree();
   if(more&&feedEnd)return;
   feedLoading=true;
   const r=await DB.feedPage(more?feedCursor:null,20,more?feedCursorId:null);
@@ -2947,25 +2961,169 @@ async function loadFeed(more){
   }else if(!more){feedCursor=null;feedCursorId=null}
   renderFeed();
 }
+/*  THE STRIP AT THE TOP OF THE FEED — "Free to jam"
+
+    Stella asked what belongs here: "Are we filling the rest of that
+    bar with other circles like Instagram stories, or what is the
+    industry standard for that?"
+
+    It is not stories. Stories are a density feature — they look
+    right on Instagram because enough people post every day that the
+    rail is always full. With eighteen testers the rail is empty, or
+    shows the same two faces all week, and an empty rail at the top
+    of the screen reads as an app nobody uses. LinkedIn shipped
+    stories in 2020 and pulled them in 2021 for exactly that. Jammy
+    would take on the moderation cost of ephemeral video and the
+    look of an abandoned product in exchange for nothing.
+
+    In this app it was worse than empty: allStories() returns [] for
+    anybody signed in, so the rail has been dead code in the live
+    app since it was written.
+
+    The strip under the header is the most valuable space in Jammy.
+    Instagram spends it on stories because posting is their engine.
+    Jammy's engine is finding somebody to play with, and the most
+    useful thing one musician can know about another is whether they
+    are free this weekend. So: the same circles, the same gesture,
+    something true behind them.
+
+    Yours is always first, and the rail shows even when you are the
+    only one in it — a stories rail with one item looks broken, but
+    an availability rail with one item is an invitation to do the
+    thing you opened the app for.  */
+let FREE_NEARBY=[], freeLoading=false;
+
+function freeLabel(until){
+  if(!until)return "";
+  const t=new Date(until).getTime(), h=(t-Date.now())/3600000;
+  if(h<=0)return "";
+  if(h<=4)return "now";
+  const d=new Date(until), today=new Date();
+  const sameDay=d.toDateString()===today.toDateString();
+  if(sameDay)return "today";
+  if(h<=48)return "tomorrow";
+  if(h<=72)return "3 days";
+  return "this week";
+}
+function iAmFree(){
+  const u=S.me&&S.me.freeUntil;
+  return !!(u&&new Date(u).getTime()>Date.now());
+}
+
+async function loadFree(){
+  if(!LIVE||freeLoading)return;
+  freeLoading=true;
+  const r=await DB.freeNearby(S.filters&&S.filters.radius?Math.max(S.filters.radius,30):30,20);
+  freeLoading=false;
+  /*  A failure here is silent on purpose. This is a strip above the
+      feed, not the feed: a toast about it would interrupt somebody
+      reading posts to tell them about a decoration. */
+  if(r.error)return;
+  FREE_NEARBY=(r.data||[]).map(x=>({
+    id:x.id, name:x.display_name||x.handle||"Someone", handle:x.handle,
+    city:x.city, photo_path:x.photo_path, instruments:x.instruments||[],
+    miles:x.miles, freeUntil:x.free_until }));
+  remember(FREE_NEARBY.map(x=>rowToArtist({
+    id:x.id, display_name:x.name, handle:x.handle, city:x.city,
+    photo_path:x.photo_path, instruments:x.instruments, genres:[] })));
+  renderStories();
+}
+
 function renderStories(){
   const c=$("#stories");c.innerHTML="";
-  /*  The rail is for other people's faces. On its own, one circle
-      labelled "Your post" hanging above an empty feed just looks
-      like something failed to load — and the + button already
-      posts. So it only appears once there is somebody in it. */
-  const others=allStories().filter(x=>!isBlocked(x.id));
-  c.hidden=!others.length;
-  if(!others.length)return;
-  const meS=el("div","story",`<div class="ring" style="background:var(--surface2)"><div class="av">${meAvatar()}</div></div><span>Your post</span>`);
-  meS.onclick=()=>openComposer();c.appendChild(meS);
-  others.forEach(s=>{
-    const p=A(s.id);
-    const d=el("div","story"+(s.live?" live":""),
-      `<div class="ring"><div class="av">${avatarOf(p)}</div></div>${s.live?`<span class="lv">${esc(s.txt||"LIVE")}</span>`:""}<span>${esc(p.name.split(" ")[0])}</span>`);
-    d.onclick=()=>openProfile(s.id);
+  if(!LIVE){
+    /*  The signed-out demo keeps its written-in rail, so somebody
+        looking at Jammy without an account still sees what the
+        screen is shaped like. */
+    const others=allStories().filter(x=>!isBlocked(x.id));
+    c.hidden=!others.length;
+    if(!others.length)return;
+    others.forEach(st=>{
+      const p=A(st.id);
+      const d=el("div","story",`<div class="ring"><div class="av">${avatarOf(p)}</div></div><span>${esc(p.name.split(" ")[0])}</span>`);
+      d.onclick=()=>openProfile(st.id);
+      c.appendChild(d);
+    });
+    return;
+  }
+
+  c.hidden=false;
+  const free=iAmFree();
+  const mine=el("button","story me"+(free?" on":""),
+    `<div class="ring"><div class="av">${meAvatar()}</div>${free?"":'<span class="plus">+</span>'}</div>`+
+    `<span>${free?esc(freeLabel(S.me.freeUntil)||"free"):"I'm free"}</span>`);
+  mine.setAttribute("aria-label",free?"You are free to play. Change or clear it.":"Say you are free to play");
+  mine.onclick=()=>openFreeSheet();
+  c.appendChild(mine);
+
+  FREE_NEARBY.filter(x=>!isBlocked(x.id)).forEach(x=>{
+    const p=A(x.id)||x;
+    const d=el("button","story on",
+      `<div class="ring"><div class="av">${avatarOf(p)}</div></div>`+
+      `<span>${esc((x.name||"").split(" ")[0])}</span>`+
+      `<span class="sub">${esc(freeLabel(x.freeUntil)||"free")}</span>`);
+    d.setAttribute("aria-label",`${x.name}, free ${freeLabel(x.freeUntil)}`);
+    d.onclick=()=>openProfile(x.id);
     c.appendChild(d);
   });
 }
+
+/*  Four answers, because a time picker for "want to play tonight?"
+    is three taps too many. Each one is a real moment, worked out
+    now rather than stored as a duration, so it does not drift. */
+function freeChoices(){
+  const now=new Date();
+  const endOfToday=new Date(now); endOfToday.setHours(23,59,0,0);
+  const tomorrow=new Date(endOfToday); tomorrow.setDate(tomorrow.getDate()+1);
+  /*  "This weekend" means the end of Sunday. On a Sunday it means
+      tonight, not a week from now — somebody tapping it on Sunday
+      afternoon means today. */
+  const sunday=new Date(now);
+  sunday.setDate(sunday.getDate()+((7-sunday.getDay())%7));
+  sunday.setHours(23,59,0,0);
+  return [
+    ["For the next few hours", new Date(now.getTime()+4*3600000)],
+    ["Today",                  endOfToday],
+    ["Today and tomorrow",     tomorrow],
+    ["This weekend",           sunday],
+  ].filter(([,when])=>when.getTime()>now.getTime()+60000);
+}
+
+function openFreeSheet(){
+  const sb=$("#sheetbody");
+  const free=iAmFree();
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">Free to play?</h2>
+    <p class="dimtext" style="margin:-4px 0 14px;font-size:13.5px">Musicians near you see this at the top of their feed. It clears itself when the time is up.</p>
+    <div id="fr-opts"></div>
+    ${free?`<button class="btn ghost" id="fr-clear" style="width:100%;margin-top:10px">Not right now</button>`:""}`;
+  const opts=$("#fr-opts");
+  freeChoices().forEach(([label,when])=>{
+    const b=el("button","btn ghost",label);
+    b.style.cssText="width:100%;margin-bottom:8px";
+    b.onclick=async()=>{
+      b.disabled=true;
+      const r=await DB.setFree(when.toISOString());
+      b.disabled=false;
+      if(r.error)return toast(authMessage(r.error));
+      S.me.freeUntil=r.data||when.toISOString();save();
+      $("#sheet").classList.remove("on");
+      renderStories();loadFree();
+      toast("You're on the list");
+    };
+    opts.appendChild(b);
+  });
+  if($("#fr-clear"))$("#fr-clear").onclick=async()=>{
+    const r=await DB.setFree(null);
+    if(r.error)return toast(authMessage(r.error));
+    S.me.freeUntil=null;save();
+    $("#sheet").classList.remove("on");
+    renderStories();
+    toast("Taken down");
+  };
+  $("#sheet").classList.add("on");
+}
+
 function relTime(iso){
   if(!iso)return "";
   const m=Math.floor((Date.now()-new Date(iso).getTime())/60000);
@@ -9143,6 +9301,20 @@ const DB = {
   feedPage(before,n,beforeId){ return JammyAPI.feed.posts(before,n,beforeId); },
   watchPosts(fn){ return JammyAPI.chat.watchPosts(fn); },
   unwatch(ch){ return JammyAPI.chat.unsubscribe(ch); },
+  /*  Free to jam. 39_free_to_jam.sql explains why the strip at the
+      top of the feed is availability and not stories. */
+  /*  Guarded, because a phone can be running a cached api.js from
+      before this existed while index.html has already updated. An
+      app that throws on load because a strip is missing is a worse
+      outcome than a missing strip. */
+  setFree(until){
+    if(!JammyAPI.free)return Promise.resolve({data:null,error:null});
+    return JammyAPI.free.set(until);
+  },
+  freeNearby(radius,limit){
+    if(!JammyAPI.free)return Promise.resolve({data:[],error:null});
+    return JammyAPI.free.nearby(radius,limit);
+  },
   addPost(body,tag,fields,mediaPath,trackId,bandId,posterPath){
     const args={
       p_body:body||"", p_tag:tag||null, p_fields:fields||{},
@@ -9296,6 +9468,11 @@ function adoptProfile(r){
      itself is unreadable through the table, and this flag is all the
      app ever wanted from it — whether the server knows where you are. */
   srvLoc=!!r.has_location;
+  /*  Your own availability, so the strip is right the moment the app
+      opens rather than after the first refresh. Absent on a database
+      that has not had 39_free_to_jam.sql run on it, which simply
+      leaves the strip asking. */
+  if("free_until" in r)S.me.freeUntil=r.free_until||null;
   /* The database is the truth for the city. A stale value cached on one
      device must never win over a correction made somewhere else. */
   if(r.city&&S.me&&S.me.loc&&!r.location)S.me.loc.label=r.city;
