@@ -74,6 +74,15 @@ window.JammyAPI = {
           like: () => okr({}), likers: () => okr([]), post: () => okr({}) },
   clips: { send: () => okr({}), url: () => okr("") },
   radio: { chart: () => okr([]), logPlay: () => okr({}), mine: () => okr([]) },
+  /*  The privacy policy promises both of these in as many words, and
+      the fake had neither — so "Download my data" and "Delete my
+      account" threw against every suite that uses this file. The real
+      server has them (20_account.sql); only the stand-in was missing,
+      which looks exactly like a broken button. */
+  account: {
+    export: () => okr({ profile:{}, posts:[], messages:[], tracks:[] }),
+    remove: (confirm) => { window.__calls.push("account.remove:"+confirm); return okr(true); },
+  },
   safety: { blocked: () => okr([]), block: (id) => { window.__calls.push("block"); return okr({}); },
             unblock: () => okr({}), report: () => { window.__calls.push("report"); return okr({}); } },
 };

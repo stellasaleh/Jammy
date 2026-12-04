@@ -48,7 +48,7 @@ echo
 
 TOTAL_PASS=0; TOTAL_FAIL=0; BROKEN=""
 
-for t in journey match-and-message permissions requests bands gigs roster feed account radio storage; do
+for t in journey match-and-message permissions requests bands bandpost gigs roster feed account radio storage; do
   [ -f "$HERE/test/$t.test.sql" ] || continue
   su postgres -c "psql -q -d jammy -f $HERE/test/reset.sql" >/dev/null 2>&1
   # the older tests expect a fixed cast; journey and gigs make their own
