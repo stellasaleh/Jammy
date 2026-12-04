@@ -171,6 +171,12 @@ window.__api = {
       brand-new person on an empty Jammy is the only one on the
       strip, and it still has to show and still has to ask. */
   free: { set: (u) => maybe("free", u), nearby: () => ok(POP ? freeRows : []) },
+  /*  The ad desk. A brand-new person is not staff, so none of this
+      should ever be reachable for them — which is the case this
+      file exists to look at. */
+  ads: { amStaff: () => ok(false), queue: () => ok([]), waiting: () => ok(0),
+         markPaid: () => ok(null), unmarkPaid: () => ok(null),
+         approve: () => ok(null), decline: () => ok(null), end: () => ok(null) },
   radio: { chart: () => ok(POP ? chart : []), logPlay: () => ok(null),
            upload: (b,m) => { log("uploadTrack"); return maybe("uploadTrack", { id:"t9" }); },
            url: p => p ? "/_t/"+p : null,

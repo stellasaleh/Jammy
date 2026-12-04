@@ -30,7 +30,7 @@ const rows = {
   roster: [{user_id:"u1",display_name:"Stella Saleh",handle:"stella",photo_path:null,
             instruments:["Trumpet"],role_label:"Horns",is_admin:true,on_jammy:true}],
   schedule: [],
-  convos: [], requests: [], messages: [], freeNearby: [], invites: []
+  convos: [], requests: [], messages: [], freeNearby: [], staff: false, adQueue: [], invites: []
 };
 window.__calls = [];
 const okr = (d) => Promise.resolve({ data: d, error: null });
@@ -83,6 +83,19 @@ window.JammyAPI = {
   free: {
     set: (until) => { window.__calls.push("free.set:"+until); return okr(until); },
     nearby: () => okr(rows.freeNearby||[]),
+  },
+  /*  The ad desk. amStaff answers false by default — a musician is
+      not a moderator, and the row must not appear for one. */
+  ads: {
+    amStaff: () => okr(!!rows.staff),
+    queue: () => okr(rows.adQueue||[]),
+    waiting: () => okr((rows.adQueue||[]).filter(a=>a.status==="pending").length),
+    markPaid: (req,cents,ref) => { window.__calls.push("ads.markPaid:"+req+":"+cents); return okr(new Date().toISOString()); },
+    unmarkPaid: (req) => okr(null),
+    approve: (req,weeks,unpaid) => { window.__calls.push("ads.approve:"+req+":"+weeks+":"+unpaid); return okr("ad1"); },
+    decline: (req,reason) => { window.__calls.push("ads.decline:"+req); return okr(null); },
+    end: (req) => { window.__calls.push("ads.end:"+req); return okr(null); },
+    submit: (f) => okr("req1"),
   },
   account: {
     export: () => okr({ profile:{}, posts:[], messages:[], tracks:[] }),

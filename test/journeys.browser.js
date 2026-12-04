@@ -253,7 +253,80 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
  ok(new Date(said.sent).getTime() > Date.now(),
     "and the time it sends is in the future", "sent: " + said.sent);
 
- console.log("\n9. DOES ANYTHING THROW WHILE DOING ALL THAT?");
+ console.log("\n9. THE AD DESK — VET, CHARGE, THEN PUBLISH");
+ /*  Stella: "if there's a way for me to vet each ad, to charge a
+     price, to get paid before it goes up, that would be a great
+     start." The word that matters is BEFORE, so that is what these
+     check: the order of the business, enforced in the screen as
+     well as on the server. */
+ const desk = await p.evaluate(async () => {
+   const req = { id:"r1", business:"The Sinclair", contact_email:"book@sinclair.test",
+     contact_name:null, kind:"venue", headline:"Open Tuesday slots",
+     body:"We have Tuesday nights free for local bands through the spring.",
+     cta_label:"See the room", cta_url:"https://sinclair.test", image_path:null,
+     plan:"venue_week", price_cents:4000, target_city:"Boston",
+     target_genres:[], target_instruments:[], note:null,
+     status:"pending", decline_reason:null, paid_at:null,
+     amount_paid_cents:null, payment_ref:null,
+     starts_at:null, ends_at:null, created_at:new Date().toISOString() };
+   JammyAPI.ads.queue = async () => ({ data:[req], error:null });
+   await openAdDesk("pending");
+   await new Promise(r => setTimeout(r, 350));
+   const card = document.querySelector(".adcard");
+   const btns = card ? [...card.querySelectorAll(".adacts .btn")] : [];
+   return {
+     drew: !!card,
+     /*  The creative itself has to be on screen. Judging an ad from
+         its field names is not vetting it. */
+     showsHeadline: !!card && /Open Tuesday slots/.test(card.textContent),
+     showsBody: !!card && /Tuesday nights free/.test(card.textContent),
+     showsLink: !!card && /sinclair\.test/.test(card.textContent),
+     saysUnpaid: !!card && /Not paid/.test(card.textContent),
+     buttons: btns.map(b => b.textContent.trim() + (b.disabled ? " [off]" : "")),
+   };
+ });
+ ok(desk.drew, "a waiting request draws on the desk");
+ ok(desk.showsHeadline && desk.showsBody && desk.showsLink,
+    "with the actual ad on it, and where its button goes",
+    "you cannot vet what you cannot read: " + JSON.stringify(desk));
+ ok(desk.saysUnpaid, "and says plainly that nobody has paid");
+ ok(desk.buttons.some(b => /^Approve\b.*\[off\]/.test(b)),
+    "APPROVE IS OFF UNTIL THE MONEY IS IN",
+    "buttons were: " + JSON.stringify(desk.buttons));
+ ok(desk.buttons.some(b => /free/i.test(b)),
+    "with a separate button for running one for nothing",
+    "giving something away should be said out loud, not done by leaving the door open");
+
+ /*  And once paid, it can go up — carrying the number of weeks. */
+ const after = await p.evaluate(async () => {
+   const req = { id:"r1", business:"The Sinclair", contact_email:"b@s.test",
+     kind:"venue", headline:"Open Tuesday slots", body:"Tuesday nights free for local bands.",
+     cta_label:"See the room", cta_url:null, plan:"venue_week", price_cents:4000,
+     target_genres:[], target_instruments:[], status:"pending",
+     paid_at:new Date().toISOString(), amount_paid_cents:4000, payment_ref:"stripe_abc",
+     created_at:new Date().toISOString() };
+   let sent = null;
+   JammyAPI.ads.queue = async () => ({ data:[req], error:null });
+   JammyAPI.ads.approve = async (id, weeks, unpaid) => { sent = { id, weeks, unpaid }; return { data:"ad1", error:null } };
+   await openAdDesk("pending");
+   await new Promise(r => setTimeout(r, 350));
+   const card = document.querySelector(".adcard");
+   const paidText = card ? /Paid \$40/.test(card.textContent) : false;
+   const go = [...card.querySelectorAll(".adacts .btn")].find(b => /Approve for 1 week/.test(b.textContent));
+   if (go) go.click();
+   await new Promise(r => setTimeout(r, 300));
+   return { paidText, sent, enabled: go ? !go.disabled : false };
+ });
+ ok(after.paidText, "a paid request shows what was paid");
+ ok(after.enabled, "and Approve is live once it is");
+ ok(after.sent && after.sent.id === "r1" && after.sent.weeks === 1,
+    "approving sends the request and the run length",
+    "sent: " + JSON.stringify(after.sent));
+ ok(after.sent && after.sent.unpaid === false,
+    "and does NOT quietly pass the free-placement override",
+    "that override is how an unpaid ad would reach the feed");
+
+ console.log("\n10. DOES ANYTHING THROW WHILE DOING ALL THAT?");
  const real = errors.filter(e=>!/TUNNEL|fonts\.g|favicon/.test(e));
  ok(real.length===0, "no errors during the whole walk", real.join(" | "));
 

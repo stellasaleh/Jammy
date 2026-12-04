@@ -565,6 +565,29 @@ button.bavbig,button.avbig{cursor:pointer}
   background:var(--surface2);border:1px solid var(--line);align-self:flex-start}
 .cmdel svg{width:12px;height:12px;stroke:var(--dim);fill:none;stroke-width:2.2}
 
+/*  THE AD DESK.
+    A card per request, with the creative drawn the way a musician
+    will see it — deciding whether something belongs in the feed
+    means looking at what will BE in the feed, not at a row of
+    database fields. */
+.adcard{border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:12px;
+  background:var(--surface)}
+.adtop{display:flex;align-items:center;gap:9px;margin-bottom:3px}
+.adtop b{font-size:15.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adstatus{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+  padding:3px 7px;border-radius:999px;background:var(--surface2);color:var(--dim);flex:none}
+.adstatus.live{background:rgba(229,40,92,.14);color:var(--mag-ink)}
+.adstatus.declined,.adstatus.ended{opacity:.75}
+.addim{font-size:12px;color:var(--dim);line-height:1.5}
+.addim a{color:var(--mag-ink);font-weight:600}
+.adprev{margin-top:10px;border:1px dashed var(--line);border-radius:12px;padding:11px 12px;
+  background:var(--bg)}
+.adprev-h{font-weight:700;font-size:14.5px;margin-bottom:3px}
+.adprev-b{font-size:13px;color:var(--dim);line-height:1.5}
+.adprev-cta{display:inline-block;margin-top:9px;font-size:12px;font-weight:700;color:var(--mag-ink)}
+.adacts{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.adacts .btn{flex:1 1 auto;min-width:118px;font-size:13px;padding:9px 12px;margin:0}
+.adacts .btn:disabled{opacity:.42}
 .advlink{display:block;width:100%;margin-top:9px;font-size:11px;font-weight:600;color:var(--dim);
   text-align:center;padding:5px;border-radius:9px;border:1px dashed var(--line)}
 .admedia{margin-top:11px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
@@ -2122,7 +2145,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-04d";
+const BUILD="2026-12-04e";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2961,6 +2984,212 @@ async function loadFeed(more){
   }else if(!more){feedCursor=null;feedCursorId=null}
   renderFeed();
 }
+/*  ============================================================
+    THE AD DESK — Stella's side of the business
+
+    Stella: "build a place for me, as the moderator of this entire
+    thing, to manage the ads... if there's a way for me to vet each
+    ad, to charge a price, to get paid before it goes up, that
+    would be a great start."
+
+    Before this, running the business meant pasting queries out of
+    MODERATOR.sql into the Supabase editor. That is fine once and
+    miserable every week.
+
+    The order of the buttons is the order of the business, and it
+    is deliberate: you read it, you take the money, THEN you
+    publish it. Approve is disabled until the money is marked in,
+    because that is what she asked for, and the server refuses it
+    anyway — the greyed-out button is the explanation, not the
+    rule. A placement she wants to run for nothing has its own
+    button that says so out loud, because the honest way to give
+    something away is to say you are giving it away.
+    ============================================================ */
+/*  Whether this account can run the business.
+
+    Inferring it from the waiting count does not work, which is what
+    I tried first: zero is ambiguous — a moderator with an empty
+    queue looks exactly like a musician — so Stella would never have
+    seen her own console until somebody happened to submit
+    something. is_staff() answers directly.
+
+    A member who edits this flag to true in their own browser gets a
+    screen whose every button comes back "not authorised": the row
+    is hidden as a courtesy, and the server is the rule. */
+let IS_STAFF=false, AD_WAITING=0;
+
+async function checkStaff(){
+  if(!LIVE||!JammyAPI.ads)return;
+  const r=await DB.amStaff();
+  if(r.error||!r.data)return;
+  IS_STAFF=true;
+  renderYou();
+  loadAdWaiting();
+}
+
+/*  A yes/no on top of menuSheet(), which is how every other
+    confirmation in Jammy is drawn. Pulling in a second pattern for
+    the ad desk would have made one screen look like a different
+    app. */
+function confirmThen(title,sub,label,go){
+  menuSheet(title,sub,[{label,danger:true,go}]);
+}
+
+/*  The plan arrives as the key the form used — "venue_week" — and
+    that is a database value, not something to show somebody. */
+const PLAN_LABEL={venue_week:"1 week",venue_month:"1 month",
+                  brand_week:"1 week",brand_month:"1 month"};
+function planLabel(k){return PLAN_LABEL[k]||String(k||"").replace(/_/g," ")}
+
+function money(cents){
+  if(cents==null)return "—";
+  return "$"+(cents/100).toFixed(cents%100?2:0);
+}
+
+async function loadAdWaiting(){
+  if(!LIVE||!JammyAPI.ads)return;
+  const r=await DB.adWaiting();
+  if(r.error)return;
+  AD_WAITING=r.data||0;
+  const b=$("#addesk-badge");
+  if(b){b.textContent=AD_WAITING;b.hidden=!AD_WAITING}
+}
+
+async function openAdDesk(status){
+  status=status||"pending";
+  const sb=$("#sheetbody");
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">Ad desk</h2>
+    <div class="vswitch" id="ad-tabs" style="margin:6px 0 12px">
+      ${[["pending","Waiting"],["live","Running"],["all","Everything"]]
+        .map(([k,l])=>`<button data-st="${k}"${k===status?' class="on"':''}>${l}</button>`).join("")}
+    </div>
+    <div id="ad-list"><p class="dimtext">Loading…</p></div>`;
+  $("#sheet").classList.add("on");
+  sb.querySelectorAll("#ad-tabs button").forEach(b=>b.onclick=()=>openAdDesk(b.dataset.st));
+
+  const r=await DB.adQueue(status);
+  const host=$("#ad-list");
+  if(!host)return;
+  if(r.error){host.innerHTML=`<p class="dimtext">${esc(authMessage(r.error))}</p>`;return}
+  const rows=r.data||[];
+  if(!rows.length){
+    host.innerHTML=`<div class="empty"><h3>${status==="pending"?"Nothing waiting":"Nothing here"}</h3>
+      <p style="font-size:13.5px">${status==="pending"
+        ? "When a venue fills in the form on jammy.social, it lands here."
+        : "Approved placements show under Running."}</p></div>`;
+    return;
+  }
+  host.innerHTML="";
+  rows.forEach(a=>host.appendChild(adCard(a,status)));
+}
+
+function adCard(a,status){
+  const paid=!!a.paid_at;
+  const card=el("div","adcard");
+  card.innerHTML=`
+    <div class="adtop">
+      <b>${esc(a.business)}</b>
+      <span class="adstatus ${esc(a.status)}">${esc(a.status)}</span>
+    </div>
+    <div class="addim">${esc(a.kind==="venue"?"Venue listing":"Brand placement")} ·
+      ${esc(planLabel(a.plan))} · ${money(a.price_cents)}${a.target_city?" · "+esc(a.target_city):""}</div>
+
+    <!--  The creative, drawn the way a musician will see it, because
+          deciding whether it belongs in the feed means looking at
+          what will be IN the feed, not at a row of database fields. -->
+    <div class="adprev">
+      <div class="adprev-h">${esc(a.headline)}</div>
+      <div class="adprev-b">${esc(a.body)}</div>
+      <span class="adprev-cta">${esc(a.cta_label||"Learn more")}</span>
+    </div>
+
+    <div class="addim" style="margin-top:8px">
+      ${esc(a.contact_name?a.contact_name+" · ":"")}<a href="mailto:${esc(a.contact_email)}">${esc(a.contact_email)}</a>
+      ${a.cta_url?`<br>Links to: <span style="word-break:break-all">${esc(a.cta_url)}</span>`:"<br>No link given"}
+      ${a.note?`<br>They said: “${esc(a.note)}”`:""}
+      <br>${paid?`<b style="color:var(--ok,var(--mag-ink))">Paid ${money(a.amount_paid_cents)}${a.payment_ref?" · "+esc(a.payment_ref):""}</b>`:"<b>Not paid</b>"}
+      ${a.status==="live"&&a.ends_at?`<br>Runs until ${esc(new Date(a.ends_at).toLocaleDateString())}`:""}
+      ${a.decline_reason?`<br>Declined: ${esc(a.decline_reason)}`:""}
+    </div>
+    <div class="adacts"></div>`;
+  const acts=card.querySelector(".adacts");
+  const add=(label,cls,fn)=>{const b=el("button","btn "+cls,label);b.onclick=()=>fn(b);acts.appendChild(b);return b};
+  const refresh=()=>{openAdDesk(status);loadAdWaiting()};
+  const run=async(b,p,ok)=>{
+    b.disabled=true;const r=await p;b.disabled=false;
+    if(r.error)return toast(authMessage(r.error));
+    toast(ok);refresh();
+  };
+
+  if(a.status==="live"){
+    add("Stop running this","ghost",b=>confirmThen(
+      "Stop this placement?","It comes out of the feed straight away. The record of it is kept.",
+      "Stop it",()=>run(b,DB.adEnd(a.id),"Taken down")));
+  }else if(a.status==="declined"||a.status==="ended"){
+    /*  Nothing to do. The row is here as a record. */
+  }else{
+    if(!paid){
+      add("Mark as paid","",b=>askPaid(a,()=>refresh()));
+      const ap=add("Approve","ghost",()=>{});
+      ap.disabled=true;
+      ap.title="Mark it paid first, or use the free-placement button";
+      add("Run it for free","ghost",b=>confirmThen(
+        "Run this for nothing?",
+        "It goes into the feed with no payment recorded. Use this for a friend's venue or a trade, not because the invoice is late.",
+        "Yes, run it free",()=>run(b,DB.adApprove(a.id,1,true),"Running")));
+    }else{
+      add("Approve for 1 week","",b=>run(b,DB.adApprove(a.id,1),"Running"));
+      add("4 weeks","ghost",b=>run(b,DB.adApprove(a.id,4),"Running"));
+      add("Undo paid","ghost",b=>run(b,DB.adUnmarkPaid(a.id),"Payment cleared"));
+    }
+    add("Decline","ghost",b=>askDecline(a,()=>refresh()));
+  }
+  return card;
+}
+
+function askPaid(a,after){
+  const sb=$("#sheetbody");
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">Money received</h2>
+    <p class="dimtext" style="margin:-4px 0 14px;font-size:13.5px">Jammy never sees a card. Take the money however you like — a Stripe payment link, a transfer, cash at the door — and record it here so the placement can go up.</p>
+    <div class="field"><label>How much, in dollars</label>
+      <input id="ap-amt" type="number" inputmode="decimal" step="0.01" value="${((a.price_cents||0)/100).toFixed(2)}"></div>
+    <div class="field"><label>Reference, so you can find it later</label>
+      <input id="ap-ref" type="text" placeholder="Stripe id, invoice number, “cash”"></div>
+    <button class="btn" id="ap-go" style="width:100%">Mark as paid</button>
+    <button class="btn ghost" id="ap-back" style="width:100%;margin-top:8px">Back</button>`;
+  $("#ap-back").onclick=()=>openAdDesk("pending");
+  $("#ap-go").onclick=async()=>{
+    const dollars=parseFloat($("#ap-amt").value);
+    if(!isFinite(dollars)||dollars<0)return toast("Put in an amount");
+    const b=$("#ap-go");b.disabled=true;
+    const r=await DB.adMarkPaid(a.id,Math.round(dollars*100),$("#ap-ref").value);
+    b.disabled=false;
+    if(r.error)return toast(authMessage(r.error));
+    toast("Recorded");after&&after();
+  };
+}
+
+function askDecline(a,after){
+  const sb=$("#sheetbody");
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">Decline this?</h2>
+    <p class="dimtext" style="margin:-4px 0 14px;font-size:13.5px">${esc(a.business)} will not be told automatically — write to them if you want to explain. The reason is for you.</p>
+    <div class="field"><label>Reason, for your own records</label>
+      <input id="ad-why" type="text" placeholder="Off-topic, bad link, wrong city…"></div>
+    <button class="btn" id="ad-dgo" style="width:100%">Decline it</button>
+    <button class="btn ghost" id="ad-dback" style="width:100%;margin-top:8px">Back</button>`;
+  $("#ad-dback").onclick=()=>openAdDesk("pending");
+  $("#ad-dgo").onclick=async()=>{
+    const b=$("#ad-dgo");b.disabled=true;
+    const r=await DB.adDecline(a.id,$("#ad-why").value);
+    b.disabled=false;
+    if(r.error)return toast(authMessage(r.error));
+    toast("Declined");after&&after();
+  };
+}
+
 /*  THE STRIP AT THE TOP OF THE FEED — "Free to jam"
 
     Stella asked what belongs here: "Are we filling the rest of that
@@ -6347,6 +6576,26 @@ function renderYou(){
        and that is where it already is. */
    ["Advertise on Jammy",()=>"Send a venue the link",()=>openAdvertise()]
   ];
+
+  /*  The ad desk, for staff only.
+
+      Hiding the row is a courtesy, not the security: every function
+      behind it is security definer and checks is_staff() itself, so
+      a member who found the call would be told "not authorised".
+      The row is hidden because a moderator console on a musician's
+      profile is confusing, not because it would be dangerous.
+
+      It is added here rather than in the list above because the
+      list is what every member sees, and this is not. */
+  if(LIVE&&IS_STAFF){
+    const row=el("button","crow");row.style.cssText="padding-left:0;padding-right:0";
+    row.innerHTML=`<div class="t"><b>Ad desk</b><span>Read, charge for, and publish placements</span></div>
+      <span class="nb" id="addesk-badge" hidden>0</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+    row.onclick=()=>openAdDesk("pending");
+    set.appendChild(row);
+    if(AD_WAITING){const b=row.querySelector("#addesk-badge");b.textContent=AD_WAITING;b.hidden=false}
+  }
   SETTINGS.forEach(([title,sub,fn])=>{
     const row=el("button","crow");row.style.paddingLeft="0";row.style.paddingRight="0";
     row.innerHTML=`<div class="t"><b>${title}</b><span>${esc(sub())}</span></div>
@@ -9307,6 +9556,29 @@ const DB = {
       before this existed while index.html has already updated. An
       app that throws on load because a strip is missing is a worse
       outcome than a missing strip. */
+  /*  The ad desk. Every one of these is refused by the server for
+      anybody who is not staff, so exposing them here is safe: the
+      screen is hidden for everyone else as a courtesy, not as the
+      security. 40_ad_desk.sql holds the actual rules. */
+  amStaff(){ return JammyAPI.ads?JammyAPI.ads.amStaff():Promise.resolve({data:false,error:null}); },
+  adQueue(status){ return JammyAPI.ads.queue(status); },
+  adWaiting(){ return JammyAPI.ads.waiting(); },
+  adMarkPaid(req,cents,ref){ return JammyAPI.ads.markPaid(req,cents,ref); },
+  adUnmarkPaid(req){ return JammyAPI.ads.unmarkPaid(req); },
+  /*  allowUnpaid is coerced HERE, not left to the layer below.
+
+      It is the flag that lets a placement into the feed without
+      anybody having paid, and it was being handed on as undefined
+      and turned into false by a `!!` further down. That works
+      until somebody changes the layer that does the coercing. A
+      value that decides whether money is required should be a
+      boolean at every step, not a maybe that something downstream
+      is trusted to tidy up. */
+  adApprove(req,weeks,allowUnpaid){
+    return JammyAPI.ads.approve(req,Number(weeks)||1,allowUnpaid===true);
+  },
+  adDecline(req,reason){ return JammyAPI.ads.decline(req,reason); },
+  adEnd(req){ return JammyAPI.ads.end(req); },
   setFree(until){
     if(!JammyAPI.free)return Promise.resolve({data:null,error:null});
     return JammyAPI.free.set(until);
@@ -10095,6 +10367,9 @@ setTimeout(checkForUpdate, 2500);
     redraws itself if the answer differs, so a slow network delays
     nothing. */
 askProviders();
+/*  And whether this account runs the business, which decides
+    whether the ad desk is drawn at all. */
+checkStaff();
 
 /*  Every form field says what it is on screen, and none of them said
     it to a screen reader.

@@ -453,6 +453,54 @@ $("f-send").onclick = async function(){
   $("f-send").textContent = "Sending…";
 
   if (LIVE) {
+    /*  submit_ad_request() is an ordinary database function and
+        works the moment 40_ad_desk.sql has been run.
+
+        This used to call an edge function named "ad-request". Its
+        source is in backend/functions/ad-request, and an edge
+        function only exists once it has been DEPLOYED with the
+        Supabase CLI — a login, an install and a command. Until
+        that happens the call fails, and every venue filling in this
+        form was told "something went wrong, please email us
+        instead". A form that needs a deploy nobody has done is a
+        form that does not work.
+
+        The edge function is still tried if the RPC is not there,
+        so a database that has not had migration 40 run on it keeps
+        whatever behaviour it had. */
+    try {
+      var r = await sb.rpc("submit_ad_request", {
+        p_business: payload.business,
+        p_contact_email: payload.contact_email,
+        p_contact_name: payload.contact_name || null,
+        p_kind: payload.kind,
+        p_headline: payload.headline,
+        p_body: payload.body,
+        p_cta_label: payload.cta_label || "Learn more",
+        p_cta_url: payload.cta_url || null,
+        p_plan: plan,
+        p_price_cents: Math.round((payload.price || 0) * 100),
+        p_target_city: payload.city || null,
+        p_target_genres: payload.genres || [],
+        p_target_instruments: payload.instruments || [],
+        p_note: payload.note || null
+      });
+      if (!r.error) {
+        $("formbody").style.display = "none";
+        $("done").classList.add("on");
+        return;
+      }
+      /*  A refusal the server wrote is for the person reading it —
+          a bad link, a body too short, too many tries in an hour.
+          Those are not "something went wrong", they are an answer. */
+      var m = String((r.error && r.error.message) || "");
+      if (m && !/function .*does not exist|schema cache/i.test(m)) {
+        $("f-send").disabled = false;
+        $("f-send").textContent = "Send request";
+        return fail(m);
+      }
+    } catch (e) { /* fall through to the edge function */ }
+
     try {
       var res = await sb.functions.invoke("ad-request", { body: payload });
       if (res.error) throw res.error;

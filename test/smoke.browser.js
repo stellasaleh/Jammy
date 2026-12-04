@@ -193,6 +193,9 @@ window.JammyAPI = {
   /*  Free to jam — the strip above the feed. */
   free: { set:(u)=>{ window.__calls.push("free.set:"+u); return okr(u) },
           nearby: () => okr(rows.freeNearby) },
+  ads: { amStaff: () => okr(false), queue: () => okr([]), waiting: () => okr(0),
+         markPaid: () => okr(null), unmarkPaid: () => okr(null),
+         approve: () => okr(null), decline: () => okr(null), end: () => okr(null) },
   feed: { posts: (b,n,bid) => { window.__calls.push("feed.posts:"+(b?"more":"first")); return okr(rows.feed); },
           comments: () => okr([]), comment: () => okr({}),
           deleteComment: () => okr({}), subscribeComments: () => ({}), unsubscribe: () => {},

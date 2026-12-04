@@ -841,6 +841,43 @@
       call(() => sb.rpc("free_nearby", { radius_miles: radiusMiles, max_results: limit })),
   };
 
+  /*  THE AD DESK — Stella's side of the business.
+
+      "build a place for me, as the moderator of this entire thing,
+      to manage the ads... to vet each ad, to charge a price, to get
+      paid before it goes up."
+
+      Every one of these is security definer and checks is_staff()
+      in its own body, so having them here is not a way in: an
+      ordinary member calling ad_queue() gets nothing and calling
+      approve_ad() gets "not authorised". 40_ad_desk.sql has the
+      reasoning. */
+  const ads = {
+    /*  Whether this account can run the business. is_staff() takes
+        no argument and answers about the caller, so it cannot be
+        used to ask about anybody else. */
+    amStaff: () => call(() => sb.rpc("is_staff")),
+    queue: (status = "pending") => call(() => sb.rpc("ad_queue", { p_status: status })),
+    waiting: () => call(() => sb.rpc("ad_queue_count")),
+    markPaid: (req, cents, ref) =>
+      call(() => sb.rpc("mark_ad_paid", { req, cents: cents ?? null, ref: ref || null })),
+    unmarkPaid: (req) => call(() => sb.rpc("unmark_ad_paid", { req })),
+    /*  allowUnpaid is deliberately a separate argument rather than
+        something the caller can forget: the server refuses an
+        unpaid placement unless it is explicitly told the placement
+        is free. */
+    approve: (req, weeks, allowUnpaid) =>
+      call(() => sb.rpc("approve_ad",
+        { req, weeks: weeks || 1, allow_unpaid: !!allowUnpaid })),
+    decline: (req, reason) => call(() => sb.rpc("decline_ad", { req, reason: reason || null })),
+    end: (req) => call(() => sb.rpc("end_ad", { req })),
+    /*  The submission door, used by advertise.html, not by the app.
+        It is the one call in this file a signed-out stranger may
+        make, which is why the function validates everything itself
+        and rate-limits. */
+    submit: (fields) => call(() => sb.rpc("submit_ad_request", fields)),
+  };
+
   const account = {
     /* Everything Jammy holds about you, as one JSON document — the
        "Download my data" the privacy policy promises. Neither of these
@@ -1044,5 +1081,5 @@
       }),
   };
 
-  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account, free };
+  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account, free, ads };
 })();

@@ -169,6 +169,18 @@ function makeAPI(opts = {}) {
       set: async (until) => { log.push("free.set:" + until); return { data: until, error: null }; },
       nearby: async () => ({ data: opts.freeNearby || [], error: null }),
     },
+    /*  The ad desk. amStaff answers false by default: a musician is
+        not a moderator, and the row must never appear for one. */
+    ads: {
+      amStaff: async () => ({ data: !!opts.staff, error: null }),
+      queue: async () => ({ data: opts.adQueue || [], error: null }),
+      waiting: async () => ({ data: (opts.adQueue || []).filter(a => a.status === "pending").length, error: null }),
+      markPaid: async (req, cents, ref) => { log.push("ads.markPaid:" + req + ":" + cents); return { data: new Date().toISOString(), error: null }; },
+      unmarkPaid: async () => ({ data: null, error: null }),
+      approve: async (req, weeks, unpaid) => { log.push("ads.approve:" + req + ":" + weeks + ":" + unpaid); return { data: "ad1", error: null }; },
+      decline: async (req) => { log.push("ads.decline:" + req); return { data: null, error: null }; },
+      end: async (req) => { log.push("ads.end:" + req); return { data: null, error: null }; },
+    },
     clips: {
       send: async (c, blob, meta) => { log.push("sendClip:" + c); return opts.clipFails ? err(opts.clipFails) : { data: { id: "m1" }, error: null }; },
       url: async (p) => ({ data: { signedUrl: "https://files.example/" + p }, error: null }),
