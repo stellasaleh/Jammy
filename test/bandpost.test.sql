@@ -195,3 +195,73 @@ begin
     || 'a poster with no video behind it is refused';
 end $$;
 reset role;
+
+-- ------------------------------------------------------------
+--  7. A JAM WITH A PIN ON IT
+--
+--  Stella: "people can post the location of their jam as part of
+--  the post feature... other people can navigate toward that jam."
+--
+--  The rule worth testing hardest is which posts may carry one. A
+--  gig at a venue is meant to be found. A rehearsal in somebody's
+--  basement is not, and 17_gigs.sql already keeps a rehearsal
+--  address to band members.
+-- ------------------------------------------------------------
+delete from posts;
+set role app_user;
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000001';
+
+select t('a gig can carry a pin',
+  add_post(p_body => 'Thursday at the Lilypad', p_tag => 'show',
+    p_lat => 42.3736, p_lng => -71.1097, p_place => 'The Lilypad, Cambridge') is not null);
+
+select t('and the place name is kept with it',
+  (select place = 'The Lilypad, Cambridge' and lat is not null from posts));
+
+do $$
+declare refused boolean := false;
+begin
+  begin
+    perform add_post(p_body => 'looking for a drummer', p_tag => 'looking',
+      p_lat => 42.37, p_lng => -71.10, p_place => 'my house');
+  exception when others then refused := true;
+  end;
+  raise notice '%', case when refused then 'PASS  ' else 'FAIL  ' end
+    || 'a pin on an ordinary post is refused — it is for invitations only';
+end $$;
+
+do $$
+declare refused boolean := false;
+begin
+  begin
+    perform add_post(p_body => 'x', p_tag => 'show', p_lat => 42.37);
+  exception when others then refused := true;
+  end;
+  raise notice '%', case when refused then 'PASS  ' else 'FAIL  ' end
+    || 'half a coordinate is refused';
+end $$;
+
+do $$
+declare refused boolean := false;
+begin
+  begin
+    perform add_post(p_body => 'x', p_tag => 'show', p_lat => 0, p_lng => 0,
+      p_place => 'nowhere');
+  exception when others then refused := true;
+  end;
+  raise notice '%', case when refused then 'PASS  ' else 'FAIL  ' end
+    || 'the null island coordinate is refused, where every typo lands';
+end $$;
+reset role;
+
+set role app_user;
+set request.jwt.claim.sub = '11110000-0000-0000-0000-000000000002';
+select t('somebody else finds it on the map',
+  (select count(*) = 1 from jams_nearby(42.3601, -71.0589, 25)));
+select t('with a distance worked out',
+  (select miles > 0 and miles < 25 from jams_nearby(42.3601, -71.0589, 25)));
+select t('and a jam on the other side of the country is not "near"',
+  (select count(*) = 0 from jams_nearby(34.0522, -118.2437, 25)));
+select t('and the feed carries the pin too',
+  (select lat is not null and place is not null from feed_page()));
+reset role;

@@ -44,10 +44,18 @@ begin;
 --  safely apply to a database whose state you are unsure of.
 drop function if exists add_post(text, text, jsonb, text, uuid);
 
---  38_video_posters.sql supersedes this with a seven-argument
---  version. If that one is already here, STOP: re-running this file
---  would stand a second add_post() up beside it, and PostgREST would
---  have to guess which one a call meant.
+--  Later migrations supersede this with longer versions of
+--  add_post(): 38 adds a poster frame, 41 adds a pin. If one of
+--  them is already here, STOP: re-running this file would stand a
+--  second add_post() up beside it, and PostgREST would have to
+--  guess which one a call meant.
+--
+--  The test is "does a LONGER one exist", not "does version 38
+--  exist". Naming the specific successor meant this guard had to be
+--  edited every time a new argument was added, and it was already
+--  wrong once — 41 landed, the guard was still looking for the
+--  seven-argument version, and the re-run check caught it standing
+--  up a duplicate. Counting arguments needs no maintenance.
 --
 --  Migrations get re-run — that is the point of them being
 --  re-runnable — and "re-runnable" has to mean "ends in the right
@@ -56,8 +64,10 @@ drop function if exists add_post(text, text, jsonb, text, uuid);
 --  migration's clothes.
 do $guard$
 begin
-  if to_regprocedure('public.add_post(text,text,jsonb,text,uuid,uuid,text)') is not null then
-    raise notice 'SKIPPING — a newer add_post() from migration 38 is already installed.';
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'add_post'
+                and p.pronargs > 6) then
+    raise notice 'SKIPPING — a newer add_post() is already installed.';
     return;
   end if;
 

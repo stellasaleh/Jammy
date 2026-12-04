@@ -177,6 +177,7 @@ window.__api = {
   ads: { amStaff: () => ok(false), queue: () => ok([]), waiting: () => ok(0),
          markPaid: () => ok(null), unmarkPaid: () => ok(null),
          approve: () => ok(null), decline: () => ok(null), end: () => ok(null) },
+  map: { nearby: () => ok([]), search: () => ok([]) },
   radio: { chart: () => ok(POP ? chart : []), logPlay: () => ok(null),
            upload: (b,m) => { log("uploadTrack"); return maybe("uploadTrack", { id:"t9" }); },
            url: p => p ? "/_t/"+p : null,

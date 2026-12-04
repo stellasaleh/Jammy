@@ -30,7 +30,7 @@ const rows = {
   roster: [{user_id:"u1",display_name:"Stella Saleh",handle:"stella",photo_path:null,
             instruments:["Trumpet"],role_label:"Horns",is_admin:true,on_jammy:true}],
   schedule: [],
-  convos: [], requests: [], messages: [], freeNearby: [], staff: false, adQueue: [], invites: []
+  convos: [], requests: [], messages: [], freeNearby: [], staff: false, adQueue: [], jams: [], places: [], invites: []
 };
 window.__calls = [];
 const okr = (d) => Promise.resolve({ data: d, error: null });
@@ -86,6 +86,11 @@ window.JammyAPI = {
   },
   /*  The ad desk. amStaff answers false by default — a musician is
       not a moderator, and the row must not appear for one. */
+  /*  Where the jam is. No Google Maps key anywhere in Jammy —
+      directions are a link to whatever maps app the phone has, the
+      map is OpenStreetMap tiles, and the geocoder is Nominatim. */
+  map: { nearby: () => okr(rows.jams||[]),
+         search: (q) => okr(rows.places||[]) },
   ads: {
     amStaff: () => okr(!!rows.staff),
     queue: () => okr(rows.adQueue||[]),

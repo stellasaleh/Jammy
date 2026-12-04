@@ -196,6 +196,7 @@ window.JammyAPI = {
   ads: { amStaff: () => okr(false), queue: () => okr([]), waiting: () => okr(0),
          markPaid: () => okr(null), unmarkPaid: () => okr(null),
          approve: () => okr(null), decline: () => okr(null), end: () => okr(null) },
+  map: { nearby: () => okr([]), search: () => okr([]) },
   feed: { posts: (b,n,bid) => { window.__calls.push("feed.posts:"+(b?"more":"first")); return okr(rows.feed); },
           comments: () => okr([]), comment: () => okr({}),
           deleteComment: () => okr({}), subscribeComments: () => ({}), unsubscribe: () => {},

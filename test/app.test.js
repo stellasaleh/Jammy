@@ -181,6 +181,12 @@ function makeAPI(opts = {}) {
       decline: async (req) => { log.push("ads.decline:" + req); return { data: null, error: null }; },
       end: async (req) => { log.push("ads.end:" + req); return { data: null, error: null }; },
     },
+    /*  Where the jam is. 41_jam_map.sql explains why none of this
+        touches the Google Maps API. */
+    map: {
+      nearby: async () => ({ data: opts.jams || [], error: null }),
+      search: async (q) => { log.push("map.search:" + q); return { data: opts.places || [], error: null }; },
+    },
     clips: {
       send: async (c, blob, meta) => { log.push("sendClip:" + c); return opts.clipFails ? err(opts.clipFails) : { data: { id: "m1" }, error: null }; },
       url: async (p) => ({ data: { signedUrl: "https://files.example/" + p }, error: null }),

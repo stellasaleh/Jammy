@@ -588,6 +588,29 @@ button.bavbig,button.avbig{cursor:pointer}
 .adacts{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
 .adacts .btn{flex:1 1 auto;min-width:118px;font-size:13px;padding:9px 12px;margin:0}
 .adacts .btn:disabled{opacity:.42}
+/*  The location on a post. A whole row rather than a chip, because
+    its job is to be tapped and taken somewhere. */
+.pinrow{display:flex;align-items:center;gap:9px;margin-top:10px;padding:10px 12px;
+  border:1px solid var(--line);border-radius:12px;background:var(--surface);
+  text-decoration:none;color:inherit}
+.pinrow svg{width:17px;height:17px;flex:none;fill:none;stroke:var(--mag-ink);stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
+.pinrow .pt{flex:1;min-width:0;font-size:13.5px;font-weight:600;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pinrow .pd{flex:none;font-size:12px;font-weight:700;color:var(--mag-ink)}
+/*  The composer's pin button, once something is in it. */
+/*  The map fills what is left between the bars and the tab bar.
+    A fixed height would leave a gap on a tall phone and overflow a
+    short one. */
+.jammap{flex:1;min-height:320px;position:relative;z-index:0}
+.jammap .leaflet-container{width:100%;height:100%;background:var(--surface2)}
+.mapnote{position:absolute;left:12px;right:12px;bottom:26px;z-index:500;
+  background:var(--surface);border:1px solid var(--line);border-radius:11px;
+  padding:9px 12px;font-size:12.5px;color:var(--dim);text-align:center;
+  box-shadow:0 4px 16px rgba(0,0,0,.18);pointer-events:none}
+.pinbox{margin-top:10px}
+#cp-pin.on svg{stroke:var(--mag-ink)}
+#cp-pin.on b{color:var(--mag-ink)}
 .advlink{display:block;width:100%;margin-top:9px;font-size:11px;font-weight:600;color:var(--dim);
   text-align:center;padding:5px;border-radius:9px;border:1px dashed var(--line)}
 .admedia{margin-top:11px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
@@ -1187,7 +1210,18 @@ button.bavbig,button.avbig{cursor:pointer}
           <button id="v-radar">Rings</button>
         </div>
       </div>
+      <!--  The gigs mode gets a map, because "where is it" is the
+            question a gig listing raises and a list cannot answer.
+            Leaflet and the tiles load only when somebody opens it,
+            so nobody who never taps Map pays for it. -->
+      <div class="fbar" id="gigs-bar" style="display:none">
+        <div class="vswitch" style="width:100%">
+          <button id="g-list" class="on">List</button>
+          <button id="g-map">Map</button>
+        </div>
+      </div>
       <div class="scroll" id="gigs" style="display:none"></div>
+      <div class="jammap" id="jammap" style="display:none"></div>
       <div class="deck" id="deck"></div>
       <div class="radar" id="radar"></div>
       <div class="dacts">
@@ -2145,7 +2179,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-04e";
+const BUILD="2026-12-04f";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2917,6 +2951,9 @@ function dbRowToPost(r){
     comments:r.comment_count||0,
     liked:!!r.liked_by_me,
     media:serverMedia(r.media_path,r.poster_path),
+    /*  Where it is, if it said. Absent on a database that has not
+        had 41_jam_map.sql run on it, which simply means no pin. */
+    pin:(r.lat!=null&&r.lng!=null)?{lat:r.lat,lng:r.lng,place:r.place||""}:null,
     mine:!!r.mine,
     /*  A post changed after people have read it says so. edited_at
         arrives from 36_edit_post.sql; a database that has not had
@@ -2984,6 +3021,207 @@ async function loadFeed(more){
   }else if(!more){feedCursor=null;feedCursorId=null}
   renderFeed();
 }
+/*  ============================================================
+    WHERE THE JAM IS
+
+    Stella: "build an interactive map feature where people can see
+    the locations of jams, and people can post the location of
+    their jam as part of the post feature... you can drop a pin on
+    Google Maps API, and then other people can navigate toward
+    that jam."
+
+    Deliberately NOT the Google Maps API. Its library needs a key
+    attached to a billing account, and a key that ships inside a
+    web page is a key anybody can read — with Stella's card behind
+    it. Nothing here needs one:
+
+      - directions open the maps app the person already uses,
+        already signed in, through a plain link
+      - the map is OpenStreetMap tiles through Leaflet
+      - finding an address is Nominatim, OpenStreetMap's geocoder
+
+    No key to leak, no billing account, no line item on a
+    thousand-dollar budget.
+    ============================================================ */
+let PIN=null;          /* the pin on the post being written */
+
+/*  A link that opens whatever maps app this person has, with the
+    destination already in it. On an iPhone this offers Apple Maps;
+    on Android, Google Maps; on a laptop it opens the website. No
+    API, no key, and it works while Jammy is closed. */
+function directionsUrl(lat,lng,place){
+  const q=encodeURIComponent(place||(lat+","+lng));
+  return "https://www.google.com/maps/dir/?api=1&destination="+
+         encodeURIComponent(lat+","+lng)+"&destination_place_id=&dir_action=navigate#"+q;
+}
+
+function openPinPicker(){
+  const sb=$("#sheetbody");
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">Where is it?</h2>
+    <p class="dimtext" style="margin:-4px 0 12px;font-size:13.5px">
+      <b>Anybody who can see this post can see this location</b> and tap through for directions. Put the venue or the corner, not your front door.</p>
+    <button class="btn ghost" id="pin-here" style="width:100%;margin-bottom:10px">Use where I am now</button>
+    <div class="field"><label for="pin-q">Or search for it</label>
+      <input id="pin-q" type="text" placeholder="The Lilypad, Cambridge" autocomplete="off"></div>
+    <div id="pin-results"></div>
+    ${PIN?`<button class="btn ghost" id="pin-clear" style="width:100%;margin-top:6px">Take the location off</button>`:""}`;
+  $("#sheet").classList.add("on");
+
+  const results=$("#pin-results");
+  const choose=(lat,lng,place)=>{
+    PIN={lat,lng,place};
+    const hint=$("#cp-pinhint"),btn=$("#cp-pin");
+    if(hint)hint.textContent=place||`${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    if(btn)btn.classList.add("on");
+    $("#sheet").classList.remove("on");
+    toast("Location added");
+  };
+
+  $("#pin-here").onclick=()=>{
+    if(!navigator.geolocation)return toast("This browser can't find where you are");
+    const b=$("#pin-here");b.disabled=true;b.textContent="Finding you…";
+    navigator.geolocation.getCurrentPosition(
+      pos=>choose(pos.coords.latitude,pos.coords.longitude,S.me.city||""),
+      err=>{b.disabled=false;b.textContent="Use where I am now";
+        /*  A refused permission is a choice, not a failure, and
+            saying "something went wrong" about a choice is a lie. */
+        toast(err&&err.code===1
+          ?"You turned location off for Jammy — search for the place instead"
+          :"Couldn't work out where you are — try searching for it");},
+      {enableHighAccuracy:true,timeout:9000,maximumAge:60000});
+  };
+
+  if($("#pin-clear"))$("#pin-clear").onclick=()=>{
+    PIN=null;
+    const hint=$("#cp-pinhint"),btn=$("#cp-pin");
+    if(hint)hint.textContent="So people can get directions";
+    if(btn)btn.classList.remove("on");
+    $("#sheet").classList.remove("on");
+  };
+
+  /*  Debounced with a token, so a slow answer to an old query
+      cannot land on top of a newer one — the same bug the band
+      invite search had. */
+  let tick=0,timer=null;
+  $("#pin-q").oninput=e=>{
+    const q=e.target.value;
+    clearTimeout(timer);
+    timer=setTimeout(async()=>{
+      const mine=++tick;
+      results.innerHTML=`<p class="dimtext" style="font-size:13px">Looking…</p>`;
+      const r=await DB.findPlace(q);
+      if(mine!==tick)return;
+      if(r.error){results.innerHTML=`<p class="dimtext" style="font-size:13px">${esc(r.error.message)}</p>`;return}
+      if(!r.data.length){results.innerHTML=`<p class="dimtext" style="font-size:13px">Nothing found. Try the venue name and the city.</p>`;return}
+      results.innerHTML="";
+      r.data.forEach(hit=>{
+        const b=el("button","crow");
+        b.style.cssText="padding-left:0;padding-right:0;text-align:left";
+        b.innerHTML=`<div class="t"><b>${esc(hit.place)}</b><span>${esc(hit.full||"")}</span></div>`;
+        b.onclick=()=>choose(hit.lat,hit.lng,hit.place);
+        results.appendChild(b);
+      });
+    },420);
+  };
+}
+
+/*  THE MAP.
+
+    Leaflet and the OpenStreetMap tiles are fetched the first time
+    somebody opens it and never again. Loading a mapping library on
+    every start, for a screen most people will not open, is a cost
+    paid by everyone for the benefit of a few — and on a phone on
+    mobile data it is the difference between an app that opens and
+    one that hangs for a second first. */
+let MAPLIB=null, JMAP=null, JMAP_LAYER=null;
+
+function loadLeaflet(){
+  if(MAPLIB)return MAPLIB;
+  MAPLIB=new Promise((res,rej)=>{
+    if(window.L)return res(window.L);
+    /*  Served from Jammy's own site, not a CDN — the same choice
+        already made for supabase.js.
+
+        A CDN is one more thing that can be blocked, slow or down
+        for somebody, and when it is, the feature simply does not
+        exist for them with no way to find out why. It also tells a
+        third party which of Stella's users opened the map. The
+        file is 150 KB and it is fetched once, the first time
+        anybody taps Map, and never again. */
+    const css=document.createElement("link");
+    css.rel="stylesheet";css.href="leaflet.css";
+    document.head.appendChild(css);
+    const js=document.createElement("script");
+    js.src="leaflet.js";
+    js.onload=()=>res(window.L);
+    js.onerror=()=>rej(new Error("map"));
+    document.head.appendChild(js);
+  }).catch(e=>{MAPLIB=null;throw e});
+  return MAPLIB;
+}
+
+async function openJamMap(){
+  const host=$("#jammap");
+  if(!host)return;
+  const me=myLoc();
+  let L;
+  try{
+    if(!JMAP)host.innerHTML=`<div class="empty"><h3>Opening the map…</h3></div>`;
+    L=await loadLeaflet();
+  }catch(e){
+    /*  Offline, or the CDN is blocked. The list is still there and
+        still works, so say that rather than leaving a grey box. */
+    host.innerHTML=`<div class="empty"><h3>The map didn't load</h3>
+      <p style="font-size:13.5px">Check your connection and try again — the list view works without it.</p></div>`;
+    return;
+  }
+
+  if(!JMAP){
+    host.innerHTML="";
+    JMAP=L.map(host,{zoomControl:true,attributionControl:true})
+      .setView([me.lat,me.lng],12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      maxZoom:19,
+      /*  OpenStreetMap's licence requires this credit, and it is
+          the reason this map costs nothing. */
+      attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(JMAP);
+    JMAP_LAYER=L.layerGroup().addTo(JMAP);
+  }
+  /*  The container was display:none until a moment ago, so Leaflet
+      measured it as zero and drew one tile in the corner. */
+  setTimeout(()=>JMAP.invalidateSize(),60);
+
+  const r=await DB.jamsNearby(me.lat,me.lng,50,80);
+  JMAP_LAYER.clearLayers();
+  if(r.error)return toast(authMessage(r.error));
+  const rows=r.data||[];
+
+  L.circleMarker([me.lat,me.lng],{radius:7,weight:2,
+    color:"#E5285C",fillColor:"#E5285C",fillOpacity:1})
+    .addTo(JMAP_LAYER).bindPopup("You");
+
+  const pts=[[me.lat,me.lng]];
+  rows.forEach(j=>{
+    pts.push([j.lat,j.lng]);
+    const who=esc(j.band_name||j.author_name||"Someone");
+    const when=j.fields&&j.fields.when?esc(niceDay(j.fields.when)):"";
+    L.marker([j.lat,j.lng]).addTo(JMAP_LAYER).bindPopup(
+      `<b>${esc(j.place||"Jam")}</b><br>${who}${when?" · "+when:""}` +
+      `<br>${esc(String(j.body||"").slice(0,90))}` +
+      `<br><a href="${esc(directionsUrl(j.lat,j.lng,j.place))}" target="_blank" rel="noopener noreferrer">Directions</a>`);
+  });
+  if(pts.length>1)JMAP.fitBounds(pts,{padding:[34,34],maxZoom:14});
+
+  const n=rows.length;
+  const note=$("#jammap-note")||el("div","mapnote");
+  note.id="jammap-note";
+  note.textContent=n?`${n} ${n===1?"jam":"jams"} with a location near you`
+                   :"Nothing with a location near you yet — add one when you post a gig";
+  host.appendChild(note);
+}
+
 /*  ============================================================
     THE AD DESK — Stella's side of the business
 
@@ -3374,6 +3612,24 @@ function fieldChips(post){
   }).filter(Boolean).join("");
   return out?`<div class="fieldrow">${out}</div>`:"";
 }
+
+/*  The location on a post, with a way to actually go there.
+
+    The link opens whatever maps app this person has, already
+    signed in, with the destination filled in — no API, no key, and
+    it keeps working after Jammy is closed. That is the whole point
+    of the feature: Stella asked that "other people can navigate
+    toward that jam", and navigating is something their phone
+    already does well. */
+function pinRow(post){
+  const p=post&&post.pin;
+  if(!p)return "";
+  return `<a class="pinrow" href="${esc(directionsUrl(p.lat,p.lng,p.place))}"
+     target="_blank" rel="noopener noreferrer">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+    <span class="pt">${esc(p.place||"Dropped pin")}</span>
+    <span class="pd">Directions</span></a>`;
+}
 function postEl(post){
   const who=post.who==="me"?S.me:A(post.who);
   if(!who)return el("div");
@@ -3452,6 +3708,7 @@ function postEl(post){
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
     </div>
     ${fieldChips(post)}
+    ${pinRow(post)}
     <p class="ptxt">${esc(post.txt)}</p>${mediaBlock(post.media)}${media}${cta}
     <div class="pacts">
       <button data-like="${post.id}" class="${liked?"on":""}" aria-label="Like" aria-pressed="${liked}">
@@ -3960,8 +4217,12 @@ $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")$("#modal").cl
 /* Two steps: pick what kind of post, then fill it in with a live preview.
    Structured fields mean a reader can scan a post in a second instead of
    hunting through a paragraph for the instrument and the rehearsal night. */
+/*  A new post starts with no pin. openComposer is also how an edit
+    is opened, and an edit must not inherit the pin of whatever was
+    written before it. */
 function openComposer(editing){
   if(editing&&!editing.type)editing=null;   /* guard against being handed an event */
+  PIN=editing&&editing.pin?Object.assign({},editing.pin):null;
   const b=$("#sheetbody");
   if(editing){composerForm(editing.type,editing);return}
   b.innerHTML=`<div class="grabber"></div>
@@ -4005,6 +4266,19 @@ function composerForm(kind,editing){
         :kind==="space"?"What's in the room, what the rules are."
         :"Say it plainly.")}">${esc((editing&&editing.txt)||"")}</textarea>
       <div class="counter"><span id="cp-count">0</span>/600</div></div>
+
+    <!--  A pin, for the kinds of post that are invitations.
+
+          Not on every post: somebody writing "looking for a
+          drummer" is not announcing a place, and a rehearsal
+          address is members-only by design in 17_gigs.sql. The
+          server enforces that too — a pin on anything else is
+          refused — so this is the explanation, not the rule. -->
+    ${["show","jam","space"].includes(kind)?`<div class="pinbox" id="cp-pinbox">
+      <button class="attachbtn" id="cp-pin" type="button">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+        <span><b>Add the location</b><span id="cp-pinhint">So people can get directions</span></span>
+      </button></div>`:""}
 
     <div class="attachbox" id="cp-attach">
       <label class="attachbtn" for="cp-file">
@@ -4139,6 +4413,7 @@ function composerForm(kind,editing){
   $("#cp-back").onclick=()=>{editing?$("#sheet").classList.remove("on"):openComposer()};
   if($("#cp-cancel"))$("#cp-cancel").onclick=()=>$("#sheet").classList.remove("on");
 
+  if($("#cp-pin"))$("#cp-pin").onclick=()=>openPinPicker();
   $("#cp-go").onclick=async()=>{
     const d=draft();
     if((!d.txt.trim()||d.txt==="…")&&!Object.keys(d.fields).length&&!media)
@@ -4176,10 +4451,14 @@ function composerForm(kind,editing){
         }
         go.textContent="Posting…";
       }
-      const r=await DB.addPost(d.txt,kind,d.fields,path,null,postAs,poster);
+      const r=await DB.addPost(d.txt,kind,d.fields,path,null,postAs,poster,PIN);
       go.disabled=false;go.textContent="Post to the feed";
       if(r.error)return toast(authMessage(r.error));
       if(media)ATTACHED.delete(media.id);
+      /*  The pin belongs to the post that was just written, not to
+          the next one. Leaving it set put the last jam's address on
+          somebody's gear ad. */
+      PIN=null;
       $("#sheet").classList.remove("on");
       feedTab="all";feedShown=FEED_PAGE;
       await loadFeed();renderYou();
@@ -4531,20 +4810,28 @@ function refreshDiscover(){
   const gigMode=discoverMode()==="gigs";
   const ctx=$("#ctx");
   if(ctx&&document.querySelector("#v-disc.on"))
-    ctx.textContent=gigMode?"Live music near you":CTX.disc;
+    ctx.textContent=gigMode?"Gigs":CTX.disc;
   $("#m-people").classList.toggle("on",!gigMode);
   $("#m-gigs").classList.toggle("on",gigMode);
+  if(!S.gigView)S.gigView="list";
   $("#people-bar").style.display=gigMode?"none":"";
-  $("#gigs").style.display=gigMode?"":"none";
+  $("#gigs-bar").style.display=gigMode?"":"none";
+  const mapOn=gigMode&&S.gigView==="map";
+  $("#gigs").style.display=(gigMode&&!mapOn)?"":"none";
+  $("#jammap").style.display=mapOn?"":"none";
 
   if(gigMode){
     $("#deck").style.display="none";
     $("#radar").classList.remove("on");
     document.querySelector(".dacts").style.display="none";
+    $("#g-list").classList.toggle("on",!mapOn);
+    $("#g-map").classList.toggle("on",mapOn);
+    if(mapOn){openJamMap();return}
     renderGigs();
     if(LIVE)loadGigs();
     return;
   }
+  $("#jammap").style.display="none";
 
   const sum=$("#f-summary");if(sum)sum.textContent=filterSummary();
   if(S.filters.view==="radar")renderRadar();else renderDeck();
@@ -5065,6 +5352,8 @@ function openFilters(){
   paintRad();
 }
 $("#f-open").onclick=openFilters;
+$("#g-list").onclick=()=>{S.gigView="list";save();refreshDiscover()};
+$("#g-map").onclick=()=>{S.gigView="map";save();refreshDiscover()};
 $("#v-deck").onclick=()=>{S.filters.view="deck";save();refreshDiscover()};
 $("#v-radar").onclick=()=>{S.filters.view="radar";save();refreshDiscover()};
 
@@ -9587,7 +9876,12 @@ const DB = {
     if(!JammyAPI.free)return Promise.resolve({data:[],error:null});
     return JammyAPI.free.nearby(radius,limit);
   },
-  addPost(body,tag,fields,mediaPath,trackId,bandId,posterPath){
+  findPlace(q){ return JammyAPI.map?JammyAPI.map.search(q):Promise.resolve({data:[],error:null}); },
+  jamsNearby(lat,lng,radius,limit){
+    return JammyAPI.map?JammyAPI.map.nearby(lat,lng,radius,limit)
+                       :Promise.resolve({data:[],error:null});
+  },
+  addPost(body,tag,fields,mediaPath,trackId,bandId,posterPath,pin){
     const args={
       p_body:body||"", p_tag:tag||null, p_fields:fields||{},
       p_media_path:mediaPath||null, p_track_id:trackId||null
@@ -9597,6 +9891,11 @@ const DB = {
         on it keeps working. Naming an argument a function does not
         have fails the whole call. */
     if(posterPath)args.p_poster_path=posterPath;
+    /*  Same reasoning again: only sent when there is one, so a
+        database without 41_jam_map.sql keeps working. */
+    if(pin&&isFinite(pin.lat)&&isFinite(pin.lng)){
+      args.p_lat=pin.lat;args.p_lng=pin.lng;args.p_place=pin.place||null;
+    }
     /*  Only sent when a band was actually chosen.
 
         A database that has not had 30_post_as_band.sql run on it

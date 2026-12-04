@@ -852,6 +852,45 @@
       ordinary member calling ad_queue() gets nothing and calling
       approve_ad() gets "not authorised". 40_ad_desk.sql has the
       reasoning. */
+  /*  WHERE THE JAM IS.
+
+      Deliberately no Google Maps API. Its JavaScript library needs
+      a key tied to a billing account, and a key that ships inside a
+      web page is a key anybody can read — with Stella's card behind
+      it. None of this needs one: navigation is a plain link to
+      whatever maps app the person already has, the map is
+      OpenStreetMap tiles, and finding an address is Nominatim,
+      OpenStreetMap's own geocoder. All free, all keyless.
+      41_jam_map.sql has the full reasoning. */
+  const map = {
+    nearby: (lat, lng, radiusMiles = 25, limit = 60) =>
+      call(() => sb.rpc("jams_nearby", {
+        p_lat: lat, p_lng: lng, radius_miles: radiusMiles, max_results: limit })),
+
+    /*  Turn what somebody typed into a point. Nominatim asks for a
+        real referrer and no more than one request a second, which a
+        person typing an address will never approach. It answers in
+        English so the result reads the way the app does. */
+    async search(q) {
+      if (!q || q.trim().length < 3) return { data: [], error: null };
+      try {
+        const r = await fetch(
+          "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=1&q=" +
+          encodeURIComponent(q.trim()),
+          { headers: { "Accept-Language": "en" } });
+        if (!r.ok) return fail(new Error("Couldn't look that up just now"));
+        const j = await r.json();
+        return { data: (j || []).map(x => ({
+          lat: Number(x.lat), lng: Number(x.lon),
+          /*  display_name is the whole postal hierarchy and is far
+              too long for a line in a post. The leading part is the
+              name people would actually say. */
+          place: String(x.display_name || "").split(",").slice(0, 3).join(",").trim(),
+          full: x.display_name })), error: null };
+      } catch (e) { return fail(new Error("Couldn't look that up just now")) }
+    },
+  };
+
   const ads = {
     /*  Whether this account can run the business. is_staff() takes
         no argument and answers about the caller, so it cannot be
@@ -1081,5 +1120,5 @@
       }),
   };
 
-  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account, free, ads };
+  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account, free, ads, map };
 })();

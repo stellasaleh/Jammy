@@ -63,8 +63,22 @@ comment on column posts.poster_path is
 --  PostgREST has to guess which one a call meant. 30_post_as_band
 --  learned this the same way.
 -- ------------------------------------------------------------
-drop function if exists add_post(text, text, jsonb, text, uuid, uuid);
+--  Same guard as 30, for the same reason: 41_jam_map.sql adds a
+--  pin and makes this version the old one. Re-running this file
+--  after that would drop the six-argument version it no longer
+--  owns and stand a seven-argument one beside the ten.
+do $guard$
+begin
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'add_post'
+                and p.pronargs > 7) then
+    raise notice 'SKIPPING the add_post change — a newer one is already installed.';
+    return;
+  end if;
 
+  execute 'drop function if exists add_post(text, text, jsonb, text, uuid, uuid)';
+
+  execute $fn$
 create or replace function add_post(
   p_body text default '',
   p_tag text default null,
@@ -75,7 +89,7 @@ create or replace function add_post(
   p_poster_path text default null
 )
 returns uuid
-language plpgsql security definer set search_path = public, extensions as $$
+language plpgsql security definer set search_path = public, extensions as $body$
 declare
   me uuid := (select auth.uid());
   id_out uuid;
@@ -119,10 +133,12 @@ begin
   returning id into id_out;
 
   return id_out;
-end $$;
+end $body$;
+  $fn$;
 
-revoke all on function add_post(text, text, jsonb, text, uuid, uuid, text) from public;
-grant execute on function add_post(text, text, jsonb, text, uuid, uuid, text) to authenticated;
+  execute 'revoke all on function add_post(text, text, jsonb, text, uuid, uuid, text) from public';
+  execute 'grant execute on function add_post(text, text, jsonb, text, uuid, uuid, text) to authenticated';
+end $guard$;
 
 -- ------------------------------------------------------------
 --  The feed carries it
