@@ -130,7 +130,29 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
  ok(foundSignOut, "sign out is on the profile without opening anything",
     "she has asked about this four times");
 
- console.log("\n6. DOES ANYTHING THROW WHILE DOING ALL THAT?");
+ console.log("\n6. WHEN SIGN-IN FAILS, DOES IT SAY SOMETHING TRUE?");
+ /*  Supabase's built-in email sender allows TWO auth emails per hour
+     across the whole project, so during a rollout most people meet
+     this error rather than a code. What it says to them decides
+     whether they wait or decide Jammy is broken and leave. */
+ const msgs = await p.evaluate(() => ({
+   project: authMessage({ message: "email rate limit exceeded" }),
+   mine:    authMessage({ message: "For security purposes, you can only request this after 48 seconds" }),
+   expired: authMessage({ message: "Token has expired or is invalid" }),
+ }));
+ ok(/allowance|that's us|an hour/i.test(msgs.project),
+    "the project running out of email says so, and says it is not their fault",
+    "said: " + msgs.project);
+ ok(!/few minutes/i.test(msgs.project),
+    "and does not tell them to retry in a few minutes, which never works",
+    "an hourly project-wide limit does not clear in a few minutes; they retry and give up");
+ ok(/minute/i.test(msgs.mine) && !/allowance/i.test(msgs.mine),
+    "asking twice in a row is told apart from that",
+    "said: " + msgs.mine);
+ ok(/wrong|expired/i.test(msgs.expired), "and a bad code still reads plainly",
+    "said: " + msgs.expired);
+
+ console.log("\n7. DOES ANYTHING THROW WHILE DOING ALL THAT?");
  const real = errors.filter(e=>!/TUNNEL|fonts\.g|favicon/.test(e));
  ok(real.length===0, "no errors during the whole walk", real.join(" | "));
 

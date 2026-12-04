@@ -2113,7 +2113,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-03a";
+const BUILD="2026-12-04a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -9198,8 +9198,25 @@ function obClearError(){
    "AuthApiError: Token has expired or is invalid" helps nobody. */
 function authMessage(e){
   const m=String((e&&(e.message||e.error_description))||e||"").toLowerCase();
+  /*  These two read the same to a person and are nothing alike.
+
+      "For security purposes, you can only request this after N
+      seconds" is about THEM: they tapped send twice. Sixty seconds
+      and it works.
+
+      "email rate limit exceeded" is about the PROJECT: Supabase's
+      built-in email sender allows two auth emails per hour across
+      every user, so the second person to sign up in an hour is
+      turned away through no fault of their own. Telling them to
+      "wait a few minutes and try again" sends them round that loop
+      four times before they give up thinking Jammy is broken. */
+  if(m.includes("only request this after")||m.includes("60 seconds")||m.includes("for security purposes"))
+    return "You just asked for a code. Give it a minute, then try again.";
+  if(m.includes("email rate limit")||m.includes("over_email_send_rate_limit"))
+    return "Jammy's email allowance is used up for this hour — that's us, not you. "+
+           (AUTH_ON.google?"Use Continue with Google, or try again in an hour.":"Try again in an hour.");
   if(m.includes("rate limit")||m.includes("too many"))
-    return "Too many codes requested. Wait a few minutes and try again.";
+    return "Too many tries. Wait a few minutes and try again.";
   if(m.includes("expired")||m.includes("invalid")||m.includes("otp"))
     return "That code is wrong or has expired. Ask for a new one.";
   if(m.includes("email")&&m.includes("not")&&m.includes("enabled"))
