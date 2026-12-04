@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jammy</title>
+<!--
+  THE APP LIVES AT /app/ — THIS IS HERE SO AN OLD LINK STILL WORKS.
+
+  Every "Open Jammy" button on the homepage pointed at app.html, and
+  app.html did not exist. The app is app/index.html. So the main
+  call to action on jammy.social — four of them — went to a GitHub
+  404 page. Anybody who found the site and tapped the big button saw
+  an error.
+
+  The buttons now point at app/ directly. This file stays because a
+  link that has already been sent to somebody should not break, and
+  a two-line redirect is cheaper than finding out later that one had.
+
+  Both a meta refresh and a script: the meta works with JavaScript
+  turned off, the script is instant, and the link is there in plain
+  sight if neither runs.
+-->
+<meta http-equiv="refresh" content="0; url=app/">
+<link rel="canonical" href="https://jammy.social/app/">
+<meta name="robots" content="noindex">
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:#F7F0E4;color:#1A1012;font-family:system-ui,-apple-system,sans-serif;
+    text-align:center;padding:24px}
+  @media (prefers-color-scheme:dark){body{background:#120A0D;color:#F7F0E4}}
+  a{color:#C9174A;font-weight:700}
+  @media (prefers-color-scheme:dark){a{color:#FF5C84}}
+</style>
+</head>
+<body>
+  <p>Opening Jammy… <a href="app/">Continue</a></p>
+  <script>location.replace("app/");</script>
+</body>
+</html>
