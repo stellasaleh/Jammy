@@ -135,9 +135,44 @@
   const auth = {
     /* step 1: send the code */
     sendPhoneCode: (phone) => call(() => sb.auth.signInWithOtp({ phone })),
-    sendEmailCode: (email) => call(() => sb.auth.signInWithOtp({ email })),
 
-    /* step 2: verify it. this is where the session is created */
+    /*  THE SIGN-IN LOOP LIVED HERE.
+
+        This used to be signInWithOtp({ email }) and nothing else,
+        and that one missing option cost days.
+
+        Supabase decides link-or-code in the EMAIL TEMPLATE, not
+        here. Out of the box both templates send a link and no
+        code at all. So Jammy's screen sat there asking for six
+        digits that were never in the email. The only thing to
+        click was the link — and a link with no emailRedirectTo
+        goes to the project's Site URL, which is a different
+        address from the one you were standing on. You land
+        somewhere else, come back, and you're at Get started.
+        That is the whole loop, and it never had anything to do
+        with phones, tabs or Google.
+
+        emailRedirectTo sends the link back to the exact page the
+        person left, so clicking it signs them in instead of
+        stranding them. The address has to be on the project's
+        redirect allowlist (Authentication -> URL Configuration)
+        or Supabase ignores it and uses the Site URL anyway —
+        same allowlist Google needs, so one entry fixes both.
+
+        Belt and braces on purpose: once the templates carry
+        {{ .Token }}, the code works; if somebody clicks the link
+        instead, that works too. Neither way dead-ends. */
+    sendEmailCode: (email) => call(() => sb.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: auth.oauthReturn() },
+    })),
+
+    /*  step 2: verify it. this is where the session is created.
+
+        A brand-new address does NOT get the magiclink template —
+        it gets "Confirm sign up". Supabase accepts type "email"
+        for both, so one call covers the new signup and the
+        returning user. Both templates still need {{ .Token }}. */
     verifyPhone: (phone, token) =>
       call(() => sb.auth.verifyOtp({ phone, token, type: "sms" })),
     verifyEmail: (email, token) =>

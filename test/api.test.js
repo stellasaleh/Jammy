@@ -23,7 +23,7 @@ function load(opts){
       getSession:async()=>({data:{session:{user:{id:"u1"}}}}),
       getUser:async()=>{getUserCalls++;return {data:{user:{id:"u1"}}}},
       onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}},
-      signInWithOtp:async()=>({data:{},error:null}),
+      signInWithOtp:async(args)=>{calls.push(["otp",args]);return {data:{},error:null}},
       verifyOtp:async()=>({data:{},error:null}),
       signOut:async()=>({error:null}),
     },
@@ -130,6 +130,53 @@ function load(opts){
        "and the session is read out of the URL on the way back",
        "without this, coming back from Google does nothing at all");
     ok(a.persistSession===true,"and kept, so nobody signs in twice a day");
+  }
+
+  console.log("\n9. The EMAILED LINK comes back to the page you left");
+  {
+    /*  THE TEST THAT SHOULD HAVE EXISTED DAYS AGO.
+
+        Stella's loop was one missing option on one line. She typed
+        her email, the email arrived, and she was back at Get
+        started — over and over, on a Mac, on a phone, with Google
+        on, with Google off. I shipped four fixes for it. All four
+        were real bugs. None of them were this one, because no test
+        ever looked at what we actually ASK Supabase to send.
+
+        A magic link with no emailRedirectTo lands on the project's
+        Site URL instead of the page the person left. They end up
+        somewhere else, walk back, and the app is at its first
+        screen with nothing saved. That is the entire loop.
+
+        Proved by reinstating it: drop the options argument from
+        sendEmailCode and this fails on the first assertion. */
+    /*  api.js reads location to work out where to come back to.
+        Node has no page, so stand one up. */
+    globalThis.location={origin:"https://stellasaleh.github.io",
+                        pathname:"/Jammy/app/index.html"};
+    const {api,calls}=load({});
+    calls.length=0;
+    await api.auth.sendEmailCode("stella@example.com");
+    const sent=(calls.find(c=>c[0]==="otp")||[])[1];
+    ok(sent && sent.options && sent.options.emailRedirectTo,
+       "the link is told where to come back to",
+       "no emailRedirectTo was sent — the link goes to the Site URL "+
+       "and strands whoever clicks it: "+JSON.stringify(sent));
+    ok(sent && sent.email==="stella@example.com",
+       "and it still sends the address the person typed");
+
+    /*  It must be the page they were standing on, not a guess.
+        oauthReturn() is origin + pathname, so Google and the
+        emailed link return to the same address — which means one
+        entry on the Supabase redirect allowlist covers both. If
+        these two ever drift apart, one of them starts looping and
+        the other keeps working, which is the worst way to find a
+        bug. */
+    const back=sent&&sent.options&&sent.options.emailRedirectTo;
+    ok(back===api.auth.oauthReturn(),
+       "and it is the same address Google returns to, so one allowlist entry covers both",
+       "email goes to "+JSON.stringify(back)+
+       " but Google goes to "+JSON.stringify(api.auth.oauthReturn()));
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);
