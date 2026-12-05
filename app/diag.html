@@ -53,9 +53,30 @@
 <p class="sub">Screenshot this whole page and send it to Claude. Nothing here is secret.</p>
 <div id="out"><div class="row"><div class="k">Working</div><div class="v">Checking…</div></div></div>
 <button id="again">Run it again</button>
+
+<h1 style="margin-top:28px">Walk the sign-in</h1>
+<p class="sub">This signs in WITHOUT the app, using the same server and the
+same storage. It prints exactly what the server says at each step, instead of
+me guessing from a description.</p>
+
+<div class="row"><div class="k">Your email</div><div class="v">
+  <input id="em" type="email" autocomplete="email" placeholder="you@example.com"
+   style="width:100%;padding:10px;border-radius:9px;border:1px solid var(--line);
+   background:var(--bg);color:var(--fg);font-size:16px"></div></div>
+<button id="send" style="background:#1A1012">1 — Send me a code</button>
+
+<div class="row" style="margin-top:14px"><div class="k">Code</div><div class="v">
+  <input id="cd" inputmode="numeric" autocomplete="one-time-code" placeholder="6 digits"
+   style="width:100%;padding:10px;border-radius:9px;border:1px solid var(--line);
+   background:var(--bg);color:var(--fg);font-size:16px;letter-spacing:3px"></div></div>
+<button id="check" style="background:#1A1012">2 — Check the code</button>
+
+<div id="log" style="margin-top:14px"></div>
+<button id="out" style="background:transparent;color:var(--dim);border:1px solid var(--line)">Sign out and clear</button>
 <p class="note">This page does not change anything. It only looks.</p>
 
 <script src="config.js"></script>
+<script src="supabase.js"></script>
 <script>
 (function () {
   var out = document.getElementById("out");
@@ -176,6 +197,112 @@
 
   document.getElementById("again").onclick = run;
   run();
+})();
+</script>
+<script>
+/*  THE SIGN-IN, WITH THE APP TAKEN OUT OF THE PICTURE.
+
+    Four fixes and a template change later, Stella is still looping,
+    and I still cannot see what the server actually says to her. So
+    this does the sign-in itself, using the same project, the same
+    library and the same options as the app, and prints the raw
+    answer at every step.
+
+    It splits the one question I cannot answer from here into three
+    that answer themselves:
+
+      - does the email send at all, or is she rate limited?
+      - does the code verify, or is the server rejecting it?
+      - and if it verifies, does a session actually get stored?
+
+    The payoff is the storage: the app sets no storageKey, so it
+    uses the default one for this project, and this page is on the
+    same site. A session created HERE is the very same session the
+    app reads. So if signing in here works and the app still shows
+    Get started, the server is fine and the bug is in the app's
+    boot - which no amount of staring at Supabase would have told
+    me. And either way she gets into Jammy today.                 */
+(function(){
+  var cfg = window.JAMMY_CONFIG || {};
+  var log = document.getElementById("log");
+  var sb = null;
+
+  function say(k, v, cls){
+    var d=document.createElement("div"); d.className="row";
+    d.innerHTML='<div class="k"></div><div class="v"></div>';
+    d.children[0].textContent=k; d.children[1].textContent=v;
+    if(cls) d.children[1].className="v "+cls;
+    log.appendChild(d); d.scrollIntoView({block:"center"});
+  }
+
+  try{
+    /*  Same options as the app, deliberately. A diagnostic that
+        configures itself differently proves nothing about the app. */
+    sb = window.supabase.createClient(cfg.url, cfg.anonKey, {
+      auth:{ persistSession:true, autoRefreshToken:true,
+             detectSessionInUrl:true, flowType:"implicit" }
+    });
+  }catch(e){ say("Library","could not start: "+e.message,"bad"); }
+
+  document.getElementById("send").onclick = async function(){
+    var email=(document.getElementById("em").value||"").trim();
+    if(!email){ say("Step 1","type your email first","bad"); return }
+    log.innerHTML=""; say("Step 1","sending to "+email+" …");
+    try{
+      var r = await sb.auth.signInWithOtp({ email:email,
+        options:{ emailRedirectTo: location.origin+location.pathname } });
+      if(r.error){
+        say("Server said", r.error.message, "bad");
+        say("Status", String(r.error.status||"-"), "bad");
+        /* The ceiling is 2 auth emails an hour for the WHOLE project,
+           not per person - the single likeliest reason for silence
+           after a day of testing. */
+        if(/rate|limit|too many|seconds/i.test(r.error.message))
+          say("Means","you have hit the 2-emails-per-hour ceiling. Wait, or tell Claude to set up Resend.","bad");
+      } else {
+        say("Step 1","accepted - the email is on its way","ok");
+        say("Next","check your mail. If it has a LINK and no 6 digits, the templates did not save.");
+      }
+    }catch(e){ say("Step 1","threw: "+e.message,"bad") }
+  };
+
+  document.getElementById("check").onclick = async function(){
+    var email=(document.getElementById("em").value||"").trim();
+    var code=(document.getElementById("cd").value||"").trim();
+    if(!email||!code){ say("Step 2","need both the email and the code","bad"); return }
+    say("Step 2","checking "+code+" …");
+    try{
+      var r = await sb.auth.verifyOtp({ email:email, token:code, type:"email" });
+      if(r.error){
+        say("Server said", r.error.message, "bad");
+        say("Status", String(r.error.status||"-"), "bad");
+      } else {
+        say("Step 2","the code was accepted","ok");
+        var s = await sb.auth.getSession();
+        var live = s && s.data && s.data.session;
+        say("Session", live ? "stored on this device" : "NOT stored - this is the bug",
+            live ? "ok" : "bad");
+        if(live) say("Now","open Jammy in this same browser. You should already be signed in.","ok");
+      }
+    }catch(e){ say("Step 2","threw: "+e.message,"bad") }
+  };
+
+  document.getElementById("out").onclick = async function(){
+    try{ await sb.auth.signOut() }catch(e){}
+    try{ localStorage.removeItem("jammy:v1") }catch(e){}
+    log.innerHTML=""; say("Cleared","signed out and app memory wiped","ok");
+  };
+
+  /*  If she got here by clicking the emailed link, the library has
+      already swallowed the token out of the URL. Say so plainly,
+      because otherwise the page just looks idle. */
+  setTimeout(async function(){
+    try{
+      var s = await sb.auth.getSession();
+      if(s && s.data && s.data.session)
+        say("Arriving","you are already signed in on this device","ok");
+    }catch(e){}
+  }, 1200);
 })();
 </script>
 </body>
