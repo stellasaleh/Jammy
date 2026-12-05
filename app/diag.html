@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jammy — what is going on</title>
+<!--
+  A PAGE THAT ANSWERS THE QUESTIONS I CANNOT ASK FROM HERE.
+
+  Stella has been stuck in the same sign-in loop for days. I have
+  fixed four real bugs around it and none of them were hers,
+  because I have been working from a description instead of facts:
+  I cannot reach her phone, her Supabase dashboard, or even her
+  live site from this machine.
+
+  This page runs on HER device and prints everything at once —
+  which build is actually being served, whether Google is really
+  switched on at the server, whether a session exists, what her
+  browser has cached. One screenshot replaces a day of guessing.
+
+  It is deliberately standalone: no app code, no framework, no
+  dependency on anything that might itself be the problem. If the
+  app is broken, this still runs.
+
+  It shows no secrets. The anon key is public by design and ships
+  in every copy of the app; everything else here is a yes or a no.
+-->
+<style>
+  :root{color-scheme:light dark;--bg:#F7F0E4;--fg:#1A1012;--dim:#6D5A55;
+        --line:rgba(26,16,18,.14);--ok:#1B7F3B;--bad:#C9174A;--card:#FFFDF7}
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#120A0D;--fg:#F7F0E4;--dim:rgba(247,240,228,.68);
+          --line:rgba(247,240,228,.16);--ok:#4ADE80;--bad:#FF5C84;--card:#1E1318}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);padding:20px 16px 48px;
+    font:15px/1.5 -apple-system,system-ui,sans-serif}
+  h1{font-size:21px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:13.5px;margin:0 0 18px}
+  .row{display:flex;gap:10px;padding:11px 12px;border:1px solid var(--line);
+    border-radius:11px;background:var(--card);margin-bottom:8px;align-items:flex-start}
+  .k{flex:none;width:122px;font-weight:700;font-size:12.5px;color:var(--dim);
+    text-transform:uppercase;letter-spacing:.03em;padding-top:2px}
+  .v{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+  .ok{color:var(--ok);font-weight:700}
+  .bad{color:var(--bad);font-weight:700}
+  button{width:100%;padding:13px;border-radius:11px;border:0;background:var(--bad);
+    color:#fff;font-weight:700;font-size:15px;margin-top:14px}
+  .note{font-size:12.5px;color:var(--dim);margin-top:16px}
+</style>
+</head>
+<body>
+<h1>Jammy diagnostics</h1>
+<p class="sub">Screenshot this whole page and send it to Claude. Nothing here is secret.</p>
+<div id="out"><div class="row"><div class="k">Working</div><div class="v">Checking…</div></div></div>
+<button id="again">Run it again</button>
+<p class="note">This page does not change anything. It only looks.</p>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  var out = document.getElementById("out");
+  function row(k, v, cls) {
+    var d = document.createElement("div");
+    d.className = "row";
+    d.innerHTML = '<div class="k"></div><div class="v"></div>';
+    d.children[0].textContent = k;
+    d.children[1].textContent = v;
+    if (cls) d.children[1].className = "v " + cls;
+    out.appendChild(d);
+  }
+
+  async function run() {
+    out.innerHTML = "";
+    var cfg = window.JAMMY_CONFIG || {};
+
+    /* ---- 1. WHICH BUILD IS ACTUALLY BEING SERVED ----
+       The single most important line. If this is not the newest
+       build, nothing I have fixed is running on her phone and
+       every other answer is about old code. */
+    var served = "could not read";
+    try {
+      var r = await fetch("index.html?c=" + Date.now(), { cache: "no-store" });
+      var t = await r.text();
+      var m = t.match(/const BUILD\s*=\s*"([^"]+)"/);
+      served = m ? m[1] : "no BUILD found in the file";
+    } catch (e) { served = "fetch failed: " + e.message }
+    row("Build served", served, /^20/.test(served) ? "ok" : "bad");
+
+    /* Cached copy vs the one on the server — these differing is
+       its own answer: the phone is holding an old file. */
+    var cached = "could not read";
+    try {
+      var r2 = await fetch("index.html");
+      var t2 = await r2.text();
+      var m2 = t2.match(/const BUILD\s*=\s*"([^"]+)"/);
+      cached = m2 ? m2[1] : "no BUILD found";
+    } catch (e) { cached = "fetch failed" }
+    row("Build cached", cached, cached === served ? "ok" : "bad");
+
+    /* ---- 2. IS THE APP EVEN TALKING TO A SERVER ---- */
+    row("Config loaded", cfg.url ? "yes" : "NO — config.js did not load",
+        cfg.url ? "ok" : "bad");
+    row("Live mode", window.JAMMY_LIVE ? "yes" : "NO — running in demo mode",
+        window.JAMMY_LIVE ? "ok" : "bad");
+    row("Project", String(cfg.url || "").replace("https://", ""));
+
+    /* ---- 3. WHICH WAYS IN ARE REALLY SWITCHED ON ----
+       This is the server's own answer, not the app's guess. If
+       Google is off here, it was never turned on properly — and
+       this is the line that says so. */
+    try {
+      var s = await fetch(cfg.url + "/auth/v1/settings", {
+        headers: { apikey: cfg.anonKey }, cache: "no-store" });
+      if (!s.ok) { row("Sign-in methods", "server said " + s.status, "bad"); }
+      else {
+        var j = await s.json();
+        var ext = j.external || {};
+        row("Google sign-in", ext.google ? "ON" : "OFF — this is why the button does nothing",
+            ext.google ? "ok" : "bad");
+        row("Email sign-in", ext.email === false ? "OFF" : "on",
+            ext.email === false ? "bad" : "ok");
+        row("Apple / phone", (ext.apple ? "apple on " : "") + (ext.phone ? "phone on" : "") || "both off");
+        if (j.disable_signup) row("New accounts", "BLOCKED — signups are disabled", "bad");
+      }
+    } catch (e) {
+      row("Sign-in methods", "could not reach the server: " + e.message, "bad");
+    }
+
+    /* ---- 4. IS THERE A SESSION ON THIS DEVICE ----
+       Read straight out of storage rather than through the
+       Supabase library, so a broken library cannot hide it. */
+    var found = null, keys = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        keys.push(k);
+        if (/^sb-.*-auth-token$/.test(k)) found = k;
+      }
+    } catch (e) { keys.push("(storage unreadable: " + e.message + ")") }
+    if (found) {
+      var exp = "?";
+      try {
+        var tok = JSON.parse(localStorage.getItem(found));
+        if (tok && tok.expires_at) {
+          var left = Math.round((tok.expires_at * 1000 - Date.now()) / 60000);
+          exp = left > 0 ? left + " min left" : "EXPIRED " + (-left) + " min ago";
+        }
+      } catch (e) {}
+      row("Signed in", "yes — " + exp, /EXPIRED/.test(exp) ? "bad" : "ok");
+    } else {
+      row("Signed in", "no session stored on this device");
+    }
+
+    /* ---- 5. WHAT THE APP REMEMBERS ----
+       The fix for the loop writes the half-finished sign-up here.
+       If this says "nothing", the build being served does not have
+       that fix in it. */
+    try {
+      var raw = localStorage.getItem("jammy:v1");
+      var app = raw ? JSON.parse(raw) : null;
+      row("App state", app
+        ? ("onboarded: " + !!app.onboarded +
+           " · saved sign-up: " + (app.ob ? ("step " + app.ob.step) : "nothing"))
+        : "nothing saved yet");
+    } catch (e) { row("App state", "unreadable: " + e.message, "bad") }
+
+    row("Storage keys", keys.length ? keys.join(", ") : "none");
+
+    /* ---- 6. WHERE AND WHAT ---- */
+    row("Opened at", location.href);
+    row("Standalone", (window.navigator.standalone ||
+      (window.matchMedia && matchMedia("(display-mode: standalone)").matches))
+      ? "yes — added to the home screen" : "no — in a browser tab");
+    row("Browser", navigator.userAgent);
+  }
+
+  document.getElementById("again").onclick = run;
+  run();
+})();
+</script>
+</body>
+</html>
