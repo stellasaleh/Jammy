@@ -72,6 +72,18 @@ me guessing from a description.</p>
 <button id="check" style="background:#1A1012">2 — Check the code</button>
 
 <div id="log" style="margin-top:14px"></div>
+
+<h1 style="margin-top:28px">Google</h1>
+<p class="sub">Clicking Google and landing back on Get started means Supabase
+threw away the return address. It does that silently when the address is not on
+its allowlist, and falls back to the Site URL. These are the two addresses that
+must be in <b>Authentication &rarr; URL Configuration &rarr; Redirect URLs</b>.</p>
+<div class="row"><div class="k">Add these</div><div class="v">
+  <code id="u1" style="display:block;padding:7px 0;font-size:13px"></code>
+  <code id="u2" style="display:block;padding:7px 0;font-size:13px"></code></div></div>
+<button id="copy" style="background:transparent;color:var(--dim);border:1px solid var(--line)">Copy both</button>
+<button id="goog" style="background:#1A1012">3 — Try Google</button>
+<div id="glog" style="margin-top:14px"></div>
 <button id="out" style="background:transparent;color:var(--dim);border:1px solid var(--line)">Sign out and clear</button>
 <p class="note">This page does not change anything. It only looks.</p>
 
@@ -270,6 +282,12 @@ me guessing from a description.</p>
     var email=(document.getElementById("em").value||"").trim();
     var code=(document.getElementById("cd").value||"").trim();
     if(!email||!code){ say("Step 2","need both the email and the code","bad"); return }
+    /*  A code is single use. She pressed this twice, the second
+        press 403'd on a dead code, and it read as a failed sign-in
+        when the first press had already worked. That confusion was
+        mine to prevent. */
+    var btn=this; if(btn.disabled)return;
+    btn.disabled=true; btn.textContent="Checking…";
     say("Step 2","checking "+code+" …");
     try{
       var r = await sb.auth.verifyOtp({ email:email, token:code, type:"email" });
@@ -285,7 +303,66 @@ me guessing from a description.</p>
         if(live) say("Now","open Jammy in this same browser. You should already be signed in.","ok");
       }
     }catch(e){ say("Step 2","threw: "+e.message,"bad") }
+    btn.disabled=false; btn.textContent="2 — Check the code";
   };
+
+  /*  WHAT GOOGLE ACTUALLY SENT BACK.
+
+      She clicks Google, picks her account, and lands on Get
+      started. Jammy cannot tell her why, because by the time it
+      draws that screen the URL has already been read and thrown
+      away. So read it here, first thing, and say it plainly.
+
+      Three outcomes and they mean different things:
+        - a token or code  -> the return address WAS honoured
+        - an error         -> Google or Supabase refused, and says why
+        - nothing at all   -> Supabase ignored the address we asked
+                              for and used the Site URL instead.
+                              That is the allowlist, and it is
+                              silent by design, which is exactly
+                              why this has cost us hours.
+
+      The token itself is never printed. Its presence is the whole
+      finding; its value is a key to her account. */
+  (function(){
+    var here=location.origin+location.pathname;
+    document.getElementById("u1").textContent=here;
+    document.getElementById("u2").textContent=here.replace(/diag\.html$/,"index.html");
+    document.getElementById("copy").onclick=function(){
+      var both=document.getElementById("u1").textContent+"\n"+
+               document.getElementById("u2").textContent;
+      try{ navigator.clipboard.writeText(both);
+           this.textContent="Copied - paste into Redirect URLs"; }
+      catch(e){ this.textContent="Select the two lines above and copy them"; }
+    };
+    document.getElementById("goog").onclick=async function(){
+      gsay("Sending you to Google, with this return address: "+here);
+      try{
+        var r=await sb.auth.signInWithOAuth({provider:"google",
+          options:{redirectTo:here}});
+        if(r.error)gsay("Refused before leaving: "+r.error.message,"bad");
+      }catch(e){ gsay("threw: "+e.message,"bad") }
+    };
+
+    var q=new URLSearchParams(location.search.replace(/^\?/,""));
+    var h=new URLSearchParams(location.hash.replace(/^#/,""));
+    var pick=function(k){return q.get(k)||h.get(k)};
+    if(pick("error")||pick("error_code")){
+      gsay("Google came back with a REFUSAL","bad");
+      gsay(pick("error_description")||pick("error")||pick("error_code"),"bad");
+    }else if(pick("access_token")||pick("code")){
+      gsay("Google came back HERE with a session. The return address was honoured.","ok");
+      gsay("So the allowlist is right, and the bug is inside Jammy itself.","ok");
+    }
+  })();
+
+  function gsay(v,cls){
+    var g=document.getElementById("glog");
+    var d=document.createElement("div"); d.className="row";
+    d.innerHTML='<div class="k">Google</div><div class="v"></div>';
+    d.children[1].textContent=v; if(cls)d.children[1].className="v "+cls;
+    g.appendChild(d); d.scrollIntoView({block:"center"});
+  }
 
   document.getElementById("out").onclick = async function(){
     try{ await sb.auth.signOut() }catch(e){}
