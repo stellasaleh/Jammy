@@ -253,6 +253,56 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
  ok(new Date(said.sent).getTime() > Date.now(),
     "and the time it sends is in the future", "sent: " + said.sent);
 
+ console.log("\n8b. COMING BACK FROM GOOGLE");
+ /*  Tapping Continue with Google leaves Jammy, and the browser comes
+     back with the session in the URL. Supabase reads it out of there
+     ASYNCHRONOUSLY — after the client is built — while the app asked
+     "am I signed in?" the instant the page loaded.
+
+     So the order was: page loads, app asks, Supabase has not finished
+     reading the URL and truthfully answers no, app shows Get started,
+     and a moment later the session arrives with nobody listening.
+     Stella signed in with Google and landed back on the first screen
+     every time.
+
+     This reproduces that order exactly: no session when asked, a
+     session a beat later. */
+ const back = await p.evaluate(async () => {
+   /*  getSession answers no, the way it does before Supabase has
+       finished reading the URL. */
+   JammyAPI.auth.session = async () => ({ data: { session: null }, error: null });
+   DB.loadMe = async () => ({ data: { id: "u1", display_name: "Stella Saleh",
+     handle: "stellasaleh", city: "Boston", instruments: ["Guitar"], genres: [] }, error: null });
+
+   /*  Start signed out, on the first screen, as after a redirect. */
+   S.onboarded = false; save();
+   obGo(0); document.querySelector("#onb").classList.add("on");
+
+   await resumeSession();
+   const stuck = document.querySelector("#onb").classList.contains("on");
+
+   /*  …and now the session lands, a beat late.
+
+       Fired through the callbacks the APP registered at load, not
+       through one this test installed. Registering its own listener
+       is what made the first version of this check pass with the bug
+       put straight back in — it was supplying the very behaviour it
+       was meant to be testing. */
+   (window.__authCbs || []).forEach(cb => cb({ user: { id: "u1" } }));
+   await new Promise(r => setTimeout(r, 450));
+
+   return { stuck, listeners: (window.__authCbs || []).length,
+            onbStillOn: document.querySelector("#onb").classList.contains("on"),
+            onboarded: S.onboarded };
+ });
+ ok(back.listeners > 0, "the app is listening for a session at all",
+    "nothing subscribed — a session arriving later is heard by nobody");
+ ok(back.stuck, "with no session yet, the app shows Get started (correct)");
+ ok(!back.onbStillOn,
+    "AND WHEN THE SESSION LANDS A MOMENT LATER, IT LETS YOU IN",
+    "this is the loop: sign in with Google, come back to Get started, forever");
+ ok(back.onboarded, "and the app knows it is signed in");
+
  console.log("\n9. THE AD DESK — VET, CHARGE, THEN PUBLISH");
  /*  Stella: "if there's a way for me to vet each ad, to charge a
      price, to get paid before it goes up, that would be a great

@@ -2186,7 +2186,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-04g";
+const BUILD="2026-12-05a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -10663,6 +10663,31 @@ function signOut(){
    this phone thinks it's signed in but the session has expired or was
    ended elsewhere. Carrying on would show a full app where every single
    request fails. Better to ask them to sign in again. */
+/*  There is a session. Go and be signed in.
+
+    Split out of resumeSession() because it is now reached two ways:
+    once at startup, and again whenever a session turns up later —
+    which is what happens on the way back from Google. */
+let adopting=false;
+async function adoptSession(){
+  if(adopting)return;
+  adopting=true;
+  try{
+    const me=await DB.loadMe();
+    if(me.data){
+      adoptProfile(me.data);S.onboarded=true;save();
+      $("#onb").classList.remove("on");renderAll();
+      loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadMyBands();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();
+      setTimeout(()=>locateOnLaunch(),250);
+    }else{
+      /* Signed in, but the profile was never finished — drop them back
+         into onboarding at the first step after verification. */
+      S.onboarded=false;save();
+      obGo(3);$("#onb").classList.add("on");
+    }
+  }finally{ adopting=false }
+}
+
 async function resumeSession(){
   if(!LIVE)return;
   let s;
@@ -10673,18 +10698,32 @@ async function resumeSession(){
     obGo(0);$("#onb").classList.add("on");
     return;
   }
-  const me=await DB.loadMe();
-  if(me.data){
-    adoptProfile(me.data);S.onboarded=true;save();
-    $("#onb").classList.remove("on");renderAll();
-    loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadMyBands();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();
-    setTimeout(()=>locateOnLaunch(),250);
-  }else{
-    /* Signed in, but the profile was never finished — drop them back
-       into onboarding at the first step after verification. */
-    S.onboarded=false;save();
-    obGo(3);$("#onb").classList.add("on");
-  }
+  await adoptSession();
+}
+
+/*  COMING BACK FROM GOOGLE.
+
+    Tapping Continue with Google leaves Jammy, and the browser comes
+    back to this page with the session in the URL. Supabase reads it
+    out of there — but it does that ASYNCHRONOUSLY, after the client
+    is built, and resumeSession() above asks getSession() the moment
+    the page loads.
+
+    So the order was: page loads, app asks "am I signed in?",
+    Supabase has not finished reading the URL yet and truthfully
+    answers no, the app shows Get started — and a moment later the
+    session lands with nobody listening. You signed in with Google
+    and arrived back at the first screen, every time.
+
+    Taking ONE look was the bug. A session can show up after the
+    question has been asked, so the app has to keep listening. */
+if(LIVE&&JammyAPI.auth&&JammyAPI.auth.onChange){
+  JammyAPI.auth.onChange(session=>{
+    /*  Only when we are not already in. Somebody part-way through
+        onboarding is sent to the step they belong on by
+        adoptSession(), which is where they were going anyway. */
+    if(session&&!S.onboarded)adoptSession();
+  });
 }
 
 paintMode();

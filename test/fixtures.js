@@ -38,7 +38,19 @@ window.JammyAPI = {
   sb: { rpc: (n,a) => { window.__calls.push("rpc:"+n); return okr([]); },
         functions: { invoke: () => okr(null) } },
   auth: { session: () => okr({ session: { access_token: "x" } }),
-          signOut: () => okr({}), onChange: () => {},
+          signOut: () => okr({}),
+          /*  Keep the callbacks, so a test can make a session arrive
+              LATE — which is what happens coming back from Google,
+              and is the whole bug: Supabase reads the session out of
+              the URL asynchronously, so the app's one look at startup
+              finds nothing and Get started is all you ever see.
+
+              Recording them means a test fires the APP's listener,
+              not one it registered itself. A test that supplies the
+              behaviour it is checking passes with the bug put back,
+              which is exactly what this one did first time. */
+          onChange: (cb) => { (window.__authCbs = window.__authCbs || []).push(cb);
+                              return { data: { subscription: { unsubscribe(){} } } } },
           sendEmailCode: () => okr({}), verifyEmail: () => okr({}) },
   profile: { mine: () => okr(rows.profile), setLocation: () => { window.__calls.push("setLocation"); return okr({}); },
              update: (p) => { window.__calls.push("profile.update"); return okr(p); },
