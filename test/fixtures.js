@@ -37,7 +37,13 @@ const okr = (d) => Promise.resolve({ data: d, error: null });
 window.JammyAPI = {
   sb: { rpc: (n,a) => { window.__calls.push("rpc:"+n); return okr([]); },
         functions: { invoke: () => okr(null) } },
-  auth: { session: () => okr({ session: { access_token: "x" } }),
+  auth: { /*  Signed in, unless a test says otherwise BEFORE the page
+              loads. window.__NOSESSION exists for the one thing a
+              test cannot otherwise arrange: being signed out across
+              a RELOAD. Anything patched after load is gone the
+              moment the page comes back, which is exactly the
+              moment the sign-up loop had to be reproduced in. */
+          session: () => okr({ session: window.__NOSESSION ? null : { access_token: "x" } }),
           signOut: () => okr({}),
           /*  Keep the callbacks, so a test can make a session arrive
               LATE — which is what happens coming back from Google,

@@ -2186,7 +2186,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-05c";
+const BUILD="2026-12-05d";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -10304,7 +10304,65 @@ const STEPS=[
  {id:"rules",bar:true},
  {id:"done",bar:false}
 ];
-function obGo(n){obStep=Math.max(0,Math.min(STEPS.length-1,n));renderStep()}
+/*  WHERE SOMEBODY HAS GOT TO IN SIGNING UP, REMEMBERED.
+
+    This is the loop Stella could not get out of, and it is not a
+    race or a redirect.
+
+    Signing in by email means leaving Jammy. You type your address,
+    switch to your mail app to read the six-digit code, and come
+    back. On a phone, leaving an app and returning very often
+    reloads the page from scratch — iOS discards backgrounded tabs
+    under memory pressure as a matter of routine, and a web app
+    added to the home screen is discarded the same way.
+
+    obStep and obDraft lived in memory. A reload wiped both. So she
+    came back holding a code, and Jammy had forgotten her email,
+    forgotten she had asked for a code, and was showing Get started.
+    Type it again, go and read the next code, come back, Get
+    started. Over and over, exactly as she described it — and with
+    Supabase's two-emails-an-hour limit, the third lap could not
+    even send a code.
+
+    Google looks identical from the inside, because that leaves the
+    app too.
+
+    So it is written down. Coming back lands you where you left,
+    with your address still in the box and the code field waiting. */
+/*  Start where they left off, not at the beginning.
+
+    Only for somebody part-way through: step 0 is the splash and
+    there is nothing to restore. Guarded so a half-written or
+    corrupted draft can never strand anybody on a broken screen —
+    if anything about the saved state does not make sense, it is
+    thrown away and they get the normal first screen. */
+function obResume(){
+  try{
+    const saved=S.ob;
+    if(saved&&typeof saved.step==="number"&&saved.step>0&&saved.step<STEPS.length){
+      if(saved.draft&&typeof saved.draft==="object"){
+        Object.keys(saved.draft).forEach(k=>{obDraft[k]=saved.draft[k]});
+      }
+      obStep=saved.step;
+      renderStep();
+      return;
+    }
+  }catch(e){}
+  obGo(0);
+}
+
+function obSave(){
+  try{
+    if(S.onboarded)return;
+    S.ob={step:obStep,draft:obDraft};
+    save();
+  }catch(e){}
+}
+function obGo(n){
+  obStep=Math.max(0,Math.min(STEPS.length-1,n));
+  obSave();
+  renderStep();
+}
 function ageFrom(d){const b=new Date(d);if(isNaN(b))return null;const t=new Date();
   let a=t.getFullYear()-b.getFullYear();const m=t.getMonth()-b.getMonth();
   if(m<0||(m===0&&t.getDate()<b.getDate()))a--;return a}
@@ -10410,7 +10468,29 @@ function renderStep(){
       </div>`;
     foot.innerHTML=`<button class="btn" id="ob-next" disabled>Send code</button>`;
     const contact=$("#ob-contact"),next=$("#ob-next");
-    contact.oninput=()=>{next.disabled=contact.value.trim().length<5};
+
+    /*  Put back whatever was there before the page was thrown away.
+
+        Both halves matter. The address, so nobody retypes it — and
+        on a project limited to two sign-in emails an hour,
+        retyping means asking for a code that cannot be sent. And
+        the fact that a code was already ASKED FOR, so somebody
+        coming back holding one has somewhere to type it. */
+    if(obDraft.contact){
+      contact.value=obDraft.contact;
+      next.disabled=obDraft.contact.trim().length<5;
+    }
+    if(obDraft.sent){
+      $("#ob-codewrap").style.display="block";
+      contact.disabled=true;
+      next.textContent="Verify";next.disabled=true;
+      setTimeout(()=>{const c=$("#ob-code");if(c)c.focus()},60);
+    }
+
+    contact.oninput=()=>{
+      next.disabled=contact.value.trim().length<5;
+      obDraft.contact=contact.value.trim();obSave();
+    };
     next.onclick=async()=>{
       if($("#ob-codewrap").style.display==="none"){
         const to=contact.value.trim();
@@ -10422,6 +10502,11 @@ function renderStep(){
           obClearError();
         }
         obDraft.contact=to;
+        /*  Written down BEFORE the person leaves to go and read the
+            code. This is the exact moment the old build lost
+            everything: the next thing that happens is she switches
+            to her mail app, and the page may not survive it. */
+        obDraft.sent=true;obSave();
         $("#ob-codewrap").style.display="block";contact.disabled=true;
         next.textContent="Verify";next.disabled=true;
         $("#ob-code").focus();
@@ -10441,7 +10526,7 @@ function renderStep(){
           /* Signed in. If a profile already exists, this is a returning
              user and the rest of onboarding is just in their way. */
           const me=await DB.loadMe();
-          if(me.data){adoptProfile(me.data);S.onboarded=true;save();renderAll();loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadMyBands();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();
+          if(me.data){adoptProfile(me.data);S.onboarded=true;S.ob=null;save();renderAll();loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadMyBands();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();
             $("#onb").classList.remove("on");go("disc");toast("Welcome back");return}
         }
         obGo(3);toast("Verified");
@@ -10656,7 +10741,9 @@ async function finishOnboarding(){
   }else if(obDraft.loc){
     S.me.loc=obDraft.loc;
   }
-  S.onboarded=true;save();renderAll();loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadMyBands();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();obGo(10);
+  /*  In. The half-finished sign-up is no longer anything but a
+      stale email address sitting in storage. */
+  S.onboarded=true;S.ob=null;save();renderAll();loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadMyBands();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();obGo(10);
 }
 $("#ob-back").onclick=()=>obGo(obStep-1);
 $("#ob-skip").onclick=()=>obGo(obStep+1);
@@ -10665,7 +10752,7 @@ function signOut(){
      account that just left */
   stopWatchingFeed();
   if(LIVE)JammyAPI.auth.signOut();
-  S.onboarded=false;S.account=null;save();
+  S.onboarded=false;S.account=null;S.ob=null;save();
   obStep=0;obDraft={instruments:[],genres:[],goals:[],goal:null,agreed:false,method:null};
   renderStep();$("#onb").classList.add("on");
 }
@@ -10770,7 +10857,7 @@ async function adoptSession(){
   try{
     const me=await DB.loadMe();
     if(me.data){
-      adoptProfile(me.data);S.onboarded=true;save();
+      adoptProfile(me.data);S.onboarded=true;S.ob=null;save();
       $("#onb").classList.remove("on");renderAll();
       loadDeck();loadConvos();loadRequests();loadBands();loadBandRequests();loadMyBands();loadFeed();loadChart();loadMyTracks();loadRising();watchFeed();loadBlocks();
       setTimeout(()=>locateOnLaunch(),250);
@@ -10897,7 +10984,7 @@ if(LIVE&&AUTH_RETURN.error){
       location.origin+location.pathname);
   })();
 }else{
-  if(!S.onboarded){obGo(0);$("#onb").classList.add("on")}
+  if(!S.onboarded){obResume();$("#onb").classList.add("on")}
   else if(S.firstRun){S.firstRun=false;save();setTimeout(()=>toast("Swipe in Discover, play anything, the chart moves"),900)}
   /* then let the server have the final say on whether we're signed in */
   if(LIVE)resumeSession();

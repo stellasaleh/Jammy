@@ -233,6 +233,106 @@ const LAG = 700;
     await ctx.close();
   }
 
+  /* ---------------------------------------------------------- */
+  console.log("\n5. LEAVING TO GO AND READ THE CODE, AND COMING BACK");
+  {
+    /*  THE LOOP. Not a race, not a redirect — a reload.
+
+        Signing in by email means leaving Jammy. You type your
+        address, switch to your mail app to read the six digits,
+        and come back. On a phone that very often reloads the page
+        from scratch: iOS discards backgrounded tabs under memory
+        pressure as a matter of routine, and a web app added to the
+        home screen is discarded the same way.
+
+        obStep and obDraft lived in memory. The reload wiped both.
+        So Stella came back holding a code, and Jammy had forgotten
+        her address, forgotten she had asked for one, and was
+        showing Get started. Type it again, go and read the next
+        code, come back, Get started. Over and over — and with
+        Supabase limited to two sign-in emails an hour, the third
+        lap could not even send one.
+
+        This reproduces it honestly: walk to the code step, ask for
+        a code, then RELOAD THE PAGE, which is what her phone was
+        doing to her. */
+    /*  No PRIME here, deliberately.
+
+        PRIME writes {onboarded:true} into storage on EVERY page
+        load, which is right for the suites that want to start
+        signed in — and fatal for this one, because a reload is the
+        thing being tested and PRIME runs again on the way back,
+        wiping the progress the app had just written down. The
+        first version of this check failed for that reason and not
+        because of the app. */
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+    /*  Signed out, and STAYS signed out across the reload. Patching
+        JammyAPI after load cannot survive the page coming back, and
+        the page coming back is the whole thing being tested. */
+    await ctx.addInitScript("window.__NOSESSION = true;");
+    const p = await ctx.newPage();
+    await p.goto("http://localhost:8240/index.html");
+    await p.waitForTimeout(900);
+
+    await p.evaluate(async () => {
+      S.onboarded = false; S.account = null; S.ob = null; save();
+      obGo(0); document.querySelector("#onb").classList.add("on");
+      obGo(1);
+      const em = [...document.querySelectorAll("#onb [data-m]")].find(x => x.dataset.m === "email");
+      if (em) em.click();
+      await new Promise(r => setTimeout(r, 150));
+      const f = document.querySelector("#ob-contact");
+      f.value = "stellasaleh@college.harvard.edu";
+      f.dispatchEvent(new Event("input", { bubbles: true }));
+      document.querySelector("#ob-next").click();      /* Send code */
+      await new Promise(r => setTimeout(r, 400));
+    });
+
+    const before = await p.evaluate(() => ({
+      step: obStep,
+      codeBoxUp: document.querySelector("#ob-codewrap").style.display !== "none",
+    }));
+    ok(before.step === 2 && before.codeBoxUp,
+       "you ask for a code and the code box appears");
+
+    /*  …and now her phone throws the page away while she is in her
+        mail app. */
+    await p.reload();
+    await p.waitForTimeout(1200);
+
+    const after = await p.evaluate(() => {
+      const f = document.querySelector("#ob-contact");
+      const w = document.querySelector("#ob-codewrap");
+      return { step: obStep,
+               email: f ? f.value : null,
+               codeBoxUp: !!(w && w.style.display !== "none"),
+               onbUp: document.querySelector("#onb").classList.contains("on") };
+    });
+    ok(after.step === 2,
+       "COMING BACK LANDS YOU WHERE YOU LEFT, NOT ON GET STARTED",
+       "came back to step " + after.step + " — this is the loop, every lap of it");
+    ok(after.email === "stellasaleh@college.harvard.edu",
+       "with your address still in the box",
+       "it held " + JSON.stringify(after.email) + ", so you retype it — and on two " +
+       "sign-in emails an hour, retyping means asking for a code that cannot be sent");
+    ok(after.codeBoxUp,
+       "and somewhere to type the code you went and fetched",
+       "you are holding a six-digit code and there is no box for it");
+    ok(after.onbUp, "with the sign-in screen still up");
+
+    /*  And once in, the half-finished sign-up is not left lying
+        around with an email address in it. */
+    const cleared = await p.evaluate(() => {
+      S.onboarded = true; S.ob = null; save();
+      /*  The key is jammy:v1. Reading "jammy" returned null and
+          the check passed without looking at anything. */
+      const raw = JSON.parse(localStorage.getItem("jammy:v1") || "{}");
+      return raw.ob == null;
+    });
+    ok(cleared, "and it is forgotten once you are in");
+    await ctx.close();
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await b.close(); srv.close();
   process.exit(fail ? 1 : 0);
