@@ -32,10 +32,10 @@ function load(opts){
   };
   const g={ JAMMY_LIVE:true,
             JAMMY_CONFIG:{url:"https://x.supabase.co",anonKey:"sb_publishable_x",timeoutMs:opts.timeoutMs||150},
-            supabase:{createClient:()=>sb} };
+            supabase:{createClient:(u,k,opts)=>{g.__clientOpts=opts;return sb}} };
   const src=fs.readFileSync("/mnt/user-data/outputs/jammy/www/api.js","utf8");
   new Function("window",src)(g);
-  return {api:g.JammyAPI,calls,getUserCount:()=>getUserCalls};
+  return {api:g.JammyAPI,calls,getUserCount:()=>getUserCalls,opts:()=>g.__clientOpts};
 }
 
 (async()=>{
@@ -100,6 +100,36 @@ function load(opts){
     const row=calls.filter(c=>c[0]==="update").pop()[1];
     ok(/POINT\(-71\.06 42\.36\)/.test(row.location),
        "rounded to about a kilometre, so no one's exact address is stored");
+  }
+
+  console.log("\n6. HOW THE CLIENT IS BUILT, because sign-in turned on it");
+  {
+    /*  Stella signed in with Google and landed back on Get started,
+        twice. The second cause was the auth flow.
+
+        PKCE stores a secret before leaving for Google and needs it
+        back on return. That holds on a laptop. It does not hold on
+        a phone with Jammy added to the home screen: the app has its
+        own storage, Continue with Google opens Safari, and Safari
+        comes back without the secret the app put away. The exchange
+        fails, no session exists, and the app draws its first screen
+        again — a loop with nothing written down anywhere.
+
+        Implicit carries the session itself in the URL fragment:
+        nothing to remember, nothing to lose between leaving and
+        coming back. For a static page with no server, that is the
+        right trade — and it is the kind of decision that must not
+        sit in a default where nobody can see it. */
+    const {opts}=load({});
+    const a=(opts()||{}).auth||{};
+    ok(a.flowType==="implicit",
+       "the auth flow is implicit, and says so out loud",
+       "flowType was "+JSON.stringify(a.flowType)+
+       " — PKCE loses its secret when the return lands outside the app's storage");
+    ok(a.detectSessionInUrl===true,
+       "and the session is read out of the URL on the way back",
+       "without this, coming back from Google does nothing at all");
+    ok(a.persistSession===true,"and kept, so nobody signs in twice a day");
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

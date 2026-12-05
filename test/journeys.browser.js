@@ -303,6 +303,62 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
     "this is the loop: sign in with Google, come back to Get started, forever");
  ok(back.onboarded, "and the app knows it is signed in");
 
+ console.log("\n8c. WHEN GOOGLE REFUSES, THE APP SAYS SO");
+ /*  The loop Stella hit twice was not only a timing bug. Google
+     does not send somebody back empty-handed: a refusal arrives as
+     ?error=...&error_description=... in plain text, and the app was
+     reading none of it. It drew Get started and dropped the reason
+     on the floor — which is why we were both guessing at a problem
+     whose cause was written down in the address bar.
+
+     These run the parser against the real shapes a browser comes
+     back with. */
+ const parsed = await p.evaluate(() => {
+   const read = (search, hash) => {
+     const q = new URLSearchParams(String(search).replace(/^\?/, ""));
+     const h = new URLSearchParams(String(hash).replace(/^#/, ""));
+     const pick = k => q.get(k) || h.get(k);
+     const err = pick("error") || pick("error_code");
+     return { error: err, errorText: pick("error_description") || err || null,
+              pending: !!(pick("code") || pick("access_token")) };
+   };
+   return {
+     /*  PKCE: a code to exchange. */
+     code:    read("?code=abc123", ""),
+     /*  Implicit: the session itself, in the hash. */
+     token:   read("", "#access_token=xyz&token_type=bearer"),
+     /*  Refused — the case that was invisible. */
+     refused: read("?error=redirect_uri_mismatch&error_description=The+redirect+URI+does+not+match", ""),
+     /*  Supabase puts its refusals in the hash. */
+     hashErr: read("", "#error=server_error&error_description=Unable+to+exchange"),
+     /*  An ordinary load is none of the above. */
+     plain:   read("?v=2026-12-02b", ""),
+   };
+ });
+ ok(parsed.code.pending && !parsed.code.error, "a PKCE code is recognised as a sign-in in progress");
+ ok(parsed.token.pending && !parsed.token.error, "and so is an implicit token in the hash");
+ ok(!!parsed.refused.error && /redirect URI/i.test(parsed.refused.errorText),
+    "A REFUSAL IS READ, AND CARRIES ITS REASON",
+    "this is what was being thrown away: " + JSON.stringify(parsed.refused));
+ ok(!!parsed.hashErr.error, "including one Supabase puts in the hash");
+ ok(!parsed.plain.pending && !parsed.plain.error,
+    "and an ordinary load with a cache-buster is neither",
+    "a normal visit must not be mistaken for a sign-in: " + JSON.stringify(parsed.plain));
+
+ /*  And the refusal has to reach the person's eyes. */
+ const shown = await p.evaluate(async () => {
+   showAuthProblem("The redirect URI does not match");
+   await new Promise(r => setTimeout(r, 250));
+   const sheet = document.querySelector("#sheet");
+   return { open: sheet && sheet.classList.contains("on"),
+            text: sheet ? sheet.textContent : "" };
+ });
+ ok(shown.open && /redirect URI does not match/.test(shown.text),
+    "and it is put in front of the person, not swallowed",
+    "an invisible error is why this took three attempts to find");
+ ok(/Try again/.test(shown.text), "with a way out of it");
+ await p.evaluate(() => { const s = document.querySelector("#sheet"); if (s) s.classList.remove("on") });
+
  console.log("\n9. THE AD DESK — VET, CHARGE, THEN PUBLISH");
  /*  Stella: "if there's a way for me to vet each ad, to charge a
      price, to get paid before it goes up, that would be a great
@@ -379,6 +435,43 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
  console.log("\n10. DOES ANYTHING THROW WHILE DOING ALL THAT?");
  const real = errors.filter(e=>!/TUNNEL|fonts\.g|favicon/.test(e));
  ok(real.length===0, "no errors during the whole walk", real.join(" | "));
+
+ /* ------------------------------------------------------------
+    AND THE REAL THING: LOAD THE APP THE WAY GOOGLE SENDS YOU BACK
+
+    The checks above prove the parser and the sheet. They passed
+    with the boot wiring torn out, because neither of them loads
+    the app the way a browser actually returns from Google — with
+    the answer sitting in the address bar before a line of the app
+    has run.
+
+    So this opens a real page at a real refusal URL. Nothing is
+    stubbed. If boot does not read the URL, nothing appears and
+    this fails.
+    ------------------------------------------------------------ */
+ console.log("\n8d. LOADING THE APP THE WAY GOOGLE SENDS YOU BACK");
+ {
+   const fresh = await ctx.newPage();
+   await fresh.goto("http://localhost:8205/index.html" +
+     "?error=redirect_uri_mismatch&error_description=The+redirect+URI+does+not+match");
+   await fresh.waitForTimeout(1800);
+   const seen = await fresh.evaluate(() => {
+     const sheet = document.querySelector("#sheet");
+     return { open: !!(sheet && sheet.classList.contains("on")),
+              text: sheet ? sheet.textContent : "",
+              url: location.search + location.hash };
+   });
+   ok(seen.open, "arriving at a refusal puts something on screen",
+      "the app drew its first screen and threw the reason away — the loop");
+   ok(/redirect URI does not match/i.test(seen.text),
+      "AND IT IS THE REASON GOOGLE GAVE",
+      "showed: " + seen.text.slice(0, 120));
+   ok(/Jammy 20/.test(seen.text), "with the build, so a report says which one",
+      "showed: " + seen.text.slice(0, 160));
+   ok(seen.url === "", "and the address bar is cleaned up afterwards",
+      "a refresh would otherwise look like a fresh return: " + seen.url);
+   await fresh.close();
+ }
 
  console.log(`\n${pass} passed, ${fail} failed`);
  await b.close();srv.close();

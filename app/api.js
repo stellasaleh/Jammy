@@ -29,7 +29,40 @@
     return;
   }
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+
+      /*  Read the session out of the URL when somebody comes back
+          from Google. This is the default, and it is written down
+          because the whole sign-in loop turned on it: leaving a
+          default implicit means nobody reading this knows whether
+          it was a decision. */
+      detectSessionInUrl: true,
+
+      /*  IMPLICIT, NOT PKCE, AND ON PURPOSE.
+
+          PKCE is the better flow when there is a server. Jammy has
+          none: it is a static page on GitHub Pages, and the whole
+          exchange happens in the browser.
+
+          PKCE works by storing a secret before leaving for Google
+          and needing that same secret back when the browser
+          returns. That holds on a laptop. It does not hold on a
+          phone where Jammy has been added to the home screen: the
+          app runs in its own storage, tapping Continue with Google
+          opens Safari, and Safari comes back WITHOUT the secret
+          the app put away. The exchange fails, no session is
+          created, and the app draws its first screen again — a
+          loop with nothing written down anywhere.
+
+          Implicit carries the session itself in the URL fragment.
+          There is nothing to remember and nothing to lose between
+          leaving and coming back, so it works wherever the return
+          lands. For a client-only app with no server session to
+          protect, that is the right trade. */
+      flowType: "implicit",
+    },
   });
 
   /* ------------------------------------------------------------------

@@ -2186,7 +2186,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-05a";
+const BUILD="2026-12-05b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -6554,7 +6554,10 @@ function menuSheet(title, sub, rows){
   const b=$("#sheetbody");
   b.innerHTML=`<div class="grabber"></div>
     <h2 style="font-size:19px;margin:6px 0 ${sub?"4px":"14px"}">${esc(title)}</h2>
-    ${sub?`<p class="dimtext" style="font-size:13.5px;margin:0 0 14px">${esc(sub)}</p>`:""}
+    <!--  pre-line and break-word because this also carries error
+          text now, which arrives with its own line breaks and can
+          contain a URL longer than the sheet. -->
+    ${sub?`<p class="dimtext" style="font-size:13.5px;margin:0 0 14px;white-space:pre-line;overflow-wrap:anywhere">${esc(sub)}</p>`:""}
     ${rows.map((r,i)=>`<button class="menurow${r.danger?" danger":""}" data-row="${i}">
         <span class="mi">${r.icon||""}</span>
         <span class="mt"><b>${esc(r.label)}</b>${r.note?`<span>${esc(r.note)}</span>`:""}</span>
@@ -10663,6 +10666,88 @@ function signOut(){
    this phone thinks it's signed in but the session has expired or was
    ended elsewhere. Carrying on would show a full app where every single
    request fails. Better to ask them to sign in again. */
+/*  ============================================================
+    COMING BACK FROM GOOGLE — READ WHAT IT ACTUALLY SENT
+
+    The first attempt at this leaned on an event: sign in, come
+    back, wait for Supabase to announce a session. That is right
+    when it works and tells you nothing when it does not, which is
+    how Stella and I ended up guessing at the same loop twice.
+
+    The browser does not come back empty. It comes back carrying
+    one of three things, and the app was reading none of them:
+
+      ?code=...                  PKCE — a code to exchange
+      #access_token=...          implicit — the session itself
+      ?error=...&error_description=...
+                                 Google or Supabase said no
+
+    That third one is the important one. Any refusal — a mismatched
+    redirect URI, an address missing from the allowlist, a consent
+    screen that will not serve this account — arrives as plain text
+    in the URL, and the app was dropping it on the floor and
+    drawing Get started. A person sees a loop. The reason was
+    written down and thrown away.
+
+    So: read the URL first, before deciding anything.
+
+    Captured at the top of this script on purpose. Supabase clears
+    these parameters itself once it has read them, and it does that
+    in a promise — which cannot run until this synchronous block
+    finishes. Reading it later is reading an empty string.
+    ============================================================ */
+const AUTH_RETURN=(()=>{
+  const q=new URLSearchParams(location.search.replace(/^\?/,""));
+  const h=new URLSearchParams(location.hash.replace(/^#/,""));
+  const pick=k=>q.get(k)||h.get(k);
+  const err=pick("error")||pick("error_code");
+  return {
+    error: err,
+    errorText: pick("error_description")||err||null,
+    pending: !!(pick("code")||pick("access_token")),
+  };
+})();
+
+/*  Take them out of the address bar once read, so a refresh does
+    not look like a fresh return and try to spend a code that has
+    already been used. */
+function clearAuthReturn(){
+  try{
+    if(location.search||location.hash)
+      history.replaceState(null,"",location.pathname);
+  }catch(e){}
+}
+
+/*  Wait for the session rather than asking once.
+
+    Supabase reads the URL asynchronously, and how long that takes
+    depends on the network — a PKCE code is exchanged with the auth
+    server before there is any session at all. Asking once, the
+    instant the page loads, is asking before the answer exists. */
+async function waitForSession(ms){
+  const until=Date.now()+(ms||12000);
+  while(Date.now()<until){
+    let s=null;
+    try{ s=await JammyAPI.auth.session(); }catch(e){}
+    if(s&&s.data&&s.data.session)return s.data.session;
+    await new Promise(r=>setTimeout(r,250));
+  }
+  return null;
+}
+
+/*  And say so when it did not work, instead of looping. */
+function showAuthProblem(text){
+  const msg=String(text||"").replace(/\+/g," ");
+  /*  The build goes in the message because the first thing worth
+      knowing about any report of this is which version of the app
+      the person was actually running — phones cache hard, and two
+      of the three times this came up the answer mattered. */
+  menuSheet("Google sign-in didn't finish",
+    (msg||"Google sent us back without a session and without saying why.")+
+    "\n\nJammy "+BUILD,
+    [{label:"Try again",go:()=>{clearAuthReturn();obGo(1)}}]);
+}
+
 /*  There is a session. Go and be signed in.
 
     Split out of resumeSession() because it is now reached two ways:
@@ -10732,10 +10817,55 @@ renderAll();
 /* locate on launch — after first paint, so the app is usable instantly
    and a slow GPS fix never holds up the UI */
 if(S.onboarded)setTimeout(()=>locateOnLaunch(),250);
-if(!S.onboarded){obGo(0);$("#onb").classList.add("on")}
-else if(S.firstRun){S.firstRun=false;save();setTimeout(()=>toast("Swipe in Discover, play anything, the chart moves"),900)}
-/* then let the server have the final say on whether we're signed in */
-if(LIVE)resumeSession();
+/*  COMING BACK FROM GOOGLE TAKES PRECEDENCE OVER EVERYTHING HERE.
+
+    Google has just sent this person back, and whatever it said is
+    in the URL. Drawing Get started before reading it is what
+    produced the loop: the answer was right there and the app threw
+    it away to show the first screen.
+
+    Three cases, in order of how much they matter:
+
+      1. Google refused. SAY SO. A refusal — a mismatched redirect
+         URI, an address not on the allowlist — used to vanish and
+         leave somebody staring at Get started with no idea why.
+
+      2. Google agreed and the session is on its way. WAIT for it.
+         Supabase reads it out of the URL asynchronously, and a
+         PKCE code has to go to the auth server and come back
+         before there is a session at all. Showing Get started in
+         the meantime is answering a question before the answer
+         exists.
+
+      3. An ordinary load. Behave exactly as before.                */
+if(LIVE&&AUTH_RETURN.error){
+  if(!S.onboarded){obGo(0);$("#onb").classList.add("on")}
+  clearAuthReturn();
+  setTimeout(()=>showAuthProblem(AUTH_RETURN.errorText),400);
+}else if(LIVE&&AUTH_RETURN.pending&&!S.onboarded){
+  /*  Hold the first screen back and say what is happening, rather
+      than flashing Get started at somebody who is being signed in. */
+  obGo(0);$("#onb").classList.add("on");
+  toast("Signing you in…");
+  (async()=>{
+    const session=await waitForSession(12000);
+    clearAuthReturn();
+    if(session){ await adoptSession(); return }
+    /*  Twelve seconds and no session, with no error either. Worth
+        saying out loud: it is almost always the redirect address
+        missing from Supabase's allow list, which fails silently by
+        design. */
+    showAuthProblem("Google sent you back, but no session arrived. "+
+      "The usual cause is this address missing from Redirect URLs in "+
+      "Supabase under Authentication \u2192 URL Configuration:\n\n"+
+      location.origin+location.pathname);
+  })();
+}else{
+  if(!S.onboarded){obGo(0);$("#onb").classList.add("on")}
+  else if(S.firstRun){S.firstRun=false;save();setTimeout(()=>toast("Swipe in Discover, play anything, the chart moves"),900)}
+  /* then let the server have the final say on whether we're signed in */
+  if(LIVE)resumeSession();
+}
 
 /*  And find out whether this copy of the app is the current one.
 
