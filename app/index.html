@@ -2186,7 +2186,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-05b";
+const BUILD="2026-12-05c";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -10251,7 +10251,17 @@ async function askProviders(){
       somehow reports every provider off, keep email rather than
       drawing a sign-in screen with no buttons on it. */
   if(!AUTH_ON.email&&!AUTH_ON.phone&&!AUTH_ON.google&&!AUTH_ON.apple)AUTH_ON.email=true;
-  if(JSON.stringify(AUTH_ON)!==was&&$("#onb")&&$("#onb").classList.contains("on"))renderStep();
+  /*  Only redraw the screen that actually shows these buttons.
+
+      renderStep() rebuilds whatever step is on screen from
+      scratch, so calling it while somebody is part-way through
+      typing an email address wipes the field they are typing in —
+      a second, quieter version of the same mistake resumeSession
+      was making above: answering a slow question by disturbing
+      somebody who has moved on. */
+  const showing=STEPS[obStep]&&STEPS[obStep].id;
+  if(JSON.stringify(AUTH_ON)!==was&&$("#onb")&&$("#onb").classList.contains("on")
+     &&showing==="auth")renderStep();
 }
 let obStep=0,obDraft={instruments:[],genres:[],goals:[],goal:null,agreed:false,method:null};
 
@@ -10779,8 +10789,34 @@ async function resumeSession(){
   try{ s=await JammyAPI.auth.session(); }catch(e){ return; }
   const live=!!(s&&s.data&&s.data.session);
   if(!live){
-    if(S.onboarded){S.onboarded=false;S.account=null;save();renderAll()}
-    obGo(0);$("#onb").classList.add("on");
+    /*  THIS IS WHAT WAS THROWING EVERYBODY OUT OF SIGN-IN.
+
+        This function runs at startup and waits for Supabase to
+        answer "is there a session?". On a phone that answer takes
+        a second or two — the client has to open its storage and
+        look at the URL before it can say anything.
+
+        It then called obGo(0) UNCONDITIONALLY. Not "show the
+        onboarding screen", which is correct, but "go back to the
+        very first step", which is not.
+
+        So: open Jammy, tap Get started, begin typing your email —
+        and a second later the answer arrives, says no session, and
+        throws you back to Get started. Then again. And again. It
+        hit email sign-in exactly as hard as Google, which is why
+        three fixes aimed at Google changed nothing.
+
+        Being signed out is not a reason to move somebody. It is a
+        reason to make sure the sign-in screen is up, which it
+        already is. The ONLY case that justifies resetting the step
+        is a session that has genuinely expired since this device
+        last looked — there the app is showing a signed-in state
+        that is no longer true, and starting over is right. */
+    if(S.onboarded){
+      S.onboarded=false;S.account=null;save();renderAll();
+      obGo(0);
+    }
+    $("#onb").classList.add("on");
     return;
   }
   await adoptSession();

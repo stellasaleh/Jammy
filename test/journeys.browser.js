@@ -303,6 +303,71 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
     "this is the loop: sign in with Google, come back to Get started, forever");
  ok(back.onboarded, "and the app knows it is signed in");
 
+ console.log("\n8a. A SLOW SESSION CHECK MUST NOT THROW YOU OUT OF SIGN-IN");
+ /*  THIS was the loop. Not Google at all.
+
+     resumeSession() runs at startup and waits for Supabase to
+     answer "is there a session?". On a phone that takes a second
+     or two — the client opens its storage and inspects the URL
+     before it can say anything. When the answer came back "no", it
+     called obGo(0): not "show the sign-in screen", which is right,
+     but "go back to the very first step", which is not.
+
+     So: open Jammy, tap Get started, start typing your email, and
+     a second later the answer lands and throws you back to Get
+     started. Again. And again. It hit email sign-in exactly as
+     hard as Google, which is why three fixes aimed at Google
+     changed nothing at all.
+
+     This reproduces it: a session check that takes its time, and
+     somebody who taps onward while it is in flight. */
+ const yanked = await p.evaluate(async () => {
+   let release;
+   const slow = new Promise(r => { release = r });
+   JammyAPI.auth.session = async () => { await slow; return { data: { session: null }, error: null } };
+
+   /*  Signed out, sitting on the first screen, as she is. */
+   S.onboarded = false; save();
+   obGo(0); document.querySelector("#onb").classList.add("on");
+
+   /*  resumeSession starts, and blocks on the slow check. */
+   const running = resumeSession();
+
+   /*  Meanwhile she taps through to the sign-in step and starts
+       typing, exactly as a person does. */
+   obGo(1);
+   const reached = obStep;
+
+   /*  …and NOW the session check finally answers. */
+   release();
+   await running;
+   await new Promise(r => setTimeout(r, 150));
+
+   return { reached, after: obStep, onbShown: document.querySelector("#onb").classList.contains("on") };
+ });
+ ok(yanked.reached === 1, "you can tap through to the sign-in step");
+ ok(yanked.after === 1,
+    "AND A SLOW 'no session' ANSWER LEAVES YOU THERE",
+    "it threw you back to step " + yanked.after + " — this is the loop, and it is not Google");
+ ok(yanked.onbShown, "with the sign-in screen still up, which is the part that was right");
+
+ /*  But a session that has genuinely expired since this device last
+     looked IS a reason to start over: the app is showing a
+     signed-in state that is no longer true. */
+ const expired = await p.evaluate(async () => {
+   JammyAPI.auth.session = async () => ({ data: { session: null }, error: null });
+   S.onboarded = true; save();
+   obGo(4);
+   await resumeSession();
+   await new Promise(r => setTimeout(r, 150));
+   return { step: obStep, onboarded: S.onboarded,
+            onbShown: document.querySelector("#onb").classList.contains("on") };
+ });
+ ok(expired.step === 0 && !expired.onboarded && expired.onbShown,
+    "while a session that expired since last time does start you over",
+    "a device showing a signed-in app whose session is dead has to go back: " +
+    JSON.stringify(expired));
+
  console.log("\n8c. WHEN GOOGLE REFUSES, THE APP SAYS SO");
  /*  The loop Stella hit twice was not only a timing bug. Google
      does not send somebody back empty-handed: a refusal arrives as
