@@ -179,6 +179,49 @@ function load(opts){
        " but Google goes to "+JSON.stringify(api.auth.oauthReturn()));
   }
 
+  console.log("\n10. The RETURN ADDRESS is the same string however Jammy was opened");
+  {
+    /*  Supabase compares the return address to its allow list and,
+        on no match, throws it away and uses the Site URL without a
+        word. So the address has to be ONE string, always.
+
+        It used to be whatever URL the app was opened at. Opened at
+        /Jammy/app/index.html it was one thing; opened at
+        /Jammy/app/ -- a bookmark, a home-screen icon -- it was
+        another, and only one of them was on Stella's allow list.
+        Sign-in then worked or looped depending on how she arrived,
+        which is the cruellest version of this bug: it looks random
+        and it looks like something she did.
+
+        Proved by reinstating it: drop the trailing-slash
+        normalisation and the folder case fails here. */
+    const CANON="https://stellasaleh.github.io/Jammy/app/index.html";
+
+    globalThis.location={origin:"https://stellasaleh.github.io",
+                        pathname:"/Jammy/app/index.html"};
+    ok(load({}).api.auth.oauthReturn()===CANON,
+       "opened at the file, it is the canonical address");
+
+    globalThis.location={origin:"https://stellasaleh.github.io",
+                        pathname:"/Jammy/app/"};
+    const folder=load({}).api.auth.oauthReturn();
+    ok(folder===CANON,
+       "opened at the folder, it is the SAME address",
+       "got "+JSON.stringify(folder)+" - a second address to allowlist, "+
+       "and whichever one is missing loops in silence");
+
+    /*  And the emailed link must travel to that same place, or one
+        route starts working while the other loops. */
+    globalThis.location={origin:"https://stellasaleh.github.io",
+                        pathname:"/Jammy/app/"};
+    const {api,calls}=load({}); calls.length=0;
+    await api.auth.sendEmailCode("stella@example.com");
+    const sent=(calls.find(c=>c[0]==="otp")||[])[1];
+    ok(sent&&sent.options&&sent.options.emailRedirectTo===CANON,
+       "and the emailed link goes to that same address too",
+       "email goes to "+JSON.stringify(sent&&sent.options&&sent.options.emailRedirectTo));
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail?1:0);
 })();

@@ -2186,7 +2186,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-05e";
+const BUILD="2026-12-09a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -10978,10 +10978,16 @@ if(LIVE&&AUTH_RETURN.error){
         saying out loud: it is almost always the redirect address
         missing from Supabase's allow list, which fails silently by
         design. */
+    /*  Say the EXACT address, read from the same function that
+        asked for it. Printing location.pathname here was its own
+        small lie: it could differ from the address actually sent,
+        which is the one that has to be on the allow list. */
     showAuthProblem("Google sent you back, but no session arrived. "+
       "The usual cause is this address missing from Redirect URLs in "+
       "Supabase under Authentication \u2192 URL Configuration:\n\n"+
-      location.origin+location.pathname);
+      (JammyAPI.auth.oauthReturn?JammyAPI.auth.oauthReturn():location.href)+
+      "\n\nA single entry of https://stellasaleh.github.io/Jammy/** "+
+      "covers every address Jammy can be opened at.");
   })();
 }else{
   if(!S.onboarded){obResume();$("#onb").classList.add("on")}

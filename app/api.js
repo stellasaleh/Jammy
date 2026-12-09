@@ -190,7 +190,30 @@
         The address has to be on the project's redirect allowlist
         (Authentication -> URL Configuration), or Supabase refuses
         it and sends them to the Site URL instead. */
-    oauthReturn: () => location.origin + location.pathname,
+    oauthReturn: () => {
+      /*  THIS ADDRESS HAS TO BE THE SAME STRING EVERY TIME.
+
+          Supabase checks the return address against its allow
+          list, and if it does not match EXACTLY it throws the
+          address away and uses the Site URL instead. Silently.
+          No error, no warning - the person just lands somewhere
+          else and ends up back at Get started.
+
+          The trap: this used to be whatever URL the app happened
+          to be opened at. Open Jammy at /Jammy/app/index.html and
+          the address is one thing; open the very same app at
+          /Jammy/app/ - a bookmark, a home-screen icon, a typed
+          address - and it is another. One of those is on the
+          allow list and the other is not, so sign-in works or
+          loops depending on how you arrived, which is exactly the
+          kind of bug that looks like nothing you did.
+
+          Folder form is normalised to index.html so there is one
+          address, always, however Jammy was opened. */
+      let path = location.pathname;
+      if (path.endsWith("/")) path += "index.html";
+      return location.origin + path;
+    },
 
     /* Apple sign-in is REQUIRED by App Store rules if you offer Google */
     appleOAuth: () => call(() => sb.auth.signInWithOAuth({ provider: "apple",
