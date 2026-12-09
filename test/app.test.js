@@ -29,6 +29,13 @@ function makeAPI(opts = {}) {
           functions: { invoke: async () => ({ data: null, error: new Error("no edge fn") }) } },
     auth: {
       sendEmailCode: async (e) => { log.push("sendEmailCode:" + e); return opts.sendFails ? err(opts.sendFails) : { data: {}, error: null }; },
+      /*  Mirrors the real api.js, which normalises the folder form
+          so Google and the emailed link always ask to come back to
+          one address. The failure sheet reads this to tell somebody
+          the exact address to put on the allowlist, so a fake
+          without it would hide a crash in the one screen that only
+          ever appears when something has already gone wrong. */
+      oauthReturn: () => { let q = "/Jammy/app/"; return "https://stellasaleh.github.io" + q + "index.html"; },
       sendPhoneCode: async (p) => { log.push("sendPhoneCode:" + p); return { data: {}, error: null }; },
       verifyEmail: async (e, t) => { log.push("verifyEmail:" + t); return opts.verifyFails ? err(opts.verifyFails) : { data: { user: { id: "u1" } }, error: null }; },
       verifyPhone: async () => ({ data: {}, error: null }),

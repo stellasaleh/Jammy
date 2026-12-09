@@ -57,7 +57,16 @@ window.JammyAPI = {
               which is exactly what this one did first time. */
           onChange: (cb) => { (window.__authCbs = window.__authCbs || []).push(cb);
                               return { data: { subscription: { unsubscribe(){} } } } },
-          sendEmailCode: () => okr({}), verifyEmail: () => okr({}) },
+          sendEmailCode: () => okr({}), verifyEmail: () => okr({}),
+          /*  The real api.js normalises the folder form of the
+              address so Google and the emailed link always ask to
+              come back to one string. The fake has to carry it
+              too: the failure sheet reads it to tell somebody the
+              exact address to allowlist, and a fake that is missing
+              a function the app calls hides a crash. */
+          oauthReturn: () => { let q = location.pathname;
+            if (q.endsWith("/")) q += "index.html";
+            return location.origin + q; } },
   profile: { mine: () => okr(rows.profile), setLocation: () => { window.__calls.push("setLocation"); return okr({}); },
              update: (p) => { window.__calls.push("profile.update"); return okr(p); },
              create: (f) => okr(rows.profile), get: () => okr(null) },

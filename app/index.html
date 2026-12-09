@@ -2186,7 +2186,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-09a";
+const BUILD="2026-12-09b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -10839,10 +10839,27 @@ function showAuthProblem(text){
       knowing about any report of this is which version of the app
       the person was actually running — phones cache hard, and two
       of the three times this came up the answer mattered. */
+  /*  A BROKEN DOOR MUST NOT BE THE ONLY DOOR.
+
+      Google sign-in depends on a chain Jammy does not own: a client
+      in Google Cloud, a secret held by Supabase, and settings that
+      Google's own documentation says can take hours to take effect.
+      Any link can break at any time, and when it does the person
+      standing here has done nothing wrong and can do nothing about
+      it.
+
+      Email sign-in works. So the first thing offered after a
+      Google failure is the door that opens, not another go at the
+      one that just didn't. Nobody should ever be stuck at Get
+      started because a third party's handshake failed. */
+  const emailStep=STEPS.findIndex(x=>x.id==="auth");
   menuSheet("Google sign-in didn't finish",
     (msg||"Google sent us back without a session and without saying why.")+
-    "\n\nJammy "+BUILD,
-    [{label:"Try again",go:()=>{clearAuthReturn();obGo(1)}}]);
+    "\n\nYou can sign in with your email instead — it takes a code and "+
+    "about twenty seconds.\n\nJammy "+BUILD,
+    [{label:"Sign in with email instead",
+      go:()=>{clearAuthReturn();obGo(emailStep>0?emailStep:1)}},
+     {label:"Try Google again",go:()=>{clearAuthReturn();obGo(emailStep>0?emailStep:1)}}]);
 }
 
 /*  There is a session. Go and be signed in.
