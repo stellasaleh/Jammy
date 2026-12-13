@@ -22,6 +22,30 @@ window.JAMMY_CONFIG = {
 
   anonKey: "sb_publishable_T6Lo5S69d_KKYnTtEDj4BQ_cmMTFpeS",
 
+  /*  Google sign-in, the short way round.
+
+      Paste the Client ID of your Google "Web application" client
+      here. It is the long one ending in .apps.googleusercontent.com,
+      and it is PUBLIC - Google puts it in the page for everyone to
+      see. It is not the Client Secret, and the secret must never
+      come anywhere near this file.
+
+      Why this exists: the ordinary Google button sends people to
+      Google, then to Supabase, then back, and Supabase has to trade
+      a code with Google using the secret. Every one of those steps
+      has to be configured correctly, any of them can fail silently,
+      and ours has been failing for a week.
+
+      With this filled in, Jammy uses Google's own button instead.
+      Google hands the browser a signed token, Jammy passes it
+      straight to Supabase, and Supabase checks Google's signature
+      against this Client ID. No secret, no redirect, no return
+      address, no allow list. Four things that can break become
+      none.
+
+      Leave it empty and nothing changes: the old button stays. */
+  googleClientId: "",
+
 };
 
 /* ------------------------------------------------------------

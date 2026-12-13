@@ -1114,6 +1114,7 @@ button.bavbig,button.avbig{cursor:pointer}
 .splash p{color:var(--dim);font-size:16.5px;max-width:28ch;margin:8px 0 0}
 .splash .free{margin-top:18px;font-size:13px;font-weight:600;color:var(--mag);border:1px solid rgba(229,40,92,.4);
   padding:7px 16px;border-radius:999px}
+.gsibtn{display:flex;justify-content:center;margin:0 0 10px;min-height:44px}
 .authbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px;border-radius:14px;
   background:var(--surface);border:1px solid var(--line);font-size:15px;font-weight:600;margin-bottom:9px}
 .authbtn svg{width:18px;height:18px}
@@ -2186,7 +2187,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-09b";
+const BUILD="2026-12-13a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -10425,6 +10426,11 @@ function renderStep(){
       <p class="sub">New here, or coming back — it's the same button. We'll send a 6-digit code to check it's you. If you've used Jammy before, this takes you straight back to your account.</p>
       ${ways.map((m,i)=>`<button class="authbtn${i===0?" primary":""}" data-m="${m}">${AUTHBTN[m]}</button>`).join("")}`;
     foot.innerHTML=`<p class="fine">Jammy is 18+. We ask for your date of birth next and never show it to anyone.</p>`;
+    /*  Swap in Google's own button where it can be had. Deliberately
+        not awaited: the sign-in screen must be usable the instant it
+        draws, whatever Google's script is doing. */
+    mountGoogleButton(body);
+
     body.querySelectorAll("[data-m]").forEach(b=>b.onclick=async()=>{
       const m=b.dataset.m;
       obDraft.method=m;
@@ -10833,6 +10839,70 @@ async function waitForSession(ms){
 }
 
 /*  And say so when it did not work, instead of looping. */
+/*  GOOGLE'S OWN BUTTON, WHICH NEEDS NO SECRET.
+
+    The redirect route has to leave the page, come back to an exact
+    address, and let Supabase trade a code with Google using the
+    client secret. Four moving parts, all configured by hand, all
+    able to fail without saying anything. Stella's has been failing
+    for a week and from here I cannot see which part.
+
+    This route has one moving part. Google draws its own button,
+    signs a token in the page, and Supabase checks that signature
+    against the Client ID. Nothing leaves the page.
+
+    It is strictly additive: with no Client ID configured, or if
+    Google's script will not load, the old button is left exactly
+    where it was. A route meant to rescue a broken one must never
+    be able to break the thing it is rescuing. */
+function googleClientId(){
+  try{ return (window.JAMMY_CONFIG||{}).googleClientId||"" }catch(e){ return "" }
+}
+
+let GSI_LOAD=null;
+function loadGSI(){
+  if(window.google&&google.accounts&&google.accounts.id)return Promise.resolve(true);
+  if(GSI_LOAD)return GSI_LOAD;
+  GSI_LOAD=new Promise(done=>{
+    let settled=false;
+    const finish=()=>{ if(settled)return; settled=true;
+      done(!!(window.google&&google.accounts&&google.accounts.id)) };
+    const sc=document.createElement("script");
+    sc.src="https://accounts.google.com/gsi/client"; sc.async=true;
+    sc.onload=finish; sc.onerror=finish;
+    document.head.appendChild(sc);
+    /*  A blocked or slow script must not leave the sign-in screen
+        waiting forever with no way in. */
+    setTimeout(finish,8000);
+  });
+  return GSI_LOAD;
+}
+
+async function mountGoogleButton(root){
+  const cid=googleClientId();
+  if(!cid||!LIVE)return;
+  const old=root.querySelector('[data-m="google"]');
+  if(!old)return;
+  if(!await loadGSI())return;             /* leave the old button alone */
+  const host=document.createElement("div");
+  host.className="gsibtn";
+  try{
+    google.accounts.id.initialize({
+      client_id:cid,
+      callback:async(resp)=>{
+        if(!resp||!resp.credential)return;
+        const r=await JammyAPI.auth.googleIdToken(resp.credential);
+        if(r&&r.error){ showAuthProblem(authMessage(r.error)); return }
+        toast("Signed in");
+        adoptSession();
+      }
+    });
+    old.replaceWith(host);
+    google.accounts.id.renderButton(host,
+      {theme:"outline",size:"large",shape:"pill",text:"continue_with",width:300});
+  }catch(e){ /* anything at all goes wrong: the old button is still there */ }
+}
+
 function showAuthProblem(text){
   const msg=String(text||"").replace(/\+/g," ");
   /*  The build goes in the message because the first thing worth

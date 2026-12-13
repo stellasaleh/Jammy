@@ -64,6 +64,9 @@ window.JammyAPI = {
               too: the failure sheet reads it to tell somebody the
               exact address to allowlist, and a fake that is missing
               a function the app calls hides a crash. */
+          /*  The secret-free Google route. The app calls this with the
+              token Google signs in the page. */
+          googleIdToken: async (t) => { window.__calls.push("googleIdToken:"+String(t).slice(0,6)); return { data:{}, error:null } },
           oauthReturn: () => { let q = location.pathname;
             if (q.endsWith("/")) q += "index.html";
             return location.origin + q; } },

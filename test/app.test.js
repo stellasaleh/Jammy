@@ -35,6 +35,9 @@ function makeAPI(opts = {}) {
           the exact address to put on the allowlist, so a fake
           without it would hide a crash in the one screen that only
           ever appears when something has already gone wrong. */
+      /*  The secret-free Google route. The app calls this with the
+          token Google signs in the page. */
+      googleIdToken: async (t) => { log.push("googleIdToken:"+String(t).slice(0,6)); return { data:{}, error:null } },
       oauthReturn: () => { let q = "/Jammy/app/"; return "https://stellasaleh.github.io" + q + "index.html"; },
       sendPhoneCode: async (p) => { log.push("sendPhoneCode:" + p); return { data: {}, error: null }; },
       verifyEmail: async (e, t) => { log.push("verifyEmail:" + t); return opts.verifyFails ? err(opts.verifyFails) : { data: { user: { id: "u1" } }, error: null }; },
@@ -2802,6 +2805,61 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await w.__peek('connect("ghost7")'); await wait(400);
     ok(api._log.includes("swipe:yes:ghost7"),
        "pressing Connect on a card we have no profile for still asks them");
+  }
+
+  console.log("\n41. GOOGLE'S OWN BUTTON never costs us the old one");
+  {
+    /*  This route exists to rescue a Google sign-in that has been
+        broken for a week. The one thing it must never do is break
+        the screen it came to rescue. Google's script is a third
+        party: it can be blocked, slow, or simply absent, and when
+        it is, the person must still find a way in.
+
+        So the property under test is not "the new button works".
+        It is "the old button is still there when the new one
+        cannot be". */
+    /*  Google has to be switched on at the server for the button to
+        be drawn at all, which is the state Stella is actually in. */
+    const { w, errors } = await boot(true,
+      { providers:{ google:true, apple:false, email:true, phone:true } });
+    click(w, "#ob-next"); await wait(20);
+    const mount = w.__peek("mountGoogleButton");
+    const body = w.document.querySelector("#ob-body");
+
+    // (a) nothing configured: the screen must be exactly as it was
+    w.JAMMY_CONFIG = {};
+    await mount(body); await wait(20);
+    ok(!!body.querySelector('[data-m="google"]'),
+       "with no Client ID set, the ordinary Google button is untouched");
+
+    // (b) configured, but Google's script is hostile
+    w.JAMMY_CONFIG = { googleClientId: "123.apps.googleusercontent.com" };
+    w.google = { accounts: { id: { initialize(){ throw new Error("blocked") },
+                                   renderButton(){} } } };
+    await mount(body); await wait(20);
+    ok(!!body.querySelector('[data-m="google"]'),
+       "when Google's script throws, the ordinary button is STILL there",
+       "the rescue route removed the only working Google button");
+
+    // (c) and when Google does behave, the token reaches Supabase
+    let got=null, cb=null;
+    w.google = { accounts: { id: {
+      initialize(o){ cb=o.callback },
+      renderButton(el){ el.textContent="Continue with Google" } } } };
+    await mount(body); await wait(20);
+    ok(!body.querySelector('[data-m="google"]') && !!body.querySelector(".gsibtn"),
+       "when Google loads, its own button takes the place of ours");
+    w.JammyAPI.auth.googleIdToken = async (t) => { got=t; return { data:{}, error:null } };
+    /*  Guarded: when an earlier assertion here fails, this used to
+        throw and take the whole run down with it, hiding every test
+        after it. A failing test must report and move on. */
+    if (typeof cb === "function") { await cb({ credential: "signed.token.here" }); await wait(30); }
+    ok(got === "signed.token.here",
+       "and the signed token goes straight to Supabase, with no secret in the loop",
+       "got " + JSON.stringify(got));
+
+    ok(errors.length === 0, "and none of it throws",
+       errors.join(" | "));
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

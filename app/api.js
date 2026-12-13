@@ -233,6 +233,22 @@
         /auth/v1/settings is public and is the server's own answer
         to the question. Asking it means the sign-in screen can
         never disagree with the project. */
+    /*  Sign in from a token Google handed the browser directly.
+
+        signInWithOAuth sends the person away and relies on Supabase
+        trading a code with Google using the client secret. This does
+        not: Google signs a token in the page, and Supabase verifies
+        that signature against the Client ID it has on file. There is
+        no secret in the loop, so a wrong or stale secret cannot
+        break it, and there is no redirect, so no allow list and no
+        Site URL fallback either.
+
+        The nonce is optional and deliberately not sent: Supabase
+        only checks one if the token carries one, and adding it here
+        would be one more thing to get wrong for no gain today. */
+    googleIdToken: (token) =>
+      call(() => sb.auth.signInWithIdToken({ provider: "google", token })),
+
     providers: async () => {
       try {
         const r = await fetch(cfg.url + "/auth/v1/settings",
