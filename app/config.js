@@ -44,7 +44,7 @@ window.JAMMY_CONFIG = {
       none.
 
       Leave it empty and nothing changes: the old button stays. */
-  googleClientId: "",
+  googleClientId: "45965051575-u3kt1sbasebl5ded1q8kq4e5taosv8d5.apps.googleusercontent.com",
 
 };
 
