@@ -2860,6 +2860,31 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
     ok(errors.length === 0, "and none of it throws",
        errors.join(" | "));
+
+    /*  THE EXPENSIVE LESSON, WRITTEN DOWN.
+
+        For one build Jammy drew its own Google button and laid the
+        real one invisibly on top. It looked exactly right and it was
+        completely dead: Google's script refuses to act when its
+        button is not genuinely visible, and it says nothing. No
+        error, no console warning, not even a network request. The
+        only way to find it was to notice that clicking produced
+        literally nothing.
+
+        A test that renders cannot catch this, because in jsdom the
+        hidden button is just as clickable as a visible one. So the
+        rule is enforced on the source: nothing may make .gsibtn
+        invisible. If a future change needs to hide it, this test
+        should be the argument against. */
+    const css = fs.readFileSync(APP, "utf8");
+    const rule = (css.match(/\.gsibtn\{[^}]*\}/) || [""])[0];
+    ok(rule.length > 0, "the Google button still has its own style rule");
+    ok(!/opacity\s*:\s*0/.test(rule),
+       "and nothing makes it transparent",
+       "opacity:0 on .gsibtn kills Google sign-in silently: " + rule);
+    ok(!/visibility\s*:\s*hidden|display\s*:\s*none/.test(rule),
+       "and nothing hides it",
+       rule);
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

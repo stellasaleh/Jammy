@@ -1120,25 +1120,25 @@ button.bavbig,button.avbig{cursor:pointer}
 .splash p{color:var(--dim);font-size:16.5px;max-width:28ch;margin:8px 0 0}
 .splash .free{margin-top:18px;font-size:13px;font-weight:600;color:var(--mag);border:1px solid rgba(229,40,92,.4);
   padding:7px 16px;border-radius:999px}
-/*  HOUSING GOOGLE'S BUTTON INSTEAD OF SITTING NEXT TO IT.
+/*  GOOGLE'S BUTTON, CROPPED TO FIT.
 
-    Google renders its button inside its own iframe with a white
-    backing, square corners and its own metrics. Dropped beside
-    Jammy's buttons it reads as a thing pasted on from another
-    website, which is exactly what it is.
+    The previous build drew Jammy's own button and laid Google's real
+    one invisibly on top. It looked perfect and it did not work:
+    Google's script refuses to act when its button is not genuinely
+    visible, so the click went nowhere and produced no error and no
+    network request. Sign-in was dead for an hour and looked fine.
+    Never hide this button.
 
-    So: draw our own button in Jammy's style, and lay Google's real
-    one invisibly on top of it. The person sees one consistent
-    screen; the click still lands on Google's genuine button, which
-    is what makes the sign-in work and what Google's terms require.
-    This is the same trick most sites use for exactly this reason.
+    What actually offends the eye is a white hairline Google draws at
+    the very edge of its iframe, plus square corners. Both sit in the
+    outermost few pixels, and the iframe is wider than the slot we
+    give it anyway. So: a container at the real width with
+    overflow:hidden and Jammy's own radius, and the iframe nudged up
+    and left so the frame is cropped away rather than hidden.
 
-    The face is sized to Google's rendered button after it draws,
-    so the invisible layer covers it exactly and there is no dead
-    strip along any edge. */
-.gsiwrap{position:relative;margin:0 0 9px}
-.gsiface{margin-bottom:0;width:100%;pointer-events:none}
-.gsibtn{position:absolute;left:0;top:0;right:0;bottom:0;opacity:0;overflow:hidden}
+    Everything that matters stays visible and clickable. */
+.gsibtn{display:block;width:100%;margin:0 auto 9px;overflow:hidden;
+  border-radius:14px;line-height:0;min-height:40px}
 .authbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px;border-radius:14px;
   background:var(--surface);border:1px solid var(--line);font-size:15px;font-weight:600;margin-bottom:9px}
 .authbtn svg{width:18px;height:18px}
@@ -2211,7 +2211,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-26c";
+const BUILD="2026-12-26d";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -10914,18 +10914,8 @@ async function mountGoogleButton(root){
   const old=root.querySelector('[data-m="google"]');
   if(!old)return;
   if(!await loadGSI())return;             /* leave the old button alone */
-  const wrap=document.createElement("div");
-  wrap.className="gsiwrap";
-  /*  Our own button, in Jammy's style, carrying Google's mark. It is
-      hidden from screen readers and from the pointer: the real
-      control is Google's, laid over it. */
-  const face=document.createElement("div");
-  face.className="authbtn gsiface";
-  face.setAttribute("aria-hidden","true");
-  face.innerHTML=GOOGLE_MARK+"Continue with Google";
   const host=document.createElement("div");
   host.className="gsibtn";
-  wrap.append(face,host);
   try{
     google.accounts.id.initialize({
       client_id:cid,
@@ -10937,7 +10927,7 @@ async function mountGoogleButton(root){
         adoptSession();
       }
     });
-    old.replaceWith(wrap);
+    old.replaceWith(host);
     /*  Google draws this button itself, so the only way to stop it
         looking bolted on is to hand it the right numbers.
 
@@ -10948,27 +10938,32 @@ async function mountGoogleButton(root){
         Theme follows Jammy's. A white button on the dark app was the
         single most jarring thing about that screen, and the app
         already records which theme it is in on the root element. */
-    /*  Width is measured from the slot so the hidden layer lines up
-        with the visible button at any screen size. Theme no longer
-        matters to the eye, since nobody sees Google's button, but
-        filled_black keeps it from flashing white on slow paints. */
+    /*  Width from the slot, so it matches the email button at any
+        size. Theme follows Jammy's, read off the root element the
+        app already sets. */
     const slot=Math.max(200,Math.min(400,
-      Math.round(face.getBoundingClientRect().width||300)));
+      Math.round(host.getBoundingClientRect().width||300)));
+    const light=document.documentElement.getAttribute("data-theme")==="light";
     google.accounts.id.renderButton(host,{
-      theme:"filled_black", size:"large", shape:"rectangular",
+      theme: light?"outline":"filled_black",
+      size:"large", shape:"rectangular",
       text:"continue_with", logo_alignment:"left", width:slot});
 
-    /*  Match our button's height to Google's once it has drawn, so
-        the invisible layer covers the visible one exactly. Without
-        this the two differ by a few pixels and there is a dead strip
-        along the top and bottom edge where a tap does nothing -
-        which would feel precisely like the loop we just escaped. */
+    /*  Crop the hairline once Google has drawn. The iframe comes back
+        about 20px wider than asked for, so pulling it left by half
+        that centres it, and trimming two pixels top and bottom takes
+        the frame with it. Measured, not assumed: if Google changes
+        these numbers the maths still holds, and if anything is
+        missing the button is simply left alone and still works. */
     setTimeout(function(){
-      const drawn=host.querySelector("iframe")||host.firstElementChild;
-      if(!drawn)return;
-      const h=Math.round(drawn.getBoundingClientRect().height);
-      if(h>24) face.style.height=h+"px";
-    },350);
+      const ifr=host.querySelector("iframe");
+      if(!ifr)return;
+      const w=Math.round(ifr.getBoundingClientRect().width);
+      const h=Math.round(ifr.getBoundingClientRect().height);
+      if(w>slot) ifr.style.marginLeft=Math.round((slot-w)/2)+"px";
+      if(h>24){ ifr.style.marginTop="-2px"; host.style.height=(h-4)+"px" }
+      ifr.style.display="block";
+    },400);
   }catch(e){ /* anything at all goes wrong: the old button is still there */ }
 }
 
