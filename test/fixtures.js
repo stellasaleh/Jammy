@@ -91,6 +91,14 @@ window.JammyAPI = {
            addEvent: (b,e) => { window.__calls.push("bands.addEvent:"+e.kind); return okr("ev1"); },
            cancelEvent: () => okr(true), schedule_mine: () => okr([]),
            gigsNearMe: () => okr([]), media: () => okr([]),
+           /*  band_media took inserts since the first schema and
+               nothing ever sent one; the upload form discarded the
+               file. Both are wired now, so the fake has to know. */
+           addMedia: (id,blob,meta) => { window.__calls.push("bands.addMedia");
+             return okr({ id:"bm-srv", band_id:id, media:(meta&&meta.media)||"clip",
+               title:(meta&&meta.title)||"Untitled", storage_path:"p/x.mp4",
+               visibility:(meta&&meta.visibility)||"members" }) },
+           removeMedia: (id) => { window.__calls.push("bands.removeMedia"); return okr(null) },
            requests: () => okr([]),
            /*  Band invitations: a band is only exclusive if somebody
                already in it has to ask you. */

@@ -100,6 +100,12 @@ window.__api = {
           /* OAuth leaves the page and comes back signed in, so there is
              nothing to return here beyond "the redirect started" */
           googleOAuth: () => { log("oauth:google"); return maybe("oauth", {}); },
+          /*  The route with no client secret in it, and the one
+              address both it and the emailed link return to. */
+          googleIdToken: (t) => { log("idToken"); return maybe("idToken", {}); },
+          oauthReturn: () => { let q = location.pathname;
+            if (q.endsWith("/")) q += "index.html";
+            return location.origin + q; },
           appleOAuth: () => { log("oauth:apple"); return maybe("oauth", {}); } },
   profile: { mine: () => maybe("profile", POP ? me : null),
              create: (p) => { log("profile.create"); return maybe("profileCreate", p); },
@@ -146,6 +152,15 @@ window.__api = {
                avatar_path:null,my_role:"Guitar",i_am_admin:true,member_count:1,
                next_kind:null,next_at:null,next_place:null});
              return ok("b9"); },
+           /*  band_media has accepted inserts since the first schema
+               and nothing ever sent one, while the upload form threw
+               the chosen file away. Both wired now. */
+           media: () => ok([]),
+           addMedia: (id, blob, meta) => { log("band.addMedia:" + ((meta&&meta.media)||"clip"));
+             return ok({ id:"bm-srv", band_id:id, media:(meta&&meta.media)||"clip",
+               title:(meta&&meta.title)||"Untitled", storage_path:"p/x.mp4",
+               visibility:(meta&&meta.visibility)||"members" }); },
+           removeMedia: (id) => { log("band.removeMedia"); return ok(null); },
            join: () => ok(false), leave: () => ok(true),
            addEvent: (b,e) => { log("addEvent:"+e.kind); return maybe("addEvent","e1"); },
            cancelEvent: () => ok(true), schedule_mine: () => ok([]),

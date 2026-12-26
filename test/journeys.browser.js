@@ -421,7 +421,16 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
  ok(shown.open && /redirect URI does not match/.test(shown.text),
     "and it is put in front of the person, not swallowed",
     "an invisible error is why this took three attempts to find");
- ok(/Try again/.test(shown.text), "with a way out of it");
+ /*  This asked only for the words "Try again", which a Google
+     failure sheet could satisfy while offering nothing but another go
+     at the thing that just refused. Stella spent a fortnight on that
+     exact loop. What matters is that the first way out is the door
+     that actually opens. */
+ ok(/Sign in with email instead/.test(shown.text),
+    "with a way out of it, and it is the route that works",
+    "a Google failure must not offer only another attempt at Google");
+ ok(/Try Google again/.test(shown.text),
+    "and the choice to try Google once more");
  await p.evaluate(() => { const s = document.querySelector("#sheet"); if (s) s.classList.remove("on") });
 
  console.log("\n9. THE AD DESK — VET, CHARGE, THEN PUBLISH");
