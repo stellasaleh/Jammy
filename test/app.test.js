@@ -2843,9 +2843,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // (c) and when Google does behave, the token reaches Supabase
     let got=null, cb=null;
+    let opts=null;
     w.google = { accounts: { id: {
       initialize(o){ cb=o.callback },
-      renderButton(el){ el.textContent="Continue with Google" } } } };
+      renderButton(el,o){ opts=o; el.textContent="Continue with Google" } } } };
     await mount(body); await wait(20);
     ok(!body.querySelector('[data-m="google"]') && !!body.querySelector(".gsibtn"),
        "when Google loads, its own button takes the place of ours");
@@ -2876,6 +2877,33 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         rule is enforced on the source: nothing may make .gsibtn
         invisible. If a future change needs to hide it, this test
         should be the argument against. */
+    /*  A CLICK THAT DOES NOTHING MUST SAY SO.
+
+        Everything after this click happens inside Google's iframe and
+        pop-up, where Jammy can see nothing at all. When it fails the
+        screen simply does not change - no error, no hint whether to
+        wait or retry. That is exactly what the month-long loop felt
+        like from the outside, and it is what an hour of today felt
+        like too.
+
+        So Jammy asks Google to tell it when the button was clicked,
+        and starts a timer. If no credential arrives, it says so and
+        offers email instead. Proved by reinstating: remove
+        click_listener and the first of these fails. */
+    ok(opts && typeof opts.click_listener === "function",
+       "Jammy is told when the Google button is clicked",
+       "no click_listener: a failed sign-in would change nothing on screen");
+    if (opts && typeof opts.click_listener === "function") {
+      const timers = [];
+      const realST = w.setTimeout;
+      w.setTimeout = (fn, ms) => { timers.push(ms); return realST(() => {}, 0) };
+      opts.click_listener();
+      w.setTimeout = realST;
+      ok(timers.some(ms => ms >= 3000 && ms <= 20000),
+         "and a click starts a watchdog that gives up in a few seconds",
+         "timers scheduled: " + JSON.stringify(timers));
+    }
+
     const css = fs.readFileSync(APP, "utf8");
     const rule = (css.match(/\.gsibtn\{[^}]*\}/) || [""])[0];
     ok(rule.length > 0, "the Google button still has its own style rule");
