@@ -2211,7 +2211,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-26e";
+const BUILD="2026-12-26f";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3688,12 +3688,23 @@ function postEl(post){
       <div class="ov"><button class="pbtn" data-track="${esc(post.who)}|${post.trk||0}" data-play="${esc(uid)}" aria-label="Play ${esc(tr.title)}">${nowPlaying===uid?ICON_PAUSE:ICON_PLAY}</button>
       <div class="t"><b>${esc(tr.title)}</b><span>${esc(tr.key)} · ${tr.bpm} bpm · ${nfmt(tr.plays+(S.plays[uid]||0))} ${plural(tr.plays+(S.plays[uid]||0),"play")}</span></div></div></div>`;
   }
-  /* a call-out gets a single obvious primary action, because the whole
-     point of the post is that someone answers it */
+  /*  A call-out gets a single obvious primary action, because the
+      whole point of the post is that someone answers it.
+
+      Except "looking", which no longer gets one. That button opened a
+      direct message to a stranger from one tap in the feed, and
+      Stella asked for it gone. It is the one post type where the
+      answer is "I want to play with you" rather than a question about
+      a thing, so an instant DM from a scroll is a heavier thing to
+      send than it looks, and easy to send by accident.
+
+      Anyone who wants to reply still can: the author's name opens
+      their profile, and messaging lives there behind a deliberate
+      step. That is the same number of taps and a great deal more
+      intent. */
   let cta="";
   if(!mine){
-    if(post.type==="looking")cta=`<button class="pcta" data-reply="${post.id}">I'm interested</button>`;
-    else if(post.type==="space")cta=`<button class="pcta ghost" data-reply="${post.id}">Ask about the room</button>`;
+    if(post.type==="space")cta=`<button class="pcta ghost" data-reply="${post.id}">Ask about the room</button>`;
     else if(post.type==="gear")cta=`<button class="pcta ghost" data-reply="${post.id}">Still available?</button>`;
     else if(post.type==="show")cta=`<button class="pcta ghost" data-reply="${post.id}">I'll be there</button>`;
   }
