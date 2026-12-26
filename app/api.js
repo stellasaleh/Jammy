@@ -810,6 +810,82 @@
         sb.from("band_media").select("*").eq("band_id", bandId)
           .order("created_at", { ascending: false })
       ),
+
+    /*  PUTTING THE RECORDING SOMEWHERE OTHER PEOPLE CAN HEAR IT.
+
+        band_media has existed since the first schema, with a
+        storage_path column and a policy letting members insert. The
+        reader above has existed just as long. Nothing ever wrote to
+        it, and nothing ever called the reader either.
+
+        What the app did instead: the "Add a recording or clip" form
+        asked for a file, put the title and the key in localStorage,
+        and threw the file away without a word. The person believed
+        they had uploaded a rehearsal video. It existed on that one
+        phone, as a row with no audio behind it, which is why tapping
+        play did nothing at all.
+
+        Same bucket and the same shape as every other upload here, so
+        the file is reachable by anyone allowed to see the row, and if
+        the insert fails the uploaded file is removed rather than left
+        orphaned in storage paying for itself forever. */
+    async addMedia(bandId, blob, meta) {
+      const me = await uid();
+      if (!me) return fail(new Error("not signed in"));
+      if (!bandId) return fail(new Error("which band?"));
+      if (!blob) return fail(new Error("no file chosen"));
+
+      meta = meta || {};
+      const type = baseType(blob.type) || "application/octet-stream";
+      const EXT = { "audio/mpeg":"mp3", "audio/mp4":"m4a", "audio/aac":"aac",
+                    "audio/wav":"wav", "audio/x-wav":"wav", "audio/aiff":"aiff",
+                    "audio/flac":"flac", "audio/ogg":"ogg", "audio/opus":"opus",
+                    "video/mp4":"mp4", "video/quicktime":"mov",
+                    "video/webm":"webm", "video/x-m4v":"m4v" };
+      /*  Fall back to the name the person's own file had rather than
+          guessing: a phone can hand over a blob with no type at all,
+          and an extension the bucket does not recognise means a file
+          that downloads instead of playing. */
+      const fromName = (blob.name || "").split(".").pop();
+      const ext = EXT[type] || (/^[a-z0-9]{2,4}$/i.test(fromName) ? fromName.toLowerCase() : "bin");
+
+      const path = `${me}/band/${bandId}/${crypto.randomUUID()}.${ext}`;
+      const up = await call(() =>
+        sb.storage.from("jammy-media").upload(path, blob, { contentType: type, cacheControl: "3600" })
+      );
+      if (up.error) return up;
+
+      const row = {
+        band_id: bandId,
+        media: meta.media === "track" ? "track" : "clip",
+        title: meta.title || "Untitled",
+        storage_path: path,
+        visibility: meta.visibility === "public" ? "public" : "members",
+        uploaded_by: me,
+      };
+      if (row.media === "track") {
+        if (meta.key) row.key = meta.key;
+        /*  The column is checked 20..400 in the database. Sending
+            something outside it throws the whole upload away after the
+            file has already gone up, so it is clamped here too. */
+        if (meta.bpm) row.bpm = Math.min(400, Math.max(20, Math.round(meta.bpm)));
+      } else if (meta.clip_kind) {
+        row.clip_kind = meta.clip_kind;
+      }
+      if (meta.duration_ms) row.duration_ms = Math.round(meta.duration_ms);
+      if (meta.thumb_path) row.thumb_path = meta.thumb_path;
+
+      const saved = await call(() =>
+        sb.from("band_media").insert(row).select("*").single());
+      if (saved.error) {
+        await call(() => sb.storage.from("jammy-media").remove([path]));
+        return saved;
+      }
+      return saved;
+    },
+
+    removeMedia: (id) =>
+      call(() => sb.from("band_media").delete().eq("id", id)),
   };
 
 

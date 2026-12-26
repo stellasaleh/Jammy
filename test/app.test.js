@@ -163,6 +163,14 @@ function makeAPI(opts = {}) {
       requestCount: async () => ({ data: (opts.bandRequests || []).length, error: null }),
       answerRequest: async (r, y) => { log.push("answerBandRequest:" + r + ":" + y); return opts.answerBandFails ? err(opts.answerBandFails) : { data: true, error: null }; },
       media: async () => ({ data: [], error: null }),
+      /*  The upload the form used to throw away. band_media has
+          taken inserts since the first schema; nothing ever sent
+          one. */
+      addMedia: async (id, blob, meta) => { log.push("addMedia:" + (meta && meta.media));
+        return { data: { id: "bm-srv", band_id: id, media: (meta&&meta.media)||"clip",
+          title: (meta&&meta.title)||"Untitled", storage_path: "p/x.mp4",
+          visibility: (meta&&meta.visibility)||"members" }, error: null } },
+      removeMedia: async (id) => { log.push("removeMedia:" + id); return { data: null, error: null } },
       /*  Band invitations. A band is exclusive only if somebody
           already inside it has to ask you in, so every one of
           these goes to the server and none of it is kept here. */
@@ -2913,6 +2921,51 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(!/visibility\s*:\s*hidden|display\s*:\s*none/.test(rule),
        "and nothing hides it",
        rule);
+  }
+
+  console.log("\n42. RECORDINGS actually leave the device");
+  {
+    /*  Two bugs lived here for the whole life of the project, and both
+        were invisible because nothing errored.
+
+        One: the "Add a recording or clip" form had a file picker whose
+        value was never read. The title and key went into localStorage
+        and the audio was dropped on the floor. The person left
+        believing their rehearsal was uploaded.
+
+        Two: band_media and its reader have existed since the first
+        schema, and the app never called either. So even the row went
+        nowhere but one browser - invisible to the rest of the band,
+        gone with the site data.
+
+        Together they are why pressing play on a clip did nothing:
+        there was never a file to play. A rendering test cannot catch
+        either, because the broken version renders perfectly. Both are
+        enforced on the source. */
+    const src = fs.readFileSync(APP, "utf8");
+
+    const handler = (src.match(/\$\("#am-go"\)\.onclick[\s\S]{0,2600}/) || [""])[0];
+    ok(/am-file/.test(handler),
+       "the chosen file is read when the recording is saved",
+       "the add-media handler never looks at #am-file, so the file is discarded");
+    ok(/addBandMedia|bands\.addMedia/.test(handler),
+       "and it is uploaded rather than kept on this device");
+
+    ok(/bandMediaSrv\(|bands\.media\(/.test(src),
+       "the band's recordings are loaded from the server",
+       "band_media has a reader that nothing calls: recordings stay on one device");
+
+    /*  And the play triangle must not promise something that is not
+        there. A clip with no file gets no triangle. */
+    /*  Anchored on the clip card specifically. The first version of
+        this matched the nearest card.innerHTML in the file, which was
+        the ad desk's, and failed on correct code - a test wrong about
+        what it was even looking at. */
+    const card = (src.match(/el\("button","clipcard"\)[\s\S]{0,520}/) || [""])[0];
+    ok(/c\.path\?/.test(card),
+       "a clip with no file shows no play triangle",
+       "the card draws a triangle unconditionally, which is what made "+
+       "pressing it feel broken");
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);
