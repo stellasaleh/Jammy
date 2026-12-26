@@ -1120,7 +1120,25 @@ button.bavbig,button.avbig{cursor:pointer}
 .splash p{color:var(--dim);font-size:16.5px;max-width:28ch;margin:8px 0 0}
 .splash .free{margin-top:18px;font-size:13px;font-weight:600;color:var(--mag);border:1px solid rgba(229,40,92,.4);
   padding:7px 16px;border-radius:999px}
-.gsibtn{display:flex;justify-content:center;margin:0 0 9px;min-height:44px}
+/*  HOUSING GOOGLE'S BUTTON INSTEAD OF SITTING NEXT TO IT.
+
+    Google renders its button inside its own iframe with a white
+    backing, square corners and its own metrics. Dropped beside
+    Jammy's buttons it reads as a thing pasted on from another
+    website, which is exactly what it is.
+
+    So: draw our own button in Jammy's style, and lay Google's real
+    one invisibly on top of it. The person sees one consistent
+    screen; the click still lands on Google's genuine button, which
+    is what makes the sign-in work and what Google's terms require.
+    This is the same trick most sites use for exactly this reason.
+
+    The face is sized to Google's rendered button after it draws,
+    so the invisible layer covers it exactly and there is no dead
+    strip along any edge. */
+.gsiwrap{position:relative;margin:0 0 9px}
+.gsiface{margin-bottom:0;width:100%;pointer-events:none}
+.gsibtn{position:absolute;left:0;top:0;right:0;bottom:0;opacity:0;overflow:hidden}
 .authbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px;border-radius:14px;
   background:var(--surface);border:1px solid var(--line);font-size:15px;font-weight:600;margin-bottom:9px}
 .authbtn svg{width:18px;height:18px}
@@ -2193,7 +2211,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-26b";
+const BUILD="2026-12-26c";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -10865,6 +10883,12 @@ function googleClientId(){
   try{ return (window.JAMMY_CONFIG||{}).googleClientId||"" }catch(e){ return "" }
 }
 
+const GOOGLE_MARK='<svg aria-hidden="true" viewBox="0 0 24 24">'
+  +'<path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4z"/>'
+  +'<path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/>'
+  +'<path fill="#FBBC05" d="M6.4 14a6 6 0 0 1 0-3.8V7.6H3.1a10 10 0 0 0 0 8.8L6.4 14z"/>'
+  +'<path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.1 7.6l3.3 2.6C7.2 7.8 9.4 5.9 12 5.9z"/></svg>';
+
 let GSI_LOAD=null;
 function loadGSI(){
   if(window.google&&google.accounts&&google.accounts.id)return Promise.resolve(true);
@@ -10890,8 +10914,18 @@ async function mountGoogleButton(root){
   const old=root.querySelector('[data-m="google"]');
   if(!old)return;
   if(!await loadGSI())return;             /* leave the old button alone */
+  const wrap=document.createElement("div");
+  wrap.className="gsiwrap";
+  /*  Our own button, in Jammy's style, carrying Google's mark. It is
+      hidden from screen readers and from the pointer: the real
+      control is Google's, laid over it. */
+  const face=document.createElement("div");
+  face.className="authbtn gsiface";
+  face.setAttribute("aria-hidden","true");
+  face.innerHTML=GOOGLE_MARK+"Continue with Google";
   const host=document.createElement("div");
   host.className="gsibtn";
+  wrap.append(face,host);
   try{
     google.accounts.id.initialize({
       client_id:cid,
@@ -10903,7 +10937,7 @@ async function mountGoogleButton(root){
         adoptSession();
       }
     });
-    old.replaceWith(host);
+    old.replaceWith(wrap);
     /*  Google draws this button itself, so the only way to stop it
         looking bolted on is to hand it the right numbers.
 
@@ -10914,13 +10948,27 @@ async function mountGoogleButton(root){
         Theme follows Jammy's. A white button on the dark app was the
         single most jarring thing about that screen, and the app
         already records which theme it is in on the root element. */
+    /*  Width is measured from the slot so the hidden layer lines up
+        with the visible button at any screen size. Theme no longer
+        matters to the eye, since nobody sees Google's button, but
+        filled_black keeps it from flashing white on slow paints. */
     const slot=Math.max(200,Math.min(400,
-      Math.round(host.getBoundingClientRect().width||300)));
-    const light=document.documentElement.getAttribute("data-theme")==="light";
+      Math.round(face.getBoundingClientRect().width||300)));
     google.accounts.id.renderButton(host,{
-      theme: light?"outline":"filled_black",
-      size:"large", shape:"pill", text:"continue_with",
-      logo_alignment:"left", width:slot});
+      theme:"filled_black", size:"large", shape:"rectangular",
+      text:"continue_with", logo_alignment:"left", width:slot});
+
+    /*  Match our button's height to Google's once it has drawn, so
+        the invisible layer covers the visible one exactly. Without
+        this the two differ by a few pixels and there is a dead strip
+        along the top and bottom edge where a tap does nothing -
+        which would feel precisely like the loop we just escaped. */
+    setTimeout(function(){
+      const drawn=host.querySelector("iframe")||host.firstElementChild;
+      if(!drawn)return;
+      const h=Math.round(drawn.getBoundingClientRect().height);
+      if(h>24) face.style.height=h+"px";
+    },350);
   }catch(e){ /* anything at all goes wrong: the old button is still there */ }
 }
 
