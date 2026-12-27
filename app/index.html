@@ -1342,7 +1342,9 @@ button.bavbig,button.avbig{cursor:pointer}
 .splash p{color:var(--dim);font-size:16.5px;max-width:28ch;margin:8px 0 0}
 .splash .free{margin-top:18px;font-size:13px;font-weight:600;color:var(--mag);border:1px solid rgba(229,40,92,.4);
   padding:7px 16px;border-radius:999px}
-  border-radius:14px;line-height:0;min-height:40px}
+/*  (A stray tail of the old Google button's rule sat here, and it
+    swallowed the .authbtn rule after it: the sign-in buttons were
+    drawn as bare text. Removed.) */
 .authbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px;border-radius:14px;
   background:var(--surface);border:1px solid var(--line);font-size:15px;font-weight:600;margin-bottom:9px}
 .authbtn svg{width:18px;height:18px}
@@ -1407,6 +1409,330 @@ button.bavbig,button.avbig{cursor:pointer}
 .fab{position:absolute;right:16px;bottom:16px;width:56px;height:56px;border-radius:19px;background:var(--mag);
   display:grid;place-items:center;box-shadow:var(--glow);z-index:6}
 .fab svg{width:25px;height:25px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round}
+/* ============================================================
+   ELEVATED - the jam card's language, everywhere
+
+   Stella, 27 Dec: "Polish the overall look so that it looks more like
+   these cards... Nice, clean, well-designed... There seem to be a lot
+   of buttons for what should be a relatively simple site."
+
+   What the cards do that the rest of the app did not:
+     - one display face, used big and tight (Bricolage 800, -.03em)
+     - small letterspaced JetBrains Mono for every LABEL and every
+       NUMBER that is a fact - rank, count, distance, time
+     - cream on near-black with room around it; borders only where
+       something needs holding together
+     - one fuchsia thing and one orange thing on a screen, not ten
+   Everything below is that, applied to the whole app. It sits last
+   in the stylesheet so it reads as one design system rather than a
+   hundred edits scattered through the rules above.
+   ============================================================ */
+:root{
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --display:"Bricolage Grotesque","Inter Tight",sans-serif;
+  --line:rgba(247,240,228,.085);
+  --line2:rgba(247,240,228,.2);
+  --surface:#1A1116;
+  --surface2:#261A20;
+}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
+  --line:rgba(26,16,18,.1);--line2:rgba(26,16,18,.22);--surface:#FFFCF6;--surface2:#EEE4D5}}
+:root[data-theme="light"]{--line:rgba(26,16,18,.1);--line2:rgba(26,16,18,.22);--surface:#FFFCF6;--surface2:#EEE4D5}
+
+/* the eyebrow: a fact's label, the way the card labels LENGTH and KEY */
+.eyebrow,.ey{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--dim);line-height:1.3}
+
+/* ---------- the top bar: the name, search, and what's new ---------- */
+.top{border-bottom:0;padding:12px 10px 6px 18px;gap:8px}
+.word{font-size:28px;line-height:1}
+.top .ctx{display:none}
+.top .right{gap:0}
+.iconbtn{background:transparent;border:0;width:42px;height:42px;border-radius:50%}
+.iconbtn:active{background:var(--surface2)}
+.iconbtn svg{width:22px;height:22px;stroke-width:1.75}
+.pip{top:9px;right:10px;box-shadow:0 0 0 2px var(--bg)}
+/*  LIVE is the normal state of the app, so it says nothing. DEMO
+    stays: it is the one that changes what you are looking at. */
+.modepill.live{display:none!important}
+.modepill{font-family:var(--mono);border-radius:999px;padding:3px 8px;letter-spacing:.12em}
+
+/* ---------- the tab bar ---------- */
+nav{border-top:1px solid var(--line)}
+nav button{font-size:10.5px;font-weight:600;letter-spacing:.01em;padding:9px 0 8px;gap:4px}
+nav button.on{color:var(--text)}
+nav button.on svg{stroke-width:2.2}
+nav button svg{width:23px;height:23px}
+
+/* ---------- chips, switches and buttons ----------
+   Chosen means cream, not fuchsia: the brand colour is kept for the
+   one thing on the screen you are meant to press. */
+.pills{gap:7px;padding:10px 18px 8px}
+.pill{padding:8px 15px;font-size:13.5px;border:1px solid var(--line);background:transparent;color:var(--dim)}
+.pill.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.feedtabs .pill i{display:none}
+.vswitch{background:var(--surface);border:1px solid var(--line)}
+.vswitch button{font-size:13px;color:var(--dim)}
+.vswitch button.on{background:var(--text);color:var(--bg)}
+.btn{border-radius:999px;min-height:48px;padding:12px 20px;font-size:15px;font-weight:600}
+.btn.ghost{background:transparent;border:1px solid var(--line2);color:var(--text)}
+.btn.amber{color:#1C0A02}
+.loadmore{border-radius:999px;background:transparent;border:1px solid var(--line2);color:var(--text);
+  padding:12px;font-size:13.5px;width:calc(100% - 36px)}
+.chip{font-size:12px;padding:4px 10px;border:1px solid var(--line);background:transparent;color:var(--dim)}
+.chip.mag{background:transparent;color:var(--mag-ink);border-color:var(--mag-ink)}
+.card{border-radius:20px}
+
+/* ---------- section heads ---------- */
+.sechead{padding:28px 18px 12px}
+.sechead h2{font-size:22px;letter-spacing:-.03em}
+.sechead .more{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--dim)}
+button.more,.sechead button.more{color:var(--text)}
+.empty{padding:48px 28px 40px}
+.empty h3{font-size:20px;letter-spacing:-.03em}
+
+/* ---------- the rail ---------- */
+.stories{padding:6px 18px 6px;gap:14px}
+.story{width:66px}
+.story .ring{width:62px;height:62px;padding:2.5px}
+.story span{font-size:11.5px;margin-top:6px;color:var(--text)}
+.story.seen span{color:var(--dim)}
+
+/* ---------- a post ----------
+   Who and when; what kind of post, as a label; what they said; the
+   facts in a row like the card's stats; one action. */
+.post{padding:20px 18px 16px;border-bottom:1px solid var(--line)}
+.prow{gap:11px}
+.prow .av,.pwho .av{width:40px!important;height:40px!important}
+.pn b{font-size:15px;font-weight:600;letter-spacing:-.005em}
+.pn span{font-size:12.5px}
+.ptype{background:none!important;border:0!important;padding:0 2px;font-family:var(--mono);font-size:10px;
+  font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.ptype.looking{color:var(--mag-ink)}
+.ptype.show{color:var(--amber)}
+div.ptype{margin-top:16px}
+div.ptype+.fieldrow{margin-top:10px}
+.pmore{width:36px;height:36px;border-radius:50%;margin-right:-8px}
+.ptxt{margin:12px 0 0;font-size:15.5px;line-height:1.5}
+.fieldrow{display:flex;flex-wrap:nowrap;gap:0;margin-top:14px;padding:0;border-top:0}
+.fchipx{flex:1 1 0;min-width:0;background:none;border:0;border-left:1px solid var(--line);border-radius:0;
+  padding:0 12px;font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.fchipx:first-child{border-left:0;padding-left:0}
+.fchipx i{font-family:var(--mono);font-size:9.5px;font-weight:500;letter-spacing:.12em;color:var(--dim);margin-bottom:5px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.media{border-radius:18px;border:0;margin-top:14px}
+.pacts{gap:22px;margin-top:14px;font-family:var(--mono);font-size:12px;font-weight:500}
+.pacts svg{width:20px;height:20px}
+.pacts button.on{color:var(--mag-ink)}
+.pacts .pcta{margin:0 0 0 auto;width:auto;display:inline-flex;padding:8px 15px;border-radius:999px;
+  border:1px solid var(--line2);background:transparent;color:var(--text);
+  font-family:"Inter Tight",sans-serif;font-size:13px;font-weight:600;letter-spacing:0}
+.fab{border-radius:50%;width:58px;height:58px;box-shadow:0 14px 30px -12px rgba(229,40,92,.65)}
+.ad{border-left:0}
+.adlabel{font-family:var(--mono);font-weight:500;letter-spacing:.12em}
+
+/* ---------- lists: chats, settings, menus ---------- */
+.crow{padding:14px 18px;gap:13px}
+.crow .t b{font-size:15.5px;font-weight:600}
+.crow .r i{font-family:var(--mono);font-size:10.5px}
+.menurow{border:0;background:var(--surface);border-radius:16px;padding:15px 16px}
+.menurow:active{background:var(--surface2)}
+
+/* ---------- sheets ---------- */
+#sheet{background:rgba(6,2,8,.55)}
+.sheetbody{border-radius:28px 28px 0 0;border-top:0;padding:6px 18px 22px;
+  box-shadow:0 -20px 50px -30px rgba(0,0,0,.6)}
+.sheetbody>h2,.sheeth{font-size:24px;letter-spacing:-.03em}
+.field label{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase}
+.field input,.field textarea,.field select{border-radius:14px;border-color:var(--line2);background-color:transparent}
+.cm-person input{background:transparent;border-color:var(--line2)}
+.cm-lab{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase}
+
+/* ---------- profile stats, the card's stat row ---------- */
+.pstats{border:0;margin:20px 18px 0;padding:14px 0 0;border-top:1px solid var(--line)}
+.pstats div{display:flex;flex-direction:column-reverse;align-items:flex-start;gap:4px;text-align:left;
+  border-right:0;border-left:1px solid var(--line);padding:0 0 0 12px}
+.pstats div:first-child{border-left:0;padding-left:0}
+.pstats b{font-size:24px;letter-spacing:-.035em;line-height:1}
+.pstats span{font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.statbtn:active{background:transparent;opacity:.7}
+
+/* ---------- chat ---------- */
+.chead{background:var(--bg);padding:10px 12px}
+.cbar{background:var(--bg);padding:10px 12px;gap:8px}
+.cbar input{background-color:var(--surface);border-color:var(--line)}
+.cbar .send[hidden]{display:none}
+.cbar .send.mic{background:transparent;border:0}
+.cbar .send.mic svg{stroke:var(--text)}
+#ch-attach{width:40px;height:40px}
+.msg{border-radius:20px;font-size:15px;padding:10px 14px}
+
+/* ---------- you ---------- */
+.youhead{padding:20px 18px 0;display:flex;flex-direction:column;align-items:flex-start}
+.youhead .avbig{width:96px;height:96px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.youname{font-size:30px;letter-spacing:-.035em;margin-top:14px;line-height:1.05}
+.youmeta{margin-top:8px}
+.youbio{font-size:15px;line-height:1.5;margin:12px 0 0}
+.youtags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.youedit{width:100%;margin-top:18px}
+.youbands{padding:0 18px}
+.younext{font-size:14px;margin-bottom:16px;line-height:1.45}
+.younext .ey{display:block;color:var(--amber);margin-bottom:4px}
+.younext b{font-weight:600}
+.ybtiles{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.ybtiles::-webkit-scrollbar{display:none}
+.ybtile{flex:none;width:76px;text-align:left}
+.ybart{width:72px;height:72px;border-radius:20px;overflow:hidden}
+.ybart svg{width:100%;height:100%;display:block}
+.ybtile span{font-size:12px;line-height:1.3;margin-top:8px;color:var(--text);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.setrow .vswitch{flex:none;margin-left:12px}
+.setrow .vswitch button{padding:8px 14px}
+
+/* ---------- discover ---------- */
+.dbar{padding:8px 18px 8px;gap:10px}
+#mode-seg{margin-left:0;flex:none}
+#mode-seg button{padding:8px 15px;font-size:13.5px}
+.dtools{margin-left:auto;display:flex;align-items:center;gap:8px;min-width:0}
+.dtools .fchip{max-width:none;min-width:0;padding:8px 12px;min-height:36px;background:transparent;border:1px solid var(--line2);font-size:13px}
+.dtools .fchip svg{stroke:var(--text)}
+.vswitch.icons{margin-left:0;flex:none}
+.vswitch.icons button{width:38px;min-height:34px;padding:0;display:grid;place-items:center}
+.vswitch.icons svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dacts{gap:28px;padding:8px 0 16px}
+.dacts button{width:64px;height:64px;background:transparent;border:1.5px solid var(--line2)}
+.dacts .yes{background:var(--mag-btn,var(--mag));border-color:transparent}
+.dcard{border-radius:28px;border:0;box-shadow:0 24px 60px -30px rgba(0,0,0,.9)}
+.dcard h2{font-size:30px;letter-spacing:-.035em}
+.dcard .role{font-weight:600}
+.why span{font-family:var(--mono);font-size:9.5px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;border-color:var(--line2);padding:3px 8px}
+.badge-dist,.mscore{font-family:var(--mono);font-weight:500;letter-spacing:.06em}
+
+.sechead h2{flex:none}
+.sechead .more{min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- radio: a chart, set like one ---------- */
+.nowplaying{margin:10px 18px 0;border:0;border-radius:24px}
+.nowplaying .lbl{font-family:var(--mono);font-weight:500;letter-spacing:.12em;font-size:10px;padding:6px 11px}
+.nowplaying .bot{padding:16px 18px}
+.nowplaying .bot h3{font-size:22px;letter-spacing:-.03em}
+.podium{padding:2px 18px 0;gap:6px}
+.podrow{border:0!important;background:var(--surface)!important;border-radius:18px;padding:12px 14px}
+.podrow.me{box-shadow:inset 0 0 0 1.5px var(--mag)!important}
+.podrow .place{font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim)!important;width:32px}
+.podrow.p1 .place{color:var(--amber)!important}
+.podrow .cov{border-radius:14px}
+.podrow .t b{font-size:15.5px;font-weight:600}
+.podrow .pb,.lbrow .pb{background:transparent;border:1.5px solid var(--line2)}
+.podrow .pb svg{fill:var(--text)}
+.mv{font-family:var(--mono);font-weight:500;font-size:11px}
+.lbrow{padding:12px 18px}
+.lbrow .rank{font-family:var(--mono);font-weight:500;font-size:13px;width:28px}
+.lbrow.top2 .rank,.lbrow.top3 .rank{color:var(--dim)}
+.newartist{margin:2px 18px 0;border:0;border-radius:20px;padding:16px}
+.na-tags span{background:transparent;border:1px solid var(--line2);color:var(--text);font-family:var(--mono);
+  font-weight:500;letter-spacing:.08em;text-transform:uppercase;font-size:9.5px}
+
+/* ---------- chats ---------- */
+.chead .t b{font-size:16px}
+.reqrow{border-color:var(--line2);border-radius:18px}
+
+/* ---------- someone's profile ---------- */
+.pfstats{display:flex;margin:4px 0 12px;padding:2px 0}
+.pfstats div{flex:1 1 0;min-width:0;border-left:1px solid var(--line);padding:0 12px}
+.pfstats div:first-child{border-left:0;padding-left:0}
+.pfstats i{display:block;font-style:normal;font-family:var(--mono);font-size:9.5px;font-weight:500;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--dim);margin-bottom:5px}
+.pfstats b{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.03em;line-height:1}
+.pftags{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.pftags span{font-family:var(--mono);font-size:9.5px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;
+  padding:4px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--dim)}
+.pftags span.hot{color:var(--mag-ink);border-color:var(--mag-ink)}
+
+/* ---------- bands ---------- */
+.bgroup{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;padding:22px 18px 8px}
+.brow{padding:14px 18px}
+.brow .bart{border-radius:16px}
+.nextup{margin:16px 18px 0;border:0;background:var(--surface);border-radius:20px}
+.nextup .bar,.nextup.gigbar .bar{background:transparent;color:var(--amber);font-family:var(--mono);font-weight:500;
+  letter-spacing:.12em;font-size:10.5px;padding:14px 16px 0}
+.nextup.gigbar .bar{color:var(--mag-ink)}
+.nextup .in{padding:8px 16px 16px}
+.nextup .in h3{font-size:24px;letter-spacing:-.03em}
+
+/* ---------- the composer ---------- */
+.typecard{border:0;background:var(--surface);border-radius:18px;padding:16px}
+.typecard .ic{background:var(--surface2)}
+.typecard .ic svg{stroke:var(--text)}
+.typecard.jam{grid-column:1/-1;display:flex;align-items:center;gap:14px;background:var(--ombre);color:#fff}
+.typecard.jam .ic{background:rgba(255,255,255,.18);margin:0}
+.typecard.jam .ic svg{stroke:#fff}
+.typecard.jam span{color:rgba(255,255,255,.85)}
+.typecard.jam b{font-size:16px}
+
+/* ---------- small things ---------- */
+.field label.btn{font-family:inherit;font-size:15px;font-weight:600;letter-spacing:0;text-transform:none;display:flex}
+.alert .t .ago{font-family:var(--mono);font-weight:500;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+.inforow{padding:12px 0}
+
+/* ---------- the way in ---------- */
+.obody h1{font-size:34px;letter-spacing:-.04em}
+.splash .lw{font-size:68px}
+.splash .free{border:0;color:var(--dim);font-family:var(--mono);font-weight:500;font-size:10.5px;letter-spacing:.14em;
+  text-transform:uppercase;padding:0;margin-top:22px}
+.authbtn{border-radius:999px;min-height:52px;background:transparent;border:1px solid var(--line2);margin-bottom:10px}
+.authbtn.primary{background:var(--mag-btn,var(--mag))}
+.obar .skip{font-family:var(--mono);font-weight:500;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase}
+
+/* quiet actions: things you can do, but rarely, and should not trip over */
+.quietrow{display:flex;justify-content:center}
+.quiet{display:block;margin:6px auto 0;padding:12px 16px;font-size:14px;font-weight:600;color:var(--dim);
+  background:none;border:0;cursor:pointer}
+.quiet.danger{color:var(--mag-ink)}
+.inforow{padding:12px 18px}
+.sheetbody .inforow{padding:12px 0}
+.privnote{border:0;background:var(--surface);border-radius:14px}
+
+.avpick{position:relative;display:inline-block;line-height:0}
+.avbadge{position:absolute;right:0;bottom:2px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  background:var(--text);color:var(--bg);box-shadow:0 0 0 3px var(--bg);pointer-events:none}
+.avbadge svg{width:15px;height:15px}
+
+/* schedule rows: the two outlined pills (PRACTICE, Members only) become
+   quiet mono labels - same facts, half the boxes */
+.evrow{padding:14px 18px;border-bottom:1px solid var(--line)}
+.evrow .when b{font-size:16px}
+.evrow .when span{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.evrow .what b{font-size:15px;font-weight:650}
+.evrow .what span{line-height:1.45}
+.evrow .what .visb,.visb{display:inline-flex;border:0;background:none;padding:0;margin-top:7px;gap:5px;
+  font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.visb.pub{color:var(--amber)}
+.visrow .visb{background:none;margin:0}
+.evtype{border:0!important;padding:2px 0;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.1em}
+
+.trow .t .visb{font-size:10px;margin:0 0 0 2px;vertical-align:1px}
+
+.alert .ic svg{stroke:var(--text)}  /* a call reminder had no colour of its own, so an empty square */
+
+.dcard .trk .tmeta{flex:none;max-width:112px;text-align:right;line-height:1.25;min-width:0}
+.dcard .trk .tmeta b{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcard .trk .tmeta span{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;color:var(--dim);margin-top:2px;white-space:nowrap}
+
+/* the jam tile: a deeper ombre than the card's, because white 12px text
+   has to read on it (4.5:1) - and a solid colour underneath for anything
+   that cannot see gradients */
+.typecard.jam{background-color:#B01344;background-image:linear-gradient(96deg,#B01344 0%,#CF2340 55%,#D24E16 100%)}
+.typecard.jam span{color:#fff;opacity:.92}
+/* section actions (See all, Add, New post) were 15px tall: a word you
+   have to aim at. The tap area grows; the word stays the same size. */
+.sechead button.more{display:block;line-height:36px;padding:0 0 0 14px;margin:-10px 0 -10px auto;cursor:pointer}
+/* a rounded square, not a circle: same size, but the whole 58px is the
+   button rather than the circle inside it */
+.fab{border-radius:20px}
+
 </style>
 </head>
 <body>
@@ -1417,7 +1743,6 @@ button.bavbig,button.avbig{cursor:pointer}
     <span class="modepill" id="modepill" hidden>DEMO</span>
     <div class="right">
       <button class="iconbtn" id="b-search" aria-label="Search musicians and bands"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
-      <button class="iconbtn" id="b-theme" aria-label="Switch appearance"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
       <button class="iconbtn" id="b-alerts" aria-label="Notifications"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-2 8-2 8h16s-2-1-2-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span class="pip"></span></button>
     </div>
   </header>
@@ -1433,27 +1758,32 @@ button.bavbig,button.avbig{cursor:pointer}
 
     <!-- DISCOVER -->
     <section class="view" id="v-disc">
-      <div class="fbar" id="mode-bar">
-        <div class="vswitch" style="width:100%">
+      <!--  ONE row of controls, not three.
+
+            Discover stacked People/Gigs, then the filter and
+            Deck/Rings, then (for gigs) List/Map - three bars before a
+            single musician. Now: what you are looking at on the left,
+            how you are looking at it on the right, as icons. The
+            gigs mode gets a map, because "where is it" is the question
+            a gig listing raises; Leaflet loads only when somebody
+            opens it. -->
+      <div class="fbar dbar" id="mode-bar">
+        <div class="vswitch" id="mode-seg">
           <button id="m-people" class="on">People</button>
-          <button id="m-gigs">Gigs near you</button>
+          <button id="m-gigs">Gigs</button>
         </div>
-      </div>
-      <div class="fbar" id="people-bar">
-        <button class="fchip" id="f-open"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M7 12h10M10 18h4"/></svg><span id="f-summary">Within 7 mi</span></button>
-        <div class="vswitch">
-          <button id="v-deck" class="on">Deck</button>
-          <button id="v-radar">Rings</button>
+        <div class="dtools" id="people-bar">
+          <button class="fchip" id="f-open" aria-label="Who you see"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span id="f-summary">Within 7 mi</span></button>
+          <div class="vswitch icons">
+            <button id="v-deck" class="on" aria-label="One at a time" title="One at a time"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="3.5" width="12" height="17" rx="3"/></svg></button>
+            <button id="v-radar" aria-label="Rings" title="Rings"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2"/></svg></button>
+          </div>
         </div>
-      </div>
-      <!--  The gigs mode gets a map, because "where is it" is the
-            question a gig listing raises and a list cannot answer.
-            Leaflet and the tiles load only when somebody opens it,
-            so nobody who never taps Map pays for it. -->
-      <div class="fbar" id="gigs-bar" style="display:none">
-        <div class="vswitch" style="width:100%">
-          <button id="g-list" class="on">List</button>
-          <button id="g-map">Map</button>
+        <div class="dtools" id="gigs-bar" style="display:none">
+          <div class="vswitch icons">
+            <button id="g-list" class="on" aria-label="List" title="List"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+            <button id="g-map" aria-label="Map" title="Map"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></button>
+          </div>
         </div>
       </div>
       <div class="scroll" id="gigs" style="display:none"></div>
@@ -1462,7 +1792,6 @@ button.bavbig,button.avbig{cursor:pointer}
       <div class="radar" id="radar"></div>
       <div class="dacts">
         <button class="no" id="d-no" aria-label="Skip"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-        <button class="hear" id="d-hear" aria-label="Play their track"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg></button>
         <button class="yes" id="d-yes" aria-label="Connect"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20s-7-4.6-7-9.3A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.7C19 15.4 12 20 12 20z"/></svg></button>
       </div>
     </section>
@@ -1605,6 +1934,7 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add
 
 /* ============ generated cover art ============ */
 const PALETTES=[["#E5285C","#F58220"],["#B01344","#F2553F"],["#E5285C","#F2553F"],["#F2553F","#F58220"],["#B01344","#F58220"],["#E5285C","#D2402C"],["#C9174A","#F58220"]];
+let ART_N=0;
 function art(seed,label,opts){
   /*  Stella: "the colors are a little bleak... i really like the
       colors for the main logo."
@@ -1634,7 +1964,12 @@ function art(seed,label,opts){
       the black underlay and the dark wave along with everyone
       else; they are brighter now, not muddier. */
   opts=opts||{};
-  const p=PALETTES[seed%PALETTES.length],id="g"+seed+(opts.k||"");
+  /*  Every drawing gets an id of its own. Two avatars of the same
+      person shared one - the rail's and the profile's - and an SVG
+      gradient referenced from somewhere else on the page is not
+      drawn at all while that first copy is on a hidden tab. Which
+      is why your own picture on You was a bare letter on nothing. */
+  const p=PALETTES[seed%PALETTES.length],id="g"+seed+(opts.k||"")+"_"+(ART_N++);
   const cover=(label===false||label==="");
   let s=`<svg aria-hidden="true" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">`;
   s+=`<defs><linearGradient id="${id}" x1=".1" y1="0" x2=".9" y2="1">`
@@ -2439,7 +2774,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27c";
+const BUILD="2026-12-27d";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -2869,6 +3204,10 @@ const ICON_MIC='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="
 const ICON_UNLINK='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 14.5l-2 2a3.5 3.5 0 0 1-5-5l2-2M14.5 9.5l2-2a3.5 3.5 0 0 1 5 5l-2 2M3 3l18 18"/></svg>';
 const ICON_BLOCK='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>';
 const ICON_FLAG='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2.2 4L17 12H5"/></svg>';
+/* A small camera on a picture you can change: the only sign that the
+   big round picture is a button, now that "Add band photo" and "Change
+   picture" are no longer spelled out underneath it. */
+const ICON_CAM='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>';
 const ICON_PERSON='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-4 4-6 7.5-6s6.3 2 7.5 6"/></svg>';
 
 const ICON_PLAY='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
@@ -6370,6 +6709,12 @@ function relTime(iso){
   const d=Math.floor(h/24); if(d<7)return d+"d";
   return new Date(iso).toLocaleDateString(undefined,{month:"short",day:"numeric"});
 }
+/*  The facts on a post sit in a row like the stats on a jam card, a
+    small label over each value - so the labels have to be one or two
+    words. The composer still asks in full ("When you rehearse"); the
+    post says it short ("Rehearses"). */
+const FIELD_SHORT={"Instrument or role":"Instrument","When you rehearse":"Rehearses","Start time":"Starts",
+  "Door price":"Door","Free when":"Free","What it is":"Item"};
 function fieldChips(post){
   const t=PT(post.type),f=post.fields||{};
   const out=t.fields.map(([key,label])=>{
@@ -6378,7 +6723,7 @@ function fieldChips(post){
         a post. Shown as "Sat 14 Mar" — and anything that is not a
         plain date is printed exactly as it was typed, so old posts
         with "Sat 14th, 9pm" in them still read correctly. */
-    return `<span class="fchipx"><i>${esc(label)}</i>${esc(niceDay(f[key]))}</span>`;
+    return `<span class="fchipx"><i>${esc(FIELD_SHORT[label]||label)}</i>${esc(niceDay(f[key]))}</span>`;
   }).filter(Boolean).join("");
   return out?`<div class="fieldrow">${out}</div>`:"";
 }
@@ -6440,11 +6785,20 @@ function postEl(post){
       their profile, and messaging lives there behind a deliberate
       step. That is the same number of taps and a great deal more
       intent. */
+  /*  ONE action per post, and it lives in the row with the heart.
+
+      Stella, 27 Dec: "There seem to be a lot of buttons for what
+      should be a relatively simple site." A gig post carried a
+      full-width "I'll be there" AND a "Connect" pill AND the heart,
+      the comments and the bookmark - five things to press under one
+      paragraph. The post's own question stays, small, at the end of
+      that row; Connect moves to the post's menu and the person's
+      profile, which is where you go to decide that. */
   let cta="";
   if(!mine){
-    if(post.type==="space")cta=`<button class="pcta ghost" data-reply="${post.id}">Ask about the room</button>`;
-    else if(post.type==="gear")cta=`<button class="pcta ghost" data-reply="${post.id}">Still available?</button>`;
-    else if(post.type==="show")cta=`<button class="pcta ghost" data-reply="${post.id}">I'll be there</button>`;
+    if(post.type==="space")cta=`<button class="pcta" data-reply="${post.id}">Ask about it</button>`;
+    else if(post.type==="gear")cta=`<button class="pcta" data-reply="${post.id}">Still available?</button>`;
+    else if(post.type==="show")cta=`<button class="pcta" data-reply="${post.id}">I'll be there</button>`;
   }
   /*  The author opens their profile.
 
@@ -6484,13 +6838,13 @@ function postEl(post){
       </button>`;
   d.innerHTML=`<div class="prow">
       ${head}
-      ${t.short?`<span class="ptype ${esc(post.type)}">${esc(t.short)}</span>`:""}
       <button class="pmore" data-more="${post.id}" aria-label="More options">
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
     </div>
+    ${t.short?`<div class="ptype ${esc(post.type)}">${esc(t.short)}</div>`:""}
     ${fieldChips(post)}
     ${pinRow(post)}
-    <p class="ptxt">${esc(post.txt)}</p>${mediaBlock(post.media)}${media}${cta}
+    <p class="ptxt">${esc(post.txt)}</p>${mediaBlock(post.media)}${media}
     <div class="pacts">
       <button data-like="${post.id}" class="${liked?"on":""}" aria-label="Like" aria-pressed="${liked}">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20s-7-4.6-7-9.3A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.7C19 15.4 12 20 12 20z"/></svg>${likeCount}</button>
@@ -6498,7 +6852,7 @@ function postEl(post){
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.6A8 8 0 1 1 21 11.5z"/></svg>${commentsOf(post.id).length}</button>
       <button data-save="${post.id}" class="${saved?"on":""}" aria-label="Save post" aria-pressed="${saved}">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg></button>
-      ${!mine&&post.type!=="looking"?`<button class="connect ${connected(post.who)?"done":(S.requested&&S.requested[post.who]?"waiting":"")}" data-conn="${post.who}">${connected(post.who)?"Connected":(S.requested&&S.requested[post.who]?"Requested":"Connect")}</button>`:""}
+      ${cta}
     </div>`;
   return d;
 }
@@ -6513,7 +6867,8 @@ function openPostMenu(id){
     <div id="pm-list">
       ${mine?`<button class="menurow" data-a="edit">${ICN_EDIT}<span><b>Edit post</b><span>Change the wording or the details</span></span></button>
              <button class="menurow danger" data-a="delete">${ICN_TRASH}<span><b>Delete post</b><span>Removed for everyone, straight away</span></span></button>`
-            :`<button class="menurow" data-a="message">${ICN_MSG}<span><b>Message ${esc(((A(post.who)||{}).name||"").split(" ")[0])}</b><span>Reply privately instead of in public</span></span></button>
+            :`${connected(post.who)||(S.requested&&S.requested[post.who])?"":`<button class="menurow" data-a="connect">${ICN_USER}<span><b>Connect with ${esc(((A(post.who)||{}).name||"").split(" ")[0])}</b><span>Ask to play together</span></span></button>`}
+              <button class="menurow" data-a="message">${ICN_MSG}<span><b>Message ${esc(((A(post.who)||{}).name||"").split(" ")[0])}</b><span>Reply privately instead of in public</span></span></button>
               <button class="menurow" data-a="profile">${ICN_USER}<span><b>View profile</b><span>See what they play and how far away they are</span></span></button>`}
       <button class="menurow" data-a="save">${ICN_SAVE}<span><b>${saved?"Remove from saved":"Save post"}</b><span>${saved?"Take it off your saved list":"Keep it on your Saved tab"}</span></span></button>
       <button class="menurow" data-a="copy">${ICN_COPY}<span><b>Copy text</b><span>Paste it somewhere else</span></span></button>
@@ -6547,6 +6902,7 @@ function openPostMenu(id){
       try{navigator.clipboard.writeText(post.txt);toast("Copied")}catch(e){toast("Couldn't copy here")}return;
     }
     if(a==="message"){go("chats");openChat(post.who);return}
+    if(a==="connect")return connect(post.who);
     if(a==="profile")return openProfile(post.who);
     if(a==="report")return openReport(post.who);
   });
@@ -6667,8 +7023,8 @@ const EMPTY_FEED={all:"Nothing posted yet",mine:"You haven't posted yet",
   looking:"Nobody is looking for anyone yet",show:"No gigs posted yet",
   track:"No tracks posted yet",gear:"No gear for sale yet",
   space:"No practice spaces yet",saved:"You haven't saved anything yet"};
-const FEED_TABS=[["all","All"],["mine","Yours"],["looking","Looking for"],["show","Gigs"],
-                 ["track","Tracks"],["gear","Gear"],["space","Spaces"],["saved","Saved"]];
+const FEED_TABS=[["all","All"],["looking","Looking for"],["show","Gigs"],
+                 ["track","Tracks"],["gear","Gear"],["space","Spaces"],["saved","Saved"],["mine","Yours"]];
 function feedFiltered(){
   const all=allPosts();
   if(feedTab==="all")return all;
@@ -7007,14 +7363,22 @@ function openComposer(editing){
   const b=$("#sheetbody");
   if(editing){composerForm(editing.type,editing);return}
   b.innerHTML=`<div class="grabber"></div>
-    <h2 style="font-size:22px;margin-bottom:4px">New post</h2>
+    <h2 style="font-size:24px;margin-bottom:4px">New post</h2>
     <p class="dimtext" style="font-size:13.5px;margin:0 0 16px">What is it? This decides what people see at a glance.</p>
-    <div class="typegrid">${POST_TYPES.map(t=>`
+    <!--  The jam card is here too, first. It is the one thing people
+          post as a story, and the + on the feed is where anybody
+          looks to post anything. -->
+    <div class="typegrid">
+      <button class="typecard jam" id="cp-jam">
+        <span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M9 15.5v-2M11 16.5v-4M13 15.5v-2M15 16v-3"/></svg></span>
+        <span style="display:block"><b>Make a jam card</b><span>A photo, the song and who played - your story</span></span></button>
+      ${POST_TYPES.map(t=>`
       <button class="typecard" data-t="${t.k}">
         <span class="ic">${t.icon}</span>
         <b>${esc(t.label)}</b><span>${esc(t.blurb)}</span></button>`).join("")}</div>`;
   $("#sheet").classList.add("on");
   b.querySelectorAll("[data-t]").forEach(x=>x.onclick=()=>composerForm(x.dataset.t,null));
+  $("#cp-jam").onclick=()=>{ $("#sheet").classList.remove("on"); openCardMaker() };
 }
 
 function composerForm(kind,editing){
@@ -7621,7 +7985,11 @@ function refreshDiscover(){
   }
   $("#jammap").style.display="none";
 
-  const sum=$("#f-summary");if(sum)sum.textContent=filterSummary();
+  /*  The chip says the distance in two or three words - there is room
+      for no more beside People/Gigs - and carries the whole of who
+      you see for anyone listening to it rather than looking. */
+  const sum=$("#f-summary");if(sum)sum.textContent=S.filters.radius>0?S.filters.radius+" mi":"Anywhere";
+  const fo=$("#f-open");if(fo){fo.setAttribute("aria-label","Who you see: "+filterSummary());fo.title=filterSummary()}
   if(S.filters.view==="radar")renderRadar();else renderDeck();
   $("#deck").classList.toggle("on",S.filters.view==="deck");
   $("#radar").classList.toggle("on",S.filters.view==="radar");
@@ -7739,7 +8107,7 @@ function dcard(a,layer){
         return `<span class="chip${sh?" mag":""}">${esc(g)}</span>`}).join("")}</div>
       ${tr?`<div class="trk"><button class="pbtn" data-play="${esc(uid)}" data-dtrack="${a.id}">${nowPlaying===uid?ICON_PAUSE:ICON_PLAY}</button>
         ${waveBars(uid,30)}
-        <div style="font-size:11px;color:var(--dim);text-align:right;line-height:1.2;flex:none;max-width:90px">${esc(tr.title)}${tr.key||tr.bpm?`<br>${esc([tr.key,tr.bpm?tr.bpm+"bpm":""].filter(Boolean).join(" · "))}`:""}</div></div>`:""}
+        <div class="tmeta"><b>${esc(tr.title)}</b>${tr.key||tr.bpm?`<span>${esc([tr.key,tr.bpm?tr.bpm+" bpm":""].filter(Boolean).join(" · "))}</span>`:""}</div></div>`:""}
     </div>`;
   const pb=c.querySelector("[data-dtrack]");
   if(pb)pb.addEventListener("click",ev=>{ev.stopPropagation();play(tr,a)});
@@ -7861,7 +8229,9 @@ function swipe(a,verdict){
 }
 $("#d-no").onclick=()=>{const q=queue();if(q[0])swipe(q[0],"no")};
 $("#d-yes").onclick=()=>{const q=queue();if(q[0])swipe(q[0],"yes")};
-$("#d-hear").onclick=()=>{const q=queue();if(q[0])play(q[0].tracks[0],q[0])};
+/*  The middle "hear them" button is gone: the card under your thumb
+    has its own play button on their track, so a second one below it
+    was the same action twice. Two choices remain - skip, or connect. */
 
 /* ---------- distance rings ---------- */
 /*  Stella: "the Discover ring is kind of ugly."
@@ -8727,16 +9097,13 @@ function renderChats(){
         (last.kind==="audio"?(last.video?"Video":"Jam clip")+" · "+mmss(last.dur):(last.t||"")))}</span></div>
       <div class="r"><i>${b.members.length} ${plural(b.members.length,"member")}</i>${S.unread[b.id]?'<span class="u">new</span>':""}</div>`;
     row.onclick=()=>openChat(b.id,true);
-    const info=el("button","iconbtn");info.style.cssText="flex:none;width:30px;height:30px";
-    info.setAttribute("aria-label","Band details");
-    info.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
-    info.onclick=ev=>{ev.stopPropagation();openBand(b.id)};
-    row.appendChild(info);
+    /*  No (i) on every row: the band's page is one tap from the top of
+        its chat, which is where somebody reading the chat looks. */
     c.appendChild(row);
   });
   c.appendChild(el("div","sechead",`<h2>Direct messages</h2>`));
   if(!S.connections.length){
-    c.appendChild(el("div","empty",`<h3>No conversations yet</h3><p>Connect with someone in Discover or tap Connect on a post in the feed.</p>`));
+    c.appendChild(el("div","empty",`<h3>No conversations yet</h3><p>Connect with someone in Discover, or from their profile.</p>`));
   }
   S.connections.filter(id=>!isBlocked(id)).forEach(id=>{
     /* never skip: a conversation whose person this phone cannot name
@@ -8794,6 +9161,7 @@ function openChat(id,band){
       $("#ch-av").innerHTML=bandAvatarHTML(Object.assign({id:id,name:bname||"?"},known));
       $("#ch-name").textContent=bname||"This band";
       $("#ch-sub").textContent="Band chat";
+      chatHeadLink("band",id,"See "+(bname||"the band")+"'s page");
       msgShown=MSG_WINDOW;renderMsgs();
       stopClip();if(rec.mr)cancelRecording();
       $("#ch-input").value="";$("#ch-send").hidden=true;$("#ch-mic").hidden=false;
@@ -8810,6 +9178,7 @@ function openChat(id,band){
     $("#ch-av").innerHTML=b?avatarOf(A(b.members[0])):`<span class="ph">${esc(initials("Band"))}</span>`;
     $("#ch-name").textContent=b?b.name:"Band";
     $("#ch-sub").textContent=b?b.about:"Band chat";
+    chatHeadLink(b?"band":"",id,"See "+(b?b.name:"the band")+"'s page");
   }else{
     const p=A(id);
     $("#ch-av").innerHTML=p?avatarOf(p):`<span class="ph">${esc(initials("?"))}</span>`;
@@ -8821,11 +9190,7 @@ function openChat(id,band){
         right there; tapping it is the obvious move and it did
         nothing. The name goes with it, because people aim at
         whichever is nearer. */
-    const av=$("#ch-av"), nm=$("#ch-name");
-    if(av){av.dataset.avwho=id;av.style.cursor="pointer";
-           av.setAttribute("role","button");av.setAttribute("tabindex","0");
-           av.setAttribute("aria-label",`See ${p?p.name:"their"} profile`)}
-    if(nm){nm.dataset.avwho=id;nm.style.cursor="pointer"}
+    chatHeadLink(p?"who":"",id,`See ${p?p.name:"their"} profile`);
   }
   msgShown=MSG_WINDOW;
   renderMsgs();
@@ -8833,6 +9198,33 @@ function openChat(id,band){
   $("#ch-input").value="";$("#ch-send").hidden=true;$("#ch-mic").hidden=false;
   $("#chat").classList.add("on");
 }
+/*  The top of a conversation opens whoever it is with: the person's
+    profile, or the band's page. It also has to FORGET - the same two
+    elements are reused for every chat, so opening a band after a
+    person used to leave the person's link on the band's picture. */
+function chatHeadLink(kind,id,label){
+  [$("#ch-av"),$("#ch-name")].forEach(e=>{
+    if(!e)return;
+    delete e.dataset.avwho; delete e.dataset.avband;
+    if(kind==="who")e.dataset.avwho=id;
+    if(kind==="band")e.dataset.avband=id;
+    e.style.cursor=kind?"pointer":"";
+  });
+  const av=$("#ch-av");
+  if(!av)return;
+  if(kind){av.setAttribute("role","button");av.setAttribute("tabindex","0");av.setAttribute("aria-label",label)}
+  else{av.removeAttribute("role");av.removeAttribute("tabindex");av.removeAttribute("aria-label")}
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("[data-avband]");
+  if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  /*  The band page sits under the chat, so leave the chat first, the
+      way its own back arrow does. */
+  const id=b.dataset.avband;
+  if($("#chat").classList.contains("on"))$("#ch-back").click();
+  openBand(id);
+},true);
 const MSG_WINDOW=60;
 let msgShown=MSG_WINDOW;
 function renderMsgs(){
@@ -9272,23 +9664,30 @@ function openProfile(id){
   const p=personOr(id);
   const b=$("#sheetbody");
   b.innerHTML=`<div class="grabber"></div>
-    <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
-      ${zoomableAvatar(p,64)}
-      <div style="flex:1;min-width:0"><h2 style="font-size:22px">${esc(p.name)}</h2>
-        <div style="color:var(--mag);font-weight:600;font-size:14px">${esc(p.role)}</div>
-        <div class="dimtext" style="font-size:13px">${esc([p.city,p.handle].filter(Boolean).join(" · "))}</div></div>
+    <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
+      ${zoomableAvatar(p,68)}
+      <div style="flex:1;min-width:0"><h2 style="font-size:26px;letter-spacing:-.035em;line-height:1.05">${esc(p.name)}</h2>
+        <div class="ey" style="margin-top:7px">${esc([p.role,p.city].filter(Boolean).join(" \u00B7 "))}</div>
+        ${p.handle?`<div class="dimtext" style="font-size:13px;margin-top:3px">${esc(p.handle)}</div>`:""}</div>
     </div>
     ${p.unknown?`<p class="dimtext" style="font-size:13px;margin:0 0 12px;line-height:1.5">
       Jammy can't load this person's details right now — they may have left, or
       one of you may have blocked the other. You can still message, remove or
       report them from the menu.</p>`:""}
-    ${p.lat?(()=>{const o=overlap(p);return `<div style="display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px">
-      <span class="chip mag">${distLabel(o.mi)} away</span>
-      <span class="chip">${o.score}% fit</span>
-      ${o.sameInstrument?'<span class="chip">Plays what you play</span>':'<span class="chip">Complementary</span>'}
-      ${o.theyNeedMe.length?`<span class="chip mag">Needs a ${esc(o.theyNeedMe[0].toLowerCase())}</span>`:""}
-      ${o.sharedDays.length?`<span class="chip">Both free ${esc(o.sharedDays.join(", "))}</span>`:""}
-      ${p.remote?'<span class="chip">Works remotely</span>':""}</div>`})():""}
+    ${p.lat?(()=>{const o=overlap(p);
+      /*  How far, how good a fit, and when you are both free - the
+          card's stat row, not six pills of the same size saying six
+          different kinds of thing. What kind of match it is follows
+          as small labels. */
+      return `<div class="pfstats">
+        <div><i>Away</i><b>${esc(distLabel(o.mi))}</b></div>
+        <div><i>Fit</i><b>${o.score}%</b></div>
+        ${o.sharedDays.length?`<div><i>Both free</i><b>${esc(o.sharedDays.join(", "))}</b></div>`:""}
+      </div>
+      <div class="pftags">
+        ${o.theyNeedMe.length?`<span class="hot">Needs a ${esc(o.theyNeedMe[0].toLowerCase())}</span>`:""}
+        ${o.sameInstrument?'<span>Plays what you play</span>':'<span>Complementary</span>'}
+        ${p.remote?'<span>Works remotely</span>':""}</div>`})():""}
     <p style="font-size:14.5px;margin:0 0 12px">${esc(p.bio)}</p>
     <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${p.genres.map(g=>`<span class="chip">${esc(g)}</span>`).join("")}</div>
     ${factRows(p)}
@@ -9401,9 +9800,7 @@ function openConnections(){
   const b=$("#sheetbody");
   b.innerHTML=`<div class="grabber"></div>
     <h2 style="font-size:20px;margin:6px 0 4px">Your connections</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">${
-      ids.length?ids.length+(ids.length===1?" person":" people")+". Tap anyone to see what you can do."
-                :"Nobody yet."}</p>
+    ${ids.length?`<p class="dimtext" style="font-size:13.5px;margin:0 0 14px">${ids.length+(ids.length===1?" person":" people")}. Tap anyone to see what you can do.</p>`:""}
     <div id="cx-list"></div>
     ${ids.length?"":`<div class="empty"><h3>No connections yet</h3>
        <p>When you and somebody both say yes in Discover, they'll be listed here.</p></div>`}
@@ -9525,20 +9922,30 @@ function renderYou(){
 
       So the picture of you IS the header now, large and round, and
       there is one photo to think about instead of two. */
-  const head=el("div");head.style.padding="22px 16px 0";head.style.position="relative";
-  head.innerHTML=`<button class="av avbig" id="me-av" aria-label="Change your profile picture">${meAvatar(104)}</button>
-    <h2 style="font-size:24px;margin-top:10px">${esc(me.name||"You")}</h2>
-    <div style="color:var(--mag-ink);font-weight:600">${esc(me.role||"Add your instrument")}</div>
-    <div class="dimtext" style="font-size:13.5px">${esc(me.city||"")} · ${esc(me.handle||"")}</div>
-    <p style="font-size:14.5px;margin:10px 0 0">${esc(me.bio||"")}</p>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${(me.genres||"").split(",").filter(g=>g.trim()).map(g=>`<span class="chip">${esc(g.trim())}</span>`).join("")}<span class="chip mag">${esc(me.want||"")}</span></div>`;
+  /*  THE TOP OF YOUR PROFILE, the way the jam card sets a person:
+      the face, the name big and tight, what you play and where as a
+      label, then what you wrote. One button under it, not five.
+
+      What went: "Write a post" (the + on the feed, and New post on
+      your posts below), "Upload a track" as a second full-width
+      button (it is on your tracks now, where the tracks are), and
+      the "Your search" box, which said the same thing as the
+      Discovery row in Settings and sent you to the same place. */
+  const head=el("div","youhead");
+  const genres=(me.genres||"").split(",").map(g=>g.trim()).filter(Boolean);
+  head.innerHTML=`<span class="avpick"><button class="av avbig" id="me-av" aria-label="Change your profile picture">${meAvatar(96)}</button><span class="avbadge">${ICON_CAM}</span></span>
+    <h2 class="youname">${esc(me.name||"You")}</h2>
+    <div class="ey youmeta">${esc([me.role||"Add your instrument",me.city].filter(Boolean).join(" \u00B7 "))}</div>
+    ${me.handle?`<div class="dimtext" style="font-size:13px;margin-top:3px">${esc(me.handle)}</div>`:""}
+    ${me.bio?`<p class="youbio">${esc(me.bio)}</p>`:""}
+    ${genres.length||me.want?`<div class="youtags">${genres.map(g=>`<span class="chip">${esc(g)}</span>`).join("")}${me.want?`<span class="chip mag">${esc(me.want)}</span>`:""}</div>`:""}
+    <button class="btn ghost youedit" id="me-edit">Edit profile</button>`;
   y.appendChild(head);
-  /* the picture is the obvious place to press to change it, now that
-     the camera button on the banner has gone with the banner */
   /*  Tapping your own photo changes it, the way it does everywhere
       else. Somebody else's photo opens larger instead (zoomableAvatar)
-      — looking at your own face bigger is not a thing anybody needs. */
+      - looking at your own face bigger is not a thing anybody needs. */
   head.querySelector("#me-av").onclick=()=>pickMyPhoto();
+  head.querySelector("#me-edit").onclick=openEdit;
   const st=el("div","pstats",`
     <div class="statbtn" data-s="conn"><b>${S.connections.length}</b><span>${plural(S.connections.length,"Connection")}</span></div>
     <div class="statbtn" data-s="plays"><b>${nfmt(totalPlays)}</b><span>${plural(totalPlays,"Play")}</span></div>
@@ -9552,61 +9959,33 @@ function renderYou(){
     else if(k==="plays"){go("radio")}
     else{if(!myPosts)return toast("You haven't posted yet");go("feed")}
   });
-  st.style.marginTop="14px";y.appendChild(st);
+  y.appendChild(st);
   const mine=myBandList();
   if(mine.length){
-    const bs=el("div");bs.style.cssText="padding:14px 16px 2px";
     const ne=mine.map(b=>({b,e:nextEvent(b)})).filter(x=>x.e).sort((x,y)=>new Date(x.e.at)-new Date(y.e.at))[0];
-    bs.innerHTML=`<div style="display:flex;align-items:baseline;gap:8px;margin-bottom:9px">
-      <div style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:17px;letter-spacing:-.02em">Your bands</div>
-      <!--  This was a <span>. It is painted in the link colour and
-            sits where a "see all" link goes, so people tapped it and
-            nothing happened. The only working route to the band list
-            was the small "Bands" tile in the stats row above. -->
-      <button data-seeall="1" style="margin-left:auto;font-size:12.5px;color:var(--mag-ink);
-        font-weight:600;padding:6px 2px;margin-right:-2px">See all ${mine.length}</button></div>
-      ${ne?`<div style="font-size:13px;color:var(--amber);font-weight:600;margin-bottom:10px">Next up · ${esc(ne.b.name)} ${EV_LABEL[ne.e.type].toLowerCase()} ${esc(dayPhrase(ne.e.at).toLowerCase())} at ${clock(ne.e.at)}</div>`:""}
-      <!--  The name used to be one nowrap line in a 66px column, so
-            "The Flamingos" showed as "The Flamin…" — a band's own
-            name, cut off on its own profile. Two lines at the tile's
-            full width fits almost every real band name. -->
-      <div style="display:flex;gap:12px;overflow-x:auto;scrollbar-width:none">
-        ${mine.map(b=>`<button data-bid="${b.id}" style="flex:none;width:76px;text-align:center">
-          <div style="width:62px;height:62px;margin:0 auto;border-radius:18px;overflow:hidden;border:1px solid var(--line)">${bandArt(b)}</div>
-          <span style="display:block;font-size:10.5px;line-height:1.25;margin-top:5px;color:var(--dim);
-            display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(b.name)}</span></button>`).join("")}
+    y.appendChild(el("div","sechead",`<h2>Your bands</h2><button class="more" data-seeall="1">See all ${mine.length}</button>`));
+    const bs=el("div","youbands");
+    /*  The name is two lines at the tile's full width, so "The
+        Flamingos" is never "The Flamin..." on its own profile. */
+    bs.innerHTML=`${ne?`<div class="younext"><span class="ey">Next up</span><b>${esc(ne.b.name)}</b> ${EV_LABEL[ne.e.type].toLowerCase()} ${esc(dayPhrase(ne.e.at).toLowerCase())} at ${clock(ne.e.at)}</div>`:""}
+      <div class="ybtiles">
+        ${mine.map(b=>`<button data-bid="${b.id}" class="ybtile">
+          <div class="ybart">${bandArt(b)}</div>
+          <span>${esc(b.name)}</span></button>`).join("")}
       </div>`;
-    bs.addEventListener("click",e=>{
+    const go2=e=>{
       if(e.target.closest("[data-seeall]"))return openBandList();
       const t=e.target.closest("[data-bid]");
-      if(t)openBand(t.dataset.bid);else openBandList();
-    });
+      if(t)openBand(t.dataset.bid);
+    };
+    bs.addEventListener("click",go2);
+    y.lastChild.addEventListener("click",go2);
     y.appendChild(bs);
   }
-  const fs=el("div");fs.style.cssText="margin:12px 16px 0;padding:13px 15px;border:1px solid var(--line);border-radius:14px";
-  fs.innerHTML=`<div style="font-size:12.5px;font-weight:700;color:var(--mag-ink);margin-bottom:6px">YOUR SEARCH</div>
-    <div style="font-size:14px">${esc(filterSummary())}</div>
-    <div class="dimtext" style="font-size:12.5px;margin-top:5px">Measured from ${esc(myLoc().label)} · ${esc(LOC_LABEL[locSource()].toLowerCase())} · you play ${esc(myInstruments().join(", ")||"—")}</div>`;
-  const fb=el("button","btn ghost","Change who you see");fb.style.cssText="width:100%;margin-top:11px";
-  fb.onclick=()=>{go("disc");setTimeout(openFilters,120)};
-  fs.appendChild(fb);y.appendChild(fs);
-  const newPost=el("button","btn","Write a post");
-  newPost.style.cssText="width:calc(100% - 32px);margin:14px 16px 0";
-  newPost.onclick=()=>openComposer();
-  y.appendChild(newPost);
-
-  const btns=el("div");btns.style.cssText="display:flex;gap:9px;padding:10px 16px 4px";
-  /*  "Change photos" was a third route to the same picker and it is
-      gone. Your photo is changed by tapping it, or from inside Edit
-      profile — which is where somebody looking to change their name
-      and their picture in one go would look first. */
-  const e1=el("button","btn ghost","Edit profile");e1.style.flex="1";e1.onclick=openEdit;
-  const e2=el("button","btn ghost","Upload a track");e2.style.flex="1";e2.onclick=openUpload;
-  btns.append(e1);y.appendChild(btns);
-  const btns2=el("div");btns2.style.cssText="display:flex;gap:9px;padding:0 16px 4px";
-  btns2.append(e2);e2.style.flex="1";y.appendChild(btns2);
   const myPostList=S.posts.slice();
-  y.appendChild(el("div","sechead",`<h2>Your posts</h2><span class="more">${myPostList.length||"none yet"}</span>`));
+  const ph=el("div","sechead",`<h2>Your posts</h2><button class="more">New post</button>`);
+  ph.querySelector("button").onclick=()=>openComposer();
+  y.appendChild(ph);
   if(!myPostList.length){
     const e=el("div","empty",`<p style="font-size:13.5px">Nothing posted yet. Looking for a drummer, selling a pedal, announcing a show — it all goes here.</p>`);
     y.appendChild(e);
@@ -9641,7 +10020,9 @@ function renderYou(){
     y.appendChild(wrap);
   }
 
-  y.appendChild(el("div","sechead",`<h2>Your tracks</h2><span class="more">On Jammy Radio</span>`));
+  const th=el("div","sechead",`<h2>Your tracks</h2><button class="more">Upload a track</button>`);
+  th.querySelector("button").onclick=openUpload;
+  y.appendChild(th);
   const tl=el("div","tracklist");
   (me.tracks||[]).forEach((t,i)=>{
     /* trackUid, not "me:"+title — a real recording is identified by its id,
@@ -9660,7 +10041,19 @@ function renderYou(){
   });
   y.appendChild(tl);
   y.appendChild(el("div","sechead",`<h2>Settings</h2>`));
-  const set=el("div");set.style.padding="0 16px";
+  const set=el("div");set.style.padding="0 18px";
+  /*  Night or light, as two words you can see, not a moon icon that
+      means "the other one". */
+  const ap=el("div","crow setrow",`<div class="t"><b>Appearance</b><span>How Jammy looks on this phone</span></div>
+    <div class="vswitch" role="radiogroup" aria-label="Appearance">
+      <button data-th="dark" role="radio">Night</button><button data-th="light" role="radio">Light</button></div>`);
+  ap.style.cssText="padding-left:0;padding-right:0;cursor:default";
+  const nowTh=()=>document.documentElement.getAttribute("data-theme")||currentTheme();
+  const paintAp=()=>ap.querySelectorAll("[data-th]").forEach(b=>{const on=b.dataset.th===nowTh();
+    b.classList.toggle("on",on);b.setAttribute("aria-checked",on?"true":"false")});
+  ap.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{applyTheme(b.dataset.th);paintAp()});
+  paintAp();
+  set.appendChild(ap);
   const SETTINGS=[
    ["Push notifications",()=>S.account&&S.account.notifications?"On · messages, connections, band reminders":"Off · tap to turn on",
     ()=>{S.account=S.account||{};S.account.notifications=!S.account.notifications;save();
@@ -9724,11 +10117,10 @@ function renderYou(){
   /* Download my data. The privacy policy promises this in as many words:
      "See your data. Settings, then Account and safety, then Download my
      data." It did not exist. */
-  if(LIVE){
-    const dl=el("button","btn ghost","Download my data");dl.style.cssText="width:100%;margin:0 0 8px";
-    dl.onclick=()=>exportMyData(dl);
-    set.appendChild(dl);
-  }
+  /*  Download my data and Delete my account are in Account and
+      safety now, one tap in - where the privacy policy already says
+      they are, and away from the bottom of the page you scroll past
+      every day. */
 
   /* Deleting used to clear this phone and sign you out, leaving the
      account, the profile, the posts and the swipes exactly where they
@@ -9755,15 +10147,11 @@ function renderYou(){
       offered it. S.onboarded is true for both routes. */
   if(LIVE&&(S.onboarded||S.account)){
     const out=el("button","btn ghost","Sign out");
-    out.style.cssText="width:100%;margin:0 0 8px";
+    out.style.cssText="width:100%;margin:22px 0 8px";
     out.onclick=()=>confirmSignOut();
     set.appendChild(out);
   }
 
-  const reset=el("button","btn ghost",LIVE?"Delete my account":"Clear this device");
-  reset.style.cssText="width:100%;margin:0 0 8px;color:#E5285C";
-  reset.onclick=()=>LIVE?openDeleteAccount():clearThisDevice();
-  set.appendChild(reset);
   set.appendChild(el("p","dimtext",`Jammy is free, and it stays free. The plan is for sponsored posts from music brands and venues to pay for it — there are none yet.`)).style.fontSize="12.5px";
   /* The build stamp.
 
@@ -11346,8 +11734,8 @@ function openBandList(){
       host.appendChild(row);
     });
   };
-  section("ON JAMMY",onJammy);
-  section("LISTED ONLY — NOT ON JAMMY",listed);
+  section("On Jammy",onJammy);
+  section("Listed only, not on Jammy",listed);
   if(!mine.length)host.appendChild(el("div","empty",`<h3>No bands yet</h3><p>Bands appear here automatically when you join one. You can also add a band that isn't on Jammy.</p>`));
   const add=el("div");add.style.padding="16px";
   const ab=el("button","btn ghost","Add a band");ab.style.width="100%";ab.onclick=openAddBand;
@@ -11401,7 +11789,7 @@ function openBand(id){
       Not a button, then, unless it does something. */
   const canEdit=isBandMember(b);
   const avwrap=el("div","bavwrap",canEdit
-    ? `<button class="av bavbig" id="bv-av" aria-label="Change the band's picture">${bandAvatarHTML(b)}</button>`
+    ? `<span class="avpick"><button class="av bavbig" id="bv-av" aria-label="Change the band's picture">${bandAvatarHTML(b)}</button><span class="avbadge">${ICON_CAM}</span></span>`
     : `<div class="av bavbig" role="img" aria-label="${esc(b.name||"Band")}">${bandAvatarHTML(b)}</div>`);
   h.appendChild(avwrap);
   if(canEdit)avwrap.querySelector("#bv-av").onclick=()=>pickBandPhoto(b);
@@ -11470,7 +11858,19 @@ function openBand(id){
 
   const member=isBandMember(b);
   const evs=visibleEvents(b,member).filter(e=>new Date(e.at)>=Date.now()-86400000);
-  h.appendChild(el("div","sechead",`<h2>Schedule</h2><span class="more">${evs.length} upcoming</span>`));
+  /*  FIVE full-width buttons on a band page became section actions.
+
+      Stella: "a lot of buttons for what should be a relatively simple
+      site." A member scrolled past Add band photo, Remove band photo,
+      Add a practice or gig, Add a recording or clip, Open band chat
+      and Leave this band - six big outlined buttons between the
+      sections. Each "add" now sits at the head of the section it adds
+      to; the band picture changes by tapping it (as your own does);
+      the chat is the bubble at the top right; leaving is a quiet line
+      at the very bottom. */
+  const schedHead=el("div","sechead",`<h2>Schedule</h2>${member?`<button class="more" id="bv-addev">Add</button>`:`<span class="more">${evs.length} upcoming</span>`}`);
+  h.appendChild(schedHead);
+  if(member)schedHead.querySelector("#bv-addev").onclick=()=>openAddEvent(b.id);
   h.appendChild(el("div","privnote",member
     ? `${LOCK} Gigs are public. Practices, calls and private functions are visible only to the ${mem0+1} of you — and your notes, jobs and pay split never leave the band.`
     : `${GLOBE} You're not in this band, so you see their public gigs only.`));
@@ -11486,66 +11886,43 @@ function openBand(id){
     if(member)row.onclick=()=>openEventPrivacy(b.id,e);
     h.appendChild(row);
   });
-  if(member){
-    const ph=el("div");ph.style.padding="4px 16px 0";
-    /*  One band-photo button, going to the server.
-
-        This was a second, older path: a label with a hidden file
-        input that shrank the image and put it in S.bandPhotos —
-        this browser's local storage and nowhere else. That is
-        exactly what Stella saw. The logo appeared on the band page,
-        because that reads the local copy as a fallback, and the
-        band's chat icon stayed as initials, because Chats reads the
-        band from the SERVER, where nothing had ever been saved.
-
-        A plain button now, through pickBandPhoto(), which frames
-        the picture and uploads it — the same path as the band
-        avatar at the top of this page, so there is one answer to
-        "what is this band's picture" instead of two that disagree. */
-    const pb=el("button","btn ghost",
-      `${(b.avatar_path||(S.bandPhotos||{})[b.id])?"Change":"Add"} band photo`);
-    pb.style.cssText="width:100%";
-    pb.onclick=()=>pickBandPhoto(b);
-    ph.appendChild(pb);
-    /*  Removing has to clear the SERVER copy too.
-
-        It only deleted the local one, so on a band whose picture is
-        actually stored the photo would vanish for a moment and come
-        straight back on the next load — the same shape of bug as a
-        profile picture that "reverts to the default". */
-    if(b.avatar_path||(S.bandPhotos||{})[b.id]){
-      const rm=el("button","btn ghost","Remove band photo");rm.style.cssText="width:100%;margin-top:9px";
-      rm.onclick=async()=>{
-        const hadLocal=(S.bandPhotos||{})[b.id], hadPath=b.avatar_path;
-        delete (S.bandPhotos||{})[b.id];
-        b.avatar_path=null;
-        if(BANDBY[b.id])BANDBY[b.id].avatar_path=null;
-        save();openBand(b.id);renderChats();
-        if(LIVE&&hadPath){
-          const r=await DB.clearBandPhoto(b.id);
-          if(r&&r.error){
-            if(hadLocal)(S.bandPhotos||(S.bandPhotos={}))[b.id]=hadLocal;
-            b.avatar_path=hadPath;
-            if(BANDBY[b.id])BANDBY[b.id].avatar_path=hadPath;
-            save();openBand(b.id);renderChats();
-            return toast("Couldn't remove it — "+authMessage(r.error));
-          }
+  /*  (The band photo is changed by tapping the picture at the top -
+      pickBandPhoto(), which frames it and uploads it, the same as your
+      own picture. Taking it away is rare, so it is a quiet line at the
+      foot of the page beside Leave, not a big button mid-page.) */
+  let rmPhotoRow=null;
+  if(member&&(b.avatar_path||(S.bandPhotos||{})[b.id])){
+    const rmw=el("div","quietrow");
+    const rm=el("button","quiet","Remove band photo");
+    rm.onclick=async()=>{
+      const hadLocal=(S.bandPhotos||{})[b.id], hadPath=b.avatar_path;
+      delete (S.bandPhotos||{})[b.id];
+      b.avatar_path=null;
+      if(BANDBY[b.id])BANDBY[b.id].avatar_path=null;
+      save();openBand(b.id);renderChats();
+      if(LIVE&&hadPath){
+        const r=await DB.clearBandPhoto(b.id);
+        if(r&&r.error){
+          if(hadLocal)(S.bandPhotos||(S.bandPhotos={}))[b.id]=hadLocal;
+          b.avatar_path=hadPath;
+          if(BANDBY[b.id])BANDBY[b.id].avatar_path=hadPath;
+          save();openBand(b.id);renderChats();
+          return toast("Couldn't remove it \u2014 "+authMessage(r.error));
         }
-        toast("Removed");
-      };
-      ph.appendChild(rm);
-    }
-    h.appendChild(ph);
-    const addEv=el("div");addEv.style.padding="12px 16px 2px";
-    const aeb=el("button","btn ghost","Add a practice or gig");aeb.style.width="100%";
-    aeb.onclick=()=>openAddEvent(b.id);addEv.appendChild(aeb);h.appendChild(addEv);
+      }
+      toast("Removed");
+    };
+    rmw.appendChild(rm);
+    rmPhotoRow=rmw;
   }
 
   /* ---- recordings ---- */
   const trks=visibleMedia(bandTracks(b),member);
   const clips=visibleMedia(bandClips(b),member);
   if(trks.length||clips.length||member){
-    h.appendChild(el("div","sechead",`<h2>Recordings</h2><span class="more">${trks.length} ${trks.length===1?"track":"tracks"}</span>`));
+    const recHead=el("div","sechead",`<h2>Recordings</h2>${member?`<button class="more" id="bv-addmedia">Add</button>`:`<span class="more">${trks.length} ${trks.length===1?"track":"tracks"}</span>`}`);
+    h.appendChild(recHead);
+    if(member)recHead.querySelector("#bv-addmedia").onclick=()=>openAddMedia(b.id);
     if(!trks.length)h.appendChild(el("div","empty",`<p style="font-size:13.5px">${member?"Nothing uploaded yet. A rough phone recording counts.":"No public recordings."}</p>`));
     trks.forEach(t=>{
       const uid=b.id+":"+t.title;
@@ -11577,11 +11954,7 @@ function openBand(id){
       h.appendChild(strip);
     }else h.appendChild(el("div","empty",`<p style="font-size:13.5px">${member?"No clips yet. Phone video of a rehearsal is the most useful thing you can post.":"No public clips."}</p>`));
 
-    if(member){
-      const addM=el("div");addM.style.padding="10px 16px 2px";
-      const amb=el("button","btn ghost","Add a recording or clip");amb.style.width="100%";
-      amb.onclick=()=>openAddMedia(b.id);addM.appendChild(amb);h.appendChild(addM);
-    }
+
   }
 
   const mem=bandMembers(b);
@@ -11678,18 +12051,16 @@ function openBand(id){
     ib.onclick=()=>openBandInvite(b);
     foot.appendChild(ib);
   }
-  if(b.kind==="jammy"&&member){
-    const cb=el("button","btn ghost","Open band chat");cb.style.width="100%";
-    cb.onclick=()=>{$("#bandview").classList.remove("on");$("#bandlist").classList.remove("on");go("chats");openChat(b.id,true)};
-    foot.appendChild(cb);
-  }
+  /*  (Open band chat was here, and is the speech bubble at the top
+      right of this page - the same place every app puts it.) */
   if(member){
     /* This used to edit S.joined and nothing else. In LIVE that meant
        leaving a band changed what your own phone believed and never told
        the server: you stayed on the roster, stayed in the band chat, and
        could still read the rehearsal address. leaveBand() was sitting
        right here doing it properly and nothing called it. */
-    const lv=el("button","btn ghost","Leave this band");lv.style.cssText="width:100%;margin-top:9px";
+    if(rmPhotoRow)foot.appendChild(rmPhotoRow);
+    const lv=el("button","quiet danger","Leave this band");
     lv.onclick=async()=>{
       lv.disabled=true;lv.textContent="Leaving…";
       await leaveBand(b.id);
@@ -11978,9 +12349,12 @@ function openAccount(){
     <div class="inforow"><span>Location</span><span>${esc(myLoc().label)} · neighbourhood level</span></div>
     <div class="inforow"><span>Data stored</span><span>${LIVE?"On your device and on Jammy's server":"On this device only, in the demo"}</span></div>
     <p class="dimtext" style="font-size:12.5px;margin:14px 0 0;line-height:1.55">Jammy shows your approximate distance to other users, never your exact location. Rehearsal addresses are visible only to your bandmates.</p>
-    <button class="btn ghost" id="ac-export" style="width:100%;margin-top:14px">Download my data</button>`;
+    <button class="btn ghost" id="ac-export" style="width:100%;margin-top:16px">Download my data</button>
+    <button class="btn ghost" id="ac-delete" style="width:100%;margin-top:9px;color:var(--mag-ink)">${LIVE?"Delete my account":"Clear this device"}</button>`;
   $("#sheet").classList.add("on");
+  $("#ac-delete").onclick=()=>LIVE?openDeleteAccount():clearThisDevice();
   $("#ac-export").onclick=()=>{
+    if(LIVE)return exportMyData($("#ac-export"));
     try{
       const blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
       const u=URL.createObjectURL(blob),a2=document.createElement("a");
@@ -12015,7 +12389,7 @@ function openAddMedia(bandId){
         <option value="rehearsal">Rehearsal</option><option value="live">Live</option><option value="studio">Studio</option></select></div>
       <div class="field"><label>Length</label><input id="am-len" placeholder="2:14"></div>
     </div>
-    <div class="field"><label>File</label><input type="file" id="am-file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.mp4,.mov,.m4v"></div>
+    <div class="field"><label>File</label><label class="btn ghost" for="am-file" style="width:100%;margin:0;overflow:hidden"><span id="am-fname" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Choose a file</span><input type="file" id="am-file" class="vfile" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.mp4,.mov,.m4v"></label></div>
     <div class="field"><label>Who can see it</label>
       <div class="pickgrid" id="am-vis">
         <button class="pick on" data-v="members">Members only</button>
@@ -12026,6 +12400,9 @@ function openAddMedia(bandId){
   let vis="members";
   sb.querySelectorAll("#am-vis .pick").forEach(o=>o.onclick=()=>{vis=o.dataset.v;
     sb.querySelectorAll("#am-vis .pick").forEach(x=>x.classList.toggle("on",x.dataset.v===vis))});
+  /* the picked file's name replaces "Choose a file", so you can see it took */
+  $("#am-file").onchange=()=>{const f=($("#am-file").files||[])[0];
+    $("#am-fname").textContent=f?f.name:"Choose a file"};
   $("#am-media").onchange=()=>{
     const isTrack=$("#am-media").value==="track";
     $("#am-audio").style.display=isTrack?"":"none";
@@ -12477,7 +12854,8 @@ function openSearch(){
     kind=b.dataset.k;
     sb.querySelectorAll("#sfilters .pill").forEach(x=>x.classList.toggle("on",x.dataset.k===kind));run();
   });
-  run();setTimeout(()=>$("#sq").focus(),150);
+  /* the box may already be gone (another sheet opened inside 150ms) */
+  run();setTimeout(()=>{const q=$("#sq");if(q)q.focus()},150);
 }
 $("#b-search").onclick=openSearch;
 /*  Two modes, not three.
@@ -12510,11 +12888,10 @@ function applyTheme(v){
     ? '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>'
     : '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>';
 }
-$("#b-theme").onclick=()=>{
-  const next=currentTheme()==="dark"?"light":"dark";
-  applyTheme(next);
-  toast(next==="dark"?"Night":"Light");
-};
+/*  Night and light live in Settings now (You, then Appearance).
+    A switch you flip once does not need to sit in the top bar of
+    every screen beside search and notifications - that was one of
+    the "lot of buttons" Stella meant. */
 applyTheme(currentTheme());
 
 function paintMode(){

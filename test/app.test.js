@@ -3009,6 +3009,26 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
        "and what is posted is the photo with the framing baked in");
   }
 
+  console.log("\n44. THE STYLESHEET HOLDS TOGETHER");
+  {
+    /*  One stray closing brace - the leftover tail of a rule that was
+        deleted - silently threw away the rule after it, and the sign-in
+        buttons went out as bare text. Nothing errors when CSS breaks;
+        the browser just skips what it cannot read. So: braces balance,
+        and the rules the first screen depends on are really there. */
+    const src = fs.readFileSync(APP, "utf8");
+    const css = src.slice(src.indexOf("<style>") + 7, src.indexOf("</style>")).replace(/\/\*[\s\S]*?\*\//g, "");
+    const open = (css.match(/\{/g) || []).length, close = (css.match(/\}/g) || []).length;
+    ok(open === close, "every { in the stylesheet has its }", `${open} open, ${close} close`);
+    let depth = 0, worst = 0, at = -1;
+    for (let i = 0; i < css.length; i++) { if (css[i] === "{") depth++; else if (css[i] === "}") { depth--; if (depth < worst) { worst = depth; at = i } } }
+    ok(worst >= 0, "and none closes before it was opened",
+       at >= 0 ? "near: " + css.slice(Math.max(0, at - 80), at + 1).replace(/\s+/g, " ") : "");
+    for (const sel of [".authbtn", ".btn", ".post", ".sheetbody", "nav button"])
+      ok(new RegExp("(^|\\})\\s*" + sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\{", "m").test(css),
+         `the ${sel} rule is in the stylesheet`);
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();
