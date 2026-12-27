@@ -3626,169 +3626,225 @@ async function cardWave(card){
   return out;
 }
 
+/*  Somebody on the card. Accepts "Stella Saleh", or "Stella Saleh |
+    trumpet", or {name, role} - because the database stores a plain
+    text array and a bass player who is not on Jammy yet still
+    deserves their name on it. */
+function cardPerson(p){
+  if(p&&typeof p==="object")return {name:String(p.name||""),role:String(p.role||"")};
+  const t=String(p||"");
+  const i=t.indexOf("|");
+  return i<0 ? {name:t.trim(),role:""}
+             : {name:t.slice(0,i).trim(), role:t.slice(i+1).trim()};
+}
+function cardInitials(n){
+  const w=String(n||"").trim().split(/\s+/).filter(Boolean);
+  return ((w[0]||"")[0]||"").toUpperCase()+((w[1]||"")[0]||"").toUpperCase();
+}
+
 async function jamCardToCanvas(card,opts){
   opts=opts||{};
   const cv=document.createElement("canvas");
   cv.width=CARD_W; cv.height=CARD_H;
   const x=cv.getContext("2d");
-  const tint=JAMCARD_TINTS[card.tint]||JAMCARD_TINTS.none;
-  const strength=Math.min(100,Math.max(0,card.tintStrength??0))/100;
-  const CREAM="#F7F0E4", M=96;
+  const CREAM="#F7F0E4";
+  const M=104;
 
-  /*  THE PHOTO IS THE HERO.
+  /*  BACK TO THE ONE SHE LIKED.
 
-      The first version of this buried the picture under a colour
-      wash and pinned a small waveform and a wall of text along the
-      bottom. Stella's word for it was horrific, and she was right:
-      it read as a dark rectangle with a caption.
+      The canvas version before this tried to be Strava and lost what
+      made the first mockup work. Her words: "the new card does not
+      look as good as the first one... this one looks good and fresh."
 
-      A Strava card works because the photograph is left alone, the
-      numbers are large and airy and float over it, and one graphic -
-      the route line - says whose card it is at a glance. Jammy has
-      exactly that graphic and it is better, because it is the sound
-      of the thing that happened. So the waveform stops being a strip
-      and becomes the signature, glowing across the middle the way
-      that orange line crosses a hillside. */
+      What was good about it, item by item: a confident flat brand
+      gradient instead of a muddy photo; a small letterspaced eyebrow
+      carrying the day and the place; an enormous two-line title; the
+      facts as outlined pills rather than solid blocks; and - the part
+      no other app can copy - the people as real rows, each with a
+      face and the instrument they played, instead of names run
+      together in a sentence.
+
+      This draws exactly that, and lets a photograph sit behind it
+      when somebody has one. The gradient is the default because it
+      always looks composed, and a card nobody has a good photo for
+      should still be worth posting. */
+
+  const tint=JAMCARD_TINTS[card.tint]||JAMCARD_TINTS.fuchsia;
+  const grad=(c1,c2)=>{ const g=x.createLinearGradient(0,0,CARD_W*0.5,CARD_H);
+    g.addColorStop(0,c1); g.addColorStop(1,c2); return g };
 
   const img=await loadImg(card.photoUrl);
-  if(img){ drawCover(x,img,CARD_W,CARD_H) }
-  else{
-    const g=x.createLinearGradient(0,0,CARD_W,CARD_H);
-    g.addColorStop(0,"#C9174A"); g.addColorStop(.55,"#8E1340"); g.addColorStop(1,"#1A1012");
-    x.fillStyle=g; x.fillRect(0,0,CARD_W,CARD_H);
-  }
-
-  /*  The colour filter is off unless asked for now, and gentle when
-      it is. A filter should flatter the photograph, not replace it. */
-  if(img&&card.tint&&card.tint!=="none"&&strength>0){
-    const g=x.createLinearGradient(0,0,0,CARD_H);
-    g.addColorStop(0,tint.a); g.addColorStop(1,tint.b);
-    x.save(); x.globalCompositeOperation="color"; x.globalAlpha=strength*0.8;
-    x.fillStyle=g; x.fillRect(0,0,CARD_W,CARD_H); x.restore();
-  }
-
-  /*  Only as much shading as the words actually need. The old card
-      laid a heavy black sheet over the bottom 70% and lost the photo
-      exactly where it was most interesting. */
-  const bot=x.createLinearGradient(0,CARD_H*0.46,0,CARD_H);
-  bot.addColorStop(0,"rgba(14,7,10,0)");
-  bot.addColorStop(0.62,"rgba(14,7,10,0.52)");
-  bot.addColorStop(1,"rgba(14,7,10,0.86)");
-  x.fillStyle=bot; x.fillRect(0,CARD_H*0.46,CARD_W,CARD_H*0.54);
-  const top=x.createLinearGradient(0,0,0,CARD_H*0.17);
-  top.addColorStop(0,"rgba(14,7,10,0.42)"); top.addColorStop(1,"rgba(14,7,10,0)");
-  x.fillStyle=top; x.fillRect(0,0,CARD_W,CARD_H*0.17);
-
-  /* ---- the mark, small and out of the way ---- */
-  x.fillStyle=CREAM; x.textBaseline="alphabetic";
-  x.font="800 40px 'Bricolage Grotesque','Inter Tight',sans-serif";
-  x.globalAlpha=0.92; x.fillText("JAMMY",M,M+40); x.globalAlpha=1;
-
-  /* ---- THE SIGNATURE: a waveform that glows ---- */
-  const wave=await cardWave(card);
-  const wy=CARD_H*0.515, wh=300;
-  const bw=(CARD_W-M*2)/wave.length;
-  x.save();
-  x.shadowColor="rgba(201,23,74,0.85)";
-  x.shadowBlur=46;
-  wave.forEach((v,i)=>{
-    const h=Math.max(10,v*wh);
-    const bx=M+i*bw, by=wy-h/2;
-    const g=x.createLinearGradient(0,by,0,by+h);
-    g.addColorStop(0,"#F7F0E4"); g.addColorStop(.5,"#FFD9E4"); g.addColorStop(1,"#F7F0E4");
-    x.fillStyle=g;
-    x.globalAlpha=0.72+v*0.28;
-    const w=Math.max(4,bw*0.5), r=Math.min(w/2,6);
-    x.beginPath();
-    if(x.roundRect)x.roundRect(bx,by,w,h,r); else x.rect(bx,by,w,h);
-    x.fill();
-  });
-  x.restore();
-
-  /* ---- the title ---- */
-  let y=CARD_H-616;
-  x.fillStyle=CREAM;
-  x.font="800 104px 'Bricolage Grotesque','Inter Tight',sans-serif";
-  x.save(); x.shadowColor="rgba(0,0,0,.45)"; x.shadowBlur=24; x.shadowOffsetY=3;
-  x.fillText((card.title||"Untitled jam").slice(0,30),M,y);
-  x.restore();
-
-  /*  ---- the numbers, Strava-style ----
-      A small sparse label over a large value, in columns with room to
-      breathe. The old card crammed the same facts into little grey
-      pills, which reads as a form rather than a poster. */
-  y+=134;
-  const stats=[
-    ["PLAYED", fmtLen(card.lengthS)],
-    ["TEMPO",  card.bpm?card.bpm+" BPM":""],
-    ["KEY",    card.key||""]
-  ].filter(s=>s[1]);
-  if(stats.length){
-    const colw=(CARD_W-M*2)/stats.length;
-    stats.forEach((st,i)=>{
-      const cx=M+i*colw;
-      x.globalAlpha=0.68;
-      x.font="600 30px 'Inter Tight',-apple-system,system-ui,sans-serif";
-      x.letterSpacing="3px";
-      x.fillText(st[0],cx,y);
-      x.letterSpacing="0px";
-      x.globalAlpha=1;
-      /*  Shrink to fit rather than run into the next column. "B flat
-          minor" is nearly twice the width of "92 BPM", and at a fixed
-          size it crossed the edge of the card. */
-      let fs=70;
-      x.font="700 "+fs+"px 'Bricolage Grotesque','Inter Tight',sans-serif";
-      while(fs>38 && x.measureText(st[1]).width > colw-28){
-        fs-=4; x.font="700 "+fs+"px 'Bricolage Grotesque','Inter Tight',sans-serif";
-      }
-      x.save(); x.shadowColor="rgba(0,0,0,.4)"; x.shadowBlur=18;
-      x.fillText(st[1],cx,y+78); x.restore();
+  if(img){
+    drawCover(x,img,CARD_W,CARD_H);
+    /*  Enough of the brand over the photograph that the card still
+        reads as Jammy from across a room, and the words stay
+        readable over anything - a bright window, a white wall. */
+    x.save(); x.globalCompositeOperation="color"; x.globalAlpha=0.72;
+    x.fillStyle=grad(tint.a==="#1A1012"?"#C9174A":tint.a,
+                     tint.b==="#1A1012"?"#6E0F34":tint.b);
+    x.fillRect(0,0,CARD_W,CARD_H); x.restore();
+    x.save(); x.globalAlpha=0.46;
+    x.fillStyle=grad("#B01344","#4A0A24"); x.fillRect(0,0,CARD_W,CARD_H); x.restore();
+  }else{
+    x.fillStyle=grad(tint.a==="#1A1012"?"#C9174A":tint.a,
+                     tint.b==="#1A1012"?"#6E0F34":tint.b);
+    x.fillRect(0,0,CARD_W,CARD_H);
+    /*  With no photograph the top half is empty, so the waveform
+        fills it as texture rather than as a headline: present, and
+        quiet enough that the title still leads. */
+    const wave=await cardWave(card);
+    const wy=CARD_H*0.26, wh=250, bw=(CARD_W-M*2)/wave.length;
+    x.save(); x.globalAlpha=0.16; x.fillStyle=CREAM;
+    wave.forEach((v,i)=>{
+      const h=Math.max(8,v*wh), bx=M+i*bw, by=wy-h/2;
+      const w=Math.max(4,bw*0.46), r=Math.min(w/2,6);
+      x.beginPath();
+      if(x.roundRect)x.roundRect(bx,by,w,h,r); else x.rect(bx,by,w,h);
+      x.fill();
     });
-    y+=150;
+    x.restore();
   }
 
-  /*  ---- the people ----
-      The line no running app can write, and the reason the card is
-      worth making. It gets its own breathing room. */
-  const all=(card.people||[]).filter(Boolean);
-  if(all.length){
-    x.globalAlpha=0.68;
-    x.font="600 28px 'Inter Tight',-apple-system,system-ui,sans-serif";
-    x.letterSpacing="3px";
-    x.fillText("PLAYED WITH",M,y);
-    x.letterSpacing="0px";
-    x.globalAlpha=1;
-    x.font="500 46px 'Inter Tight',-apple-system,system-ui,sans-serif";
-    const line=all.length>3
-      ? all.slice(0,3).join("  ·  ")+"  +"+(all.length-3)
-      : all.join("  ·  ");
-    x.save(); x.shadowColor="rgba(0,0,0,.4)"; x.shadowBlur=16;
-    x.fillText(line,M,y+62); x.restore();
-    y+=112;
+  /*  A light wash at the foot, so the last rows hold up over a busy
+      photograph without blacking the picture out. */
+  const sc=x.createLinearGradient(0,CARD_H*0.55,0,CARD_H);
+  sc.addColorStop(0,"rgba(26,8,16,0)"); sc.addColorStop(1,"rgba(26,8,16,0.5)");
+  x.fillStyle=sc; x.fillRect(0,CARD_H*0.55,CARD_W,CARD_H*0.45);
+
+  x.textBaseline="alphabetic"; x.fillStyle=CREAM;
+
+  /* ---- the mark: ring and wordmark, letterspaced ---- */
+  const ringY=M+34, ringX=M+28;
+  x.save();
+  x.strokeStyle=CREAM; x.lineWidth=5; x.globalAlpha=0.95;
+  x.beginPath(); x.arc(ringX,ringY,26,0,Math.PI*2); x.stroke();
+  x.beginPath(); x.arc(ringX,ringY,9,0,Math.PI*2); x.fillStyle=CREAM; x.fill();
+  x.restore();
+  x.font="800 46px 'Bricolage Grotesque','Inter Tight',sans-serif";
+  x.letterSpacing="7px";
+  x.fillText("JAMMY",ringX+48,ringY+16);
+  x.letterSpacing="0px";
+
+  /*  Everything below is laid out from the BOTTOM upward, so the
+      blocks cannot drift into one another when a title wraps to two
+      lines or a fourth player is added. The previous card stacked
+      downward and collided with itself. */
+  const playR=62, footY=CARD_H-M-playR+28;
+
+  /* ---- footer: handle, note, and the play button ---- */
+  x.save();
+  x.globalAlpha=0.9; x.fillStyle=CREAM;
+  x.font="500 34px 'Inter Tight',-apple-system,system-ui,sans-serif";
+  x.fillText("jammy.social"+(card.handle?"/@"+card.handle:""),M,footY);
+  if(card.note){
+    /*  Wrapped to the gap between the handle and the play button,
+        and never past it. Drawn as one line it slid underneath the
+        button and the last word disappeared behind it. */
+    x.globalAlpha=0.72;
+    x.font="500 32px 'Inter Tight',-apple-system,system-ui,sans-serif";
+    const left=M+420, right=CARD_W-M-playR*2-28;
+    const max=Math.max(160,right-left);
+    const ws=String(card.note).split(/\s+/);
+    const ls=[]; let cu="";
+    ws.forEach(w=>{ const t=cu?cu+" "+w:w;
+      if(x.measureText(t).width>max&&cu){ls.push(cu);cu=w}else cu=t });
+    if(cu)ls.push(cu);
+    ls.slice(0,2).forEach((ln,i)=>x.fillText(ln,left,footY-(ls.length>1?20:0)+i*40));
+  }
+  x.restore();
+  /* the play button, because there is a recording behind this card */
+  x.save();
+  x.fillStyle=CREAM;
+  x.beginPath(); x.arc(CARD_W-M-playR+10,footY-18,playR,0,Math.PI*2); x.fill();
+  x.fillStyle="#1A1012";
+  const px=CARD_W-M-playR-4, py=footY-18;
+  x.beginPath(); x.moveTo(px,py-24); x.lineTo(px,py+24); x.lineTo(px+40,py); x.closePath(); x.fill();
+  x.restore();
+
+  /* ---- the divider ---- */
+  const divY=footY-playR-96;
+  x.save(); x.globalAlpha=0.3; x.strokeStyle=CREAM; x.lineWidth=3;
+  x.beginPath(); x.moveTo(M,divY); x.lineTo(CARD_W-M,divY); x.stroke(); x.restore();
+
+  /* ---- the people: a face, a name, and what they played ---- */
+  const people=(card.people||[]).map(cardPerson).filter(p=>p.name).slice(0,4);
+  const rowH=108;
+  let py2=divY-72-(people.length-1)*rowH;
+  people.forEach((p,i)=>{
+    const cy=py2+i*rowH, av=44;
+    const pal=PALETTES[hash(p.name)%PALETTES.length];
+    const g=x.createLinearGradient(M-av,cy-av,M+av,cy+av);
+    g.addColorStop(0,pal[0]); g.addColorStop(1,pal[1]);
+    x.save();
+    x.beginPath(); x.arc(M+av,cy-14,av,0,Math.PI*2); x.fillStyle=g; x.fill();
+    x.fillStyle=CREAM;
+    x.font="800 34px 'Bricolage Grotesque','Inter Tight',sans-serif";
+    const ini=cardInitials(p.name);
+    x.fillText(ini,M+av-x.measureText(ini).width/2,cy-2);
+    x.restore();
+
+    x.fillStyle=CREAM;
+    x.font="700 46px 'Inter Tight',-apple-system,system-ui,sans-serif";
+    x.fillText(p.name.slice(0,22),M+av*2+30,cy);
+
+    if(p.role){
+      x.save(); x.globalAlpha=0.72;
+      x.font="500 40px 'Inter Tight',-apple-system,system-ui,sans-serif";
+      const r=p.role.slice(0,16);
+      x.fillText(r,CARD_W-M-x.measureText(r).width,cy);
+      x.restore();
+    }
+  });
+
+  /* ---- the facts, as outlined pills ---- */
+  const chips=[fmtLen(card.lengthS),card.bpm?card.bpm+" BPM":"",card.key||""].filter(Boolean);
+  let chipY=py2-96;
+  if(chips.length){
+    x.font="600 40px 'Inter Tight',-apple-system,system-ui,sans-serif";
+    let cx=M;
+    chips.forEach(c=>{
+      const w=x.measureText(c).width+56, h=84;
+      x.save();
+      x.globalAlpha=0.16; x.fillStyle=CREAM;
+      x.beginPath();
+      if(x.roundRect)x.roundRect(cx,chipY-h+26,w,h,h/2); else x.rect(cx,chipY-h+26,w,h);
+      x.fill();
+      x.globalAlpha=0.55; x.strokeStyle=CREAM; x.lineWidth=2.5; x.stroke();
+      x.restore();
+      x.fillStyle=CREAM;
+      x.fillText(c,cx+28,chipY);
+      cx+=w+20;
+    });
   }
 
-  /* ---- where and when, quietly ---- */
+  /* ---- the title, wrapping upward from the pills ---- */
+  const titleBottom=chipY-(chips.length?118:40);
+  x.font="800 112px 'Bricolage Grotesque','Inter Tight',sans-serif";
+  const words=String(card.title||"Untitled jam").split(/\s+/);
+  const lines=[]; let cur="";
+  words.forEach(w=>{
+    const t=cur?cur+" "+w:w;
+    if(x.measureText(t).width>CARD_W-M*2&&cur){lines.push(cur);cur=w}else cur=t;
+  });
+  if(cur)lines.push(cur);
+  const use=lines.slice(0,2);
+  use.forEach((ln,i)=>{
+    x.fillText(ln,M,titleBottom-(use.length-1-i)*118);
+  });
+
+  /* ---- the eyebrow, above the title ---- */
   const when=card.playedOn
-    ? new Date(card.playedOn+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"long"})
+    ? new Date(card.playedOn+"T12:00:00")
+        .toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"}).toUpperCase()
     : "";
-  /*  The last two lines are pinned to the bottom of the card, not
-      stacked after whatever came before. Letting them follow the
-      flow put the place and the handle on the same baseline, running
-      into each other - which is exactly the kind of collision that
-      only shows up when you look at the thing. */
-  const foot=[card.place,when].filter(Boolean).join("  ·  ");
-  if(foot){
-    x.globalAlpha=0.62;
-    x.font="500 36px 'Inter Tight',-apple-system,system-ui,sans-serif";
-    x.fillText(foot.slice(0,48),M,CARD_H-172);
-    x.globalAlpha=1;
+  const eyebrow=[when,(card.place||"").toUpperCase()].filter(Boolean).join(" · ");
+  if(eyebrow){
+    x.save(); x.globalAlpha=0.82;
+    x.font="600 34px 'Inter Tight',-apple-system,system-ui,sans-serif";
+    x.letterSpacing="5px";
+    x.fillText(eyebrow.slice(0,44),M,titleBottom-(use.length-1)*118-118);
+    x.letterSpacing="0px"; x.restore();
   }
-
-  x.globalAlpha=0.58;
-  x.font="600 32px 'Inter Tight',-apple-system,system-ui,sans-serif";
-  const h="jammy.social"+(card.handle?"/@"+card.handle:"");
-  x.fillText(h,M,CARD_H-84);
-  x.globalAlpha=1;
 
   return cv;
 }
