@@ -1121,24 +1121,6 @@ button.bavbig,button.avbig{cursor:pointer}
 .splash p{color:var(--dim);font-size:16.5px;max-width:28ch;margin:8px 0 0}
 .splash .free{margin-top:18px;font-size:13px;font-weight:600;color:var(--mag);border:1px solid rgba(229,40,92,.4);
   padding:7px 16px;border-radius:999px}
-/*  GOOGLE'S BUTTON, CROPPED TO FIT.
-
-    The previous build drew Jammy's own button and laid Google's real
-    one invisibly on top. It looked perfect and it did not work:
-    Google's script refuses to act when its button is not genuinely
-    visible, so the click went nowhere and produced no error and no
-    network request. Sign-in was dead for an hour and looked fine.
-    Never hide this button.
-
-    What actually offends the eye is a white hairline Google draws at
-    the very edge of its iframe, plus square corners. Both sit in the
-    outermost few pixels, and the iframe is wider than the slot we
-    give it anyway. So: a container at the real width with
-    overflow:hidden and Jammy's own radius, and the iframe nudged up
-    and left so the frame is cropped away rather than hidden.
-
-    Everything that matters stays visible and clickable. */
-.gsibtn{display:block;width:100%;margin:0 auto 9px;overflow:hidden;
   border-radius:14px;line-height:0;min-height:40px}
 .authbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px;border-radius:14px;
   background:var(--surface);border:1px solid var(--line);font-size:15px;font-weight:600;margin-bottom:9px}
@@ -2236,7 +2218,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-26g";
+const BUILD="2026-12-27a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3557,6 +3539,246 @@ async function loadFree(){
     id:x.id, display_name:x.name, handle:x.handle, city:x.city,
     photo_path:x.photo_path, instruments:x.instruments, genres:[] })));
   renderStories();
+}
+
+/* ============================================================
+   JAM CARDS — drawing the thing people post somewhere else
+
+   Stella: "The background of the share card is a photo that they
+   upload... filter it colour wise to that deep fuchsia or tangerine
+   or plum... then you upload the audio track from playing together,
+   the song, the key, the length, the people, the location."
+
+   Drawn on a canvas rather than built out of HTML, because the
+   whole point is to leave Jammy: a canvas becomes a PNG, and a PNG
+   goes to the camera roll, to Messages, to Instagram. An HTML card
+   can only be screenshotted, and a screenshot carries the phone's
+   status bar and whatever the browser felt like showing.
+
+   1080x1920 is Instagram's story size. Everything below is written
+   in those pixels and scaled at the end, so the same code draws the
+   preview on screen and the file that gets shared.
+   ============================================================ */
+const CARD_W=1080, CARD_H=1920;
+
+const JAMCARD_TINTS={
+  none:      {label:"None",      a:"#1A1012", b:"#1A1012"},
+  fuchsia:   {label:"Fuchsia",   a:"#C9174A", b:"#6E0F34"},
+  tangerine: {label:"Tangerine", a:"#E0622C", b:"#B33A12"},
+  plum:      {label:"Plum",      a:"#6E0F34", b:"#2A0714"}
+};
+
+function loadImg(src){
+  return new Promise(res=>{
+    if(!src)return res(null);
+    const i=new Image();
+    i.crossOrigin="anonymous";
+    i.onload=()=>res(i); i.onerror=()=>res(null);
+    i.src=src;
+  });
+}
+
+/*  Cover-fit, the same rule CSS background-size:cover uses: fill the
+    frame and crop the overflow, never squash the picture. Somebody's
+    photo of their drummer stretched sideways is worse than no photo. */
+function drawCover(x,img,w,h){
+  const r=Math.max(w/img.width,h/img.height);
+  const dw=img.width*r, dh=img.height*r;
+  x.drawImage(img,(w-dw)/2,(h-dh)/2,dw,dh);
+}
+
+function fmtLen(sec){
+  if(!sec&&sec!==0)return "";
+  const m=Math.floor(sec/60), s=Math.round(sec%60);
+  return m>=60 ? Math.floor(m/60)+"h "+(m%60)+"m" : m+":"+String(s).padStart(2,"0");
+}
+
+/*  The waveform is Jammy's trace, the way a route map is Strava's.
+    Drawn from the real audio when it can be decoded, and from the
+    card's own id when it cannot, so a card without a readable file
+    still looks like a Jammy card rather than a blank strip. */
+async function cardWave(card){
+  const bars=64;
+  if(card.audioUrl&&window.AudioContext){
+    try{
+      const r=await fetch(card.audioUrl);
+      const buf=await r.arrayBuffer();
+      const ac=new (window.AudioContext||window.webkitAudioContext)();
+      const dec=await ac.decodeAudioData(buf);
+      const ch=dec.getChannelData(0), step=Math.floor(ch.length/bars)||1;
+      const out=[];
+      for(let i=0;i<bars;i++){
+        let peak=0;
+        for(let j=0;j<step;j+=8){ const v=Math.abs(ch[i*step+j]||0); if(v>peak)peak=v }
+        out.push(Math.min(1,peak*1.6));
+      }
+      try{ ac.close() }catch(e){}
+      const top=Math.max(...out)||1;
+      return out.map(v=>Math.max(0.08,v/top));
+    }catch(e){ /* fall through to the drawn-from-id version */ }
+  }
+  let seed=hash(String(card.id||card.title||"jammy"));
+  const out=[];
+  for(let i=0;i<bars;i++){
+    seed=(seed*1103515245+12345)&0x7fffffff;
+    out.push(0.15+((seed>>8)%80)/100);
+  }
+  return out;
+}
+
+async function jamCardToCanvas(card,opts){
+  opts=opts||{};
+  const cv=document.createElement("canvas");
+  cv.width=CARD_W; cv.height=CARD_H;
+  const x=cv.getContext("2d");
+  const tint=JAMCARD_TINTS[card.tint]||JAMCARD_TINTS.none;
+  const strength=Math.min(100,Math.max(0,card.tintStrength??45))/100;
+
+  /* 1. the photo, or the brand gradient when there isn't one */
+  const img=await loadImg(card.photoUrl);
+  if(img){ drawCover(x,img,CARD_W,CARD_H) }
+  else{
+    const g=x.createLinearGradient(0,0,CARD_W,CARD_H);
+    g.addColorStop(0,tint.a==="#1A1012"?"#C9174A":tint.a);
+    g.addColorStop(1,tint.b==="#1A1012"?"#6E0F34":tint.b);
+    x.fillStyle=g; x.fillRect(0,0,CARD_W,CARD_H);
+  }
+
+  /* 2. the colour wash. Multiply keeps the photo's own shadows
+        instead of painting a flat sheet over it, which is the
+        difference between a filter and a tarpaulin. */
+  if(card.tint&&card.tint!=="none"&&img){
+    const g=x.createLinearGradient(0,0,0,CARD_H);
+    g.addColorStop(0,tint.a); g.addColorStop(1,tint.b);
+
+    /*  "color" is what a colour filter actually is: it takes the hue
+        and saturation from the fill and keeps the photograph's own
+        light and shade. Multiply was the first attempt and it was
+        wrong twice over - at full strength it buried the photo
+        entirely, and when turned down it read as sepia rather than
+        as fuchsia, because multiplying a warm photo by dark red just
+        makes brown. This keeps every face and every shadow in the
+        picture and still says, unmistakably, Jammy. */
+    x.save();
+    x.globalCompositeOperation="color";
+    x.globalAlpha=strength;
+    x.fillStyle=g; x.fillRect(0,0,CARD_W,CARD_H);
+    x.restore();
+
+    /* and a little depth underneath it, so it does not look flat */
+    x.save();
+    x.globalCompositeOperation="multiply";
+    x.globalAlpha=strength*0.28;
+    x.fillStyle=g; x.fillRect(0,0,CARD_W,CARD_H);
+    x.restore();
+  }
+
+  /* 3. a scrim, so the words are readable over any photo at all.
+        Without this a bright picture eats white text and the card
+        is unusable exactly when the photo is good. */
+  const sc=x.createLinearGradient(0,CARD_H*0.30,0,CARD_H);
+  sc.addColorStop(0,"rgba(16,8,11,0)");
+  sc.addColorStop(0.55,"rgba(16,8,11,0.55)");
+  sc.addColorStop(1,"rgba(16,8,11,0.92)");
+  x.fillStyle=sc; x.fillRect(0,CARD_H*0.30,CARD_W,CARD_H*0.70);
+  const top=x.createLinearGradient(0,0,0,CARD_H*0.22);
+  top.addColorStop(0,"rgba(16,8,11,0.55)"); top.addColorStop(1,"rgba(16,8,11,0)");
+  x.fillStyle=top; x.fillRect(0,0,CARD_W,CARD_H*0.22);
+
+  const CREAM="#F7F0E4", M=84;
+
+  /* 4. the mark */
+  x.fillStyle=CREAM;
+  x.font="800 46px 'Bricolage Grotesque','Inter Tight',sans-serif";
+  x.textBaseline="alphabetic";
+  x.fillText("JAMMY",M,M+46);
+  x.globalAlpha=0.75;
+  x.font="500 34px 'Inter Tight',-apple-system,system-ui,sans-serif";
+  const when=card.playedOn?new Date(card.playedOn+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"}):"";
+  if(when)x.fillText(when,M,M+96);
+  x.globalAlpha=1;
+
+  /* 5. the waveform, sitting above the words */
+  const wave=await cardWave(card);
+  const wy=CARD_H-690, wh=150, bw=(CARD_W-M*2)/wave.length;
+  x.save();
+  x.fillStyle=CREAM;
+  wave.forEach((v,i)=>{
+    const h=Math.max(5,v*wh);
+    x.globalAlpha=0.55+v*0.45;
+    const bx=M+i*bw;
+    const r=Math.min(bw*0.3,5);
+    const by=wy+(wh-h)/2;
+    x.beginPath();
+    if(x.roundRect)x.roundRect(bx,by,Math.max(3,bw*0.55),h,r);
+    else x.rect(bx,by,Math.max(3,bw*0.55),h);
+    x.fill();
+  });
+  x.restore();
+
+  /* 6. the facts */
+  let y=CARD_H-470;
+  x.fillStyle=CREAM;
+  x.font="800 92px 'Bricolage Grotesque','Inter Tight',sans-serif";
+  const title=(card.title||"Untitled jam").slice(0,40);
+  x.fillText(title,M,y);
+
+  y+=70;
+  const chips=[fmtLen(card.lengthS),card.bpm?card.bpm+" BPM":"",card.key||""].filter(Boolean);
+  if(chips.length){
+    x.font="600 38px 'Inter Tight',-apple-system,system-ui,sans-serif";
+    let cx=M;
+    chips.forEach(c=>{
+      const w=x.measureText(c).width+46;
+      x.globalAlpha=0.18; x.fillStyle=CREAM;
+      x.beginPath();
+      if(x.roundRect)x.roundRect(cx,y-6,w,60,30); else x.rect(cx,y-6,w,60);
+      x.fill();
+      x.globalAlpha=1; x.fillStyle=CREAM;
+      x.fillText(c,cx+23,y+36);
+      cx+=w+16;
+    });
+    y+=96;
+  }
+
+  /*  The people. This is the line no running app and no study app
+      can write, and the reason a jam card is worth making at all. */
+  const people=(card.people||[]).slice(0,4);
+  if(people.length){
+    x.font="500 40px 'Inter Tight',-apple-system,system-ui,sans-serif";
+    x.globalAlpha=0.92;
+    /*  Three names fit. Four or more get three names and a count -
+        but only when the count is real, or a card with exactly three
+        people proudly announces "+0". */
+    const all=card.people||[];
+    const line=all.length>3
+      ? all.slice(0,3).join("   ·   ")+"   +"+(all.length-3)
+      : all.join("   ·   ");
+    x.fillText(line,M,y+8);
+    x.globalAlpha=1;
+    y+=66;
+  }
+  if(card.place){
+    x.font="500 36px 'Inter Tight',-apple-system,system-ui,sans-serif";
+    x.globalAlpha=0.7;
+    x.fillText(String(card.place).slice(0,44),M,y+6);
+    x.globalAlpha=1;
+  }
+
+  /* 7. where to find them, which is what makes it a poster */
+  x.font="600 34px 'Inter Tight',-apple-system,system-ui,sans-serif";
+  x.globalAlpha=0.65;
+  x.fillText("jammy.social"+(card.handle?"/@"+card.handle:""),M,CARD_H-M);
+  x.globalAlpha=1;
+
+  return cv;
+}
+
+function canvasBlob(cv,type,q){
+  return new Promise(res=>{
+    if(cv.toBlob)cv.toBlob(b=>res(b),type||"image/png",q);
+    else res(null);
+  });
 }
 
 function renderStories(){
@@ -10552,11 +10774,6 @@ function renderStep(){
       <p class="sub">New here, or coming back — it's the same button. We'll send a 6-digit code to check it's you. If you've used Jammy before, this takes you straight back to your account.</p>
       ${ways.map((m,i)=>`<button class="authbtn${i===0?" primary":""}" data-m="${m}">${AUTHBTN[m]}</button>`).join("")}`;
     foot.innerHTML=`<p class="fine">Jammy is 18+. We ask for your date of birth next and never show it to anyone.</p>`;
-    /*  Swap in Google's own button where it can be had. Deliberately
-        not awaited: the sign-in screen must be usable the instant it
-        draws, whatever Google's script is doing. */
-    mountGoogleButton(body);
-
     body.querySelectorAll("[data-m]").forEach(b=>b.onclick=async()=>{
       const m=b.dataset.m;
       obDraft.method=m;
@@ -10573,6 +10790,7 @@ function renderStep(){
          to announce, because nothing has happened yet. */
       if(m==="google"||m==="apple"){
         b.disabled=true;
+        if(m==="google")googleLeaving();
         const r=m==="google"?await JammyAPI.auth.googleOAuth()
                             :await JammyAPI.auth.appleOAuth();
         b.disabled=false;
@@ -10965,131 +11183,54 @@ async function waitForSession(ms){
 }
 
 /*  And say so when it did not work, instead of looping. */
-/*  GOOGLE'S OWN BUTTON, WHICH NEEDS NO SECRET.
+/*  SIGNING IN WITH GOOGLE, THE ORDINARY WAY.
 
-    The redirect route has to leave the page, come back to an exact
-    address, and let Supabase trade a code with Google using the
-    client secret. Four moving parts, all configured by hand, all
-    able to fail without saying anything. Stella's has been failing
-    for a week and from here I cannot see which part.
+    Jammy used to load Google's own script and let Google draw this
+    button. That bought one thing - a route that needs no client
+    secret - and cost a great deal: Google decides how it looks, and
+    on a dark screen beside Jammy's own buttons it read as something
+    pasted in from another website. Worse, when somebody is signed
+    into exactly one Google account, Google quietly replaces it with
+    "Continue as <name>" and a photo, which auto-picks that account.
+    That is how Stella ended up signed in as a test persona without
+    being asked.
 
-    This route has one moving part. Google draws its own button,
-    signs a token in the page, and Supabase checks that signature
-    against the Client ID. Nothing leaves the page.
+    So the button is Jammy's own now, in Jammy's shape, and pressing
+    it goes to Google the ordinary way: leave the page, choose an
+    account, come back. It is what nearly every app does, it gives a
+    real account chooser rather than a silent auto-pick, and all of
+    the styling is ours.
 
-    It is strictly additive: with no Client ID configured, or if
-    Google's script will not load, the old button is left exactly
-    where it was. A route meant to rescue a broken one must never
-    be able to break the thing it is rescuing. */
-function googleClientId(){
-  try{ return (window.JAMMY_CONFIG||{}).googleClientId||"" }catch(e){ return "" }
+    The one thing this route can do that nothing else can is fail
+    silently - Supabase returns you to the Site URL with no error
+    when something is misconfigured, and you simply arrive back where
+    you started. That is the loop that cost a month, so leaving is
+    written down and the arrival is checked. See googleLeaving and
+    googleReturned. */
+const GOOGLE_TRIP="jammy:gtrip";
+
+function googleLeaving(){
+  try{ sessionStorage.setItem(GOOGLE_TRIP, String(Date.now())) }catch(e){}
 }
 
-const GOOGLE_MARK='<svg aria-hidden="true" viewBox="0 0 24 24">'
-  +'<path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4z"/>'
-  +'<path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/>'
-  +'<path fill="#FBBC05" d="M6.4 14a6 6 0 0 1 0-3.8V7.6H3.1a10 10 0 0 0 0 8.8L6.4 14z"/>'
-  +'<path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.1 7.6l3.3 2.6C7.2 7.8 9.4 5.9 12 5.9z"/></svg>';
-
-let GSI_LOAD=null, GSI_WATCH=null;
-function loadGSI(){
-  if(window.google&&google.accounts&&google.accounts.id)return Promise.resolve(true);
-  if(GSI_LOAD)return GSI_LOAD;
-  GSI_LOAD=new Promise(done=>{
-    let settled=false;
-    const finish=()=>{ if(settled)return; settled=true;
-      done(!!(window.google&&google.accounts&&google.accounts.id)) };
-    const sc=document.createElement("script");
-    sc.src="https://accounts.google.com/gsi/client"; sc.async=true;
-    sc.onload=finish; sc.onerror=finish;
-    document.head.appendChild(sc);
-    /*  A blocked or slow script must not leave the sign-in screen
-        waiting forever with no way in. */
-    setTimeout(finish,8000);
-  });
-  return GSI_LOAD;
-}
-
-async function mountGoogleButton(root){
-  const cid=googleClientId();
-  if(!cid||!LIVE)return;
-  const old=root.querySelector('[data-m="google"]');
-  if(!old)return;
-  if(!await loadGSI())return;             /* leave the old button alone */
-  const host=document.createElement("div");
-  host.className="gsibtn";
-  try{
-    google.accounts.id.initialize({
-      client_id:cid,
-      callback:async(resp)=>{
-        clearTimeout(GSI_WATCH);
-        if(!resp||!resp.credential)return;
-        const r=await JammyAPI.auth.googleIdToken(resp.credential);
-        if(r&&r.error){ showAuthProblem(authMessage(r.error)); return }
-        toast("Signed in");
-        adoptSession();
-      }
-    });
-    old.replaceWith(host);
-    /*  Google draws this button itself, so the only way to stop it
-        looking bolted on is to hand it the right numbers.
-
-        Width is measured from the slot it now occupies rather than
-        fixed at 300, so it lines up with the email button above it
-        at every screen size. 400 is Google's own maximum.
-
-        Theme follows Jammy's. A white button on the dark app was the
-        single most jarring thing about that screen, and the app
-        already records which theme it is in on the root element. */
-    /*  Width from the slot, so it matches the email button at any
-        size. Theme follows Jammy's, read off the root element the
-        app already sets. */
-    const slot=Math.max(200,Math.min(400,
-      Math.round(host.getBoundingClientRect().width||300)));
-    const light=document.documentElement.getAttribute("data-theme")==="light";
-    google.accounts.id.renderButton(host,{
-      theme: light?"outline":"filled_black",
-      size:"large", shape:"rectangular",
-      text:"continue_with", logo_alignment:"left", width:slot,
-      /*  A SILENT DEAD END IS THE WORST OUTCOME HERE.
-
-          Everything about this handshake happens inside Google's
-          iframe and its pop-up, where Jammy can see nothing. When it
-          fails - pop-up blocked, window closed, Google refusing for
-          its own reasons - absolutely nothing happens: no error, no
-          change on screen, no way for the person to know whether to
-          wait or try again. That is precisely what the month-long
-          loop felt like, and today it happened again for an hour
-          without anyone noticing.
-
-          So: Google tells us when the button was clicked, and if no
-          credential has arrived a few seconds later, say so and
-          offer the door that works. Being wrong here costs a
-          dismissable sheet. Being silent costs the person. */
-      click_listener:function(){
-        clearTimeout(GSI_WATCH);
-        GSI_WATCH=setTimeout(function(){
-          showAuthProblem("Google didn't finish signing you in. "+
-            "That usually means the Google window was blocked or closed.");
-        },9000);
-      }});
-
-    /*  Crop the hairline once Google has drawn. The iframe comes back
-        about 20px wider than asked for, so pulling it left by half
-        that centres it, and trimming two pixels top and bottom takes
-        the frame with it. Measured, not assumed: if Google changes
-        these numbers the maths still holds, and if anything is
-        missing the button is simply left alone and still works. */
-    setTimeout(function(){
-      const ifr=host.querySelector("iframe");
-      if(!ifr)return;
-      const w=Math.round(ifr.getBoundingClientRect().width);
-      const h=Math.round(ifr.getBoundingClientRect().height);
-      if(w>slot) ifr.style.marginLeft=Math.round((slot-w)/2)+"px";
-      if(h>24){ ifr.style.marginTop="-2px"; host.style.height=(h-4)+"px" }
-      ifr.style.display="block";
-    },400);
-  }catch(e){ /* anything at all goes wrong: the old button is still there */ }
+/*  Called once on boot. If we left for Google in the last few minutes
+    and are back with no session and no error to show, then Supabase
+    sent us somewhere without signing anybody in and said nothing
+    about it. Say it out loud and offer the route that works, rather
+    than dropping the person at Get started to wonder what they did
+    wrong. */
+async function googleReturned(){
+  let left=0;
+  try{ left=+sessionStorage.getItem(GOOGLE_TRIP)||0 }catch(e){}
+  if(!left)return;
+  try{ sessionStorage.removeItem(GOOGLE_TRIP) }catch(e){}
+  if(Date.now()-left>5*60*1000)return;        /* an old trip, not this one */
+  if(AUTH_RETURN.error||AUTH_RETURN.pending)return;  /* already handled */
+  const live=await waitForSession(4000);
+  if(live)return;
+  showAuthProblem("Google sent you back without signing you in, and "+
+    "didn't say why. That usually means something in the Google setup "+
+    "doesn't match.");
 }
 
 function showAuthProblem(text){
@@ -11270,6 +11411,11 @@ if(LIVE&&AUTH_RETURN.error){
   else if(S.firstRun){S.firstRun=false;save();setTimeout(()=>toast("Swipe in Discover, play anything, the chart moves"),900)}
   /* then let the server have the final say on whether we're signed in */
   if(LIVE)resumeSession();
+  /*  And if we just came back from Google with nothing to show for it,
+      say so. Supabase returns you to the Site URL without an error
+      when something in the Google setup is wrong, so this is the only
+      place that silence can be turned into a sentence. */
+  if(LIVE)googleReturned();
 }
 
 /*  And find out whether this copy of the app is the current one.

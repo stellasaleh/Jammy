@@ -2815,112 +2815,61 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
        "pressing Connect on a card we have no profile for still asks them");
   }
 
-  console.log("\n41. GOOGLE'S OWN BUTTON never costs us the old one");
+  console.log("\n41. GOOGLE SIGN-IN is Jammy's own button, and cannot fail in silence");
   {
-    /*  This route exists to rescue a Google sign-in that has been
-        broken for a week. The one thing it must never do is break
-        the screen it came to rescue. Google's script is a third
-        party: it can be blocked, slow, or simply absent, and when
-        it is, the person must still find a way in.
+    /*  Jammy used to load Google's script and let Google draw this
+        button. It bought a route needing no client secret and cost
+        far more: Google decided how it looked, and when exactly one
+        Google account was signed in it quietly became "Continue as
+        <name>" with a photo, auto-picking that account. Stella spent
+        an afternoon signed in as a test persona without being asked,
+        and could not see the ad desk because of it.
 
-        So the property under test is not "the new button works".
-        It is "the old button is still there when the new one
-        cannot be". */
-    /*  Google has to be switched on at the server for the button to
-        be drawn at all, which is the state Stella is actually in. */
+        Now it is an ordinary button that leaves for Google and comes
+        back. The thing to guard is the failure: Supabase returns you
+        to the Site URL with NO error when the setup is wrong, so you
+        simply arrive back where you started. That silence is the loop
+        that cost a month. */
     const { w, errors } = await boot(true,
       { providers:{ google:true, apple:false, email:true, phone:true } });
-    click(w, "#ob-next"); await wait(20);
-    const mount = w.__peek("mountGoogleButton");
-    const body = w.document.querySelector("#ob-body");
+    click(w, "#ob-next"); await wait(30);
 
-    // (a) nothing configured: the screen must be exactly as it was
-    w.JAMMY_CONFIG = {};
-    await mount(body); await wait(20);
-    ok(!!body.querySelector('[data-m="google"]'),
-       "with no Client ID set, the ordinary Google button is untouched");
+    const btn = w.document.querySelector('[data-m="google"]');
+    ok(!!btn, "the Google button is Jammy's own element, not Google's iframe",
+       "no [data-m=google] button on the sign-in screen");
 
-    // (b) configured, but Google's script is hostile
-    w.JAMMY_CONFIG = { googleClientId: "123.apps.googleusercontent.com" };
-    w.google = { accounts: { id: { initialize(){ throw new Error("blocked") },
-                                   renderButton(){} } } };
-    await mount(body); await wait(20);
-    ok(!!body.querySelector('[data-m="google"]'),
-       "when Google's script throws, the ordinary button is STILL there",
-       "the rescue route removed the only working Google button");
+    const src = fs.readFileSync(APP, "utf8");
+    ok(!/accounts\.google\.com\/gsi\/client/.test(src),
+       "and Google's own script is no longer loaded at all",
+       "the rendered-button script is back, and with it Google's styling "+
+       "and its silent account auto-pick");
 
-    // (c) and when Google does behave, the token reaches Supabase
-    let got=null, cb=null;
-    let opts=null;
-    w.google = { accounts: { id: {
-      initialize(o){ cb=o.callback },
-      renderButton(el,o){ opts=o; el.textContent="Continue with Google" } } } };
-    await mount(body); await wait(20);
-    ok(!body.querySelector('[data-m="google"]') && !!body.querySelector(".gsibtn"),
-       "when Google loads, its own button takes the place of ours");
-    w.JammyAPI.auth.googleIdToken = async (t) => { got=t; return { data:{}, error:null } };
-    /*  Guarded: when an earlier assertion here fails, this used to
-        throw and take the whole run down with it, hiding every test
-        after it. A failing test must report and move on. */
-    if (typeof cb === "function") { await cb({ credential: "signed.token.here" }); await wait(30); }
-    ok(got === "signed.token.here",
-       "and the signed token goes straight to Supabase, with no secret in the loop",
-       "got " + JSON.stringify(got));
+    /*  Leaving must be written down, or the return cannot be judged. */
+    const trip = w.__peek("googleLeaving");
+    const ret  = w.__peek("googleReturned");
+    ok(typeof trip === "function" && typeof ret === "function",
+       "leaving for Google is recorded, and the return is checked");
 
-    ok(errors.length === 0, "and none of it throws",
-       errors.join(" | "));
+    trip();
+    let stamped = null;
+    try { stamped = w.sessionStorage.getItem("jammy:gtrip") } catch(e) {}
+    ok(!!stamped, "pressing it records the trip",
+       "without this, a silent return is indistinguishable from a normal load");
 
-    /*  THE EXPENSIVE LESSON, WRITTEN DOWN.
+    /*  Back with no session and no error: the person must be told.
+        __NOSESSION makes the fake answer the way Supabase does when
+        nobody was signed in. */
+    w.__NOSESSION = true;
+    await ret(); await wait(120);
+    const sheet = w.document.querySelector("#sheet");
+    ok(sheet && sheet.classList.contains("on"),
+       "and coming back with nothing to show says so out loud",
+       "a silent return drops you at Get started with no explanation - "+
+       "this is the loop that cost a month");
+    ok(/email instead/i.test(sheet ? sheet.textContent : ""),
+       "offering the route that works");
 
-        For one build Jammy drew its own Google button and laid the
-        real one invisibly on top. It looked exactly right and it was
-        completely dead: Google's script refuses to act when its
-        button is not genuinely visible, and it says nothing. No
-        error, no console warning, not even a network request. The
-        only way to find it was to notice that clicking produced
-        literally nothing.
-
-        A test that renders cannot catch this, because in jsdom the
-        hidden button is just as clickable as a visible one. So the
-        rule is enforced on the source: nothing may make .gsibtn
-        invisible. If a future change needs to hide it, this test
-        should be the argument against. */
-    /*  A CLICK THAT DOES NOTHING MUST SAY SO.
-
-        Everything after this click happens inside Google's iframe and
-        pop-up, where Jammy can see nothing at all. When it fails the
-        screen simply does not change - no error, no hint whether to
-        wait or retry. That is exactly what the month-long loop felt
-        like from the outside, and it is what an hour of today felt
-        like too.
-
-        So Jammy asks Google to tell it when the button was clicked,
-        and starts a timer. If no credential arrives, it says so and
-        offers email instead. Proved by reinstating: remove
-        click_listener and the first of these fails. */
-    ok(opts && typeof opts.click_listener === "function",
-       "Jammy is told when the Google button is clicked",
-       "no click_listener: a failed sign-in would change nothing on screen");
-    if (opts && typeof opts.click_listener === "function") {
-      const timers = [];
-      const realST = w.setTimeout;
-      w.setTimeout = (fn, ms) => { timers.push(ms); return realST(() => {}, 0) };
-      opts.click_listener();
-      w.setTimeout = realST;
-      ok(timers.some(ms => ms >= 3000 && ms <= 20000),
-         "and a click starts a watchdog that gives up in a few seconds",
-         "timers scheduled: " + JSON.stringify(timers));
-    }
-
-    const css = fs.readFileSync(APP, "utf8");
-    const rule = (css.match(/\.gsibtn\{[^}]*\}/) || [""])[0];
-    ok(rule.length > 0, "the Google button still has its own style rule");
-    ok(!/opacity\s*:\s*0/.test(rule),
-       "and nothing makes it transparent",
-       "opacity:0 on .gsibtn kills Google sign-in silently: " + rule);
-    ok(!/visibility\s*:\s*hidden|display\s*:\s*none/.test(rule),
-       "and nothing hides it",
-       rule);
+    ok(errors.length === 0, "and none of it throws", errors.join(" | "));
   }
 
   console.log("\n42. RECORDINGS actually leave the device");

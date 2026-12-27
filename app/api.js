@@ -1328,5 +1328,100 @@
       }),
   };
 
-  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account, free, ads, map };
+  /* ============================================================
+     JAM CARDS — the thing people post somewhere else
+
+     A photo, tinted toward a brand colour, with the facts of the
+     jam over it and the audio of it behind. Its real home is
+     Instagram; the rail in the app is only where you find your own
+     again. See backend/43_jam_cards.sql.
+     ============================================================ */
+  const cards = {
+    /*  The rail. A definer function, because it joins profiles, and
+        profiles grants a fixed column list rather than the table. */
+    recent: (lim) => call(() => sb.rpc("jam_cards_recent", { lim: lim || 30 })),
+
+    mine: async () => {
+      const me = await uid();
+      /*  Signed out is not an error here: the rail simply has nothing
+          of yours in it yet, and an error would put a red message on
+          a screen where nothing is wrong. */
+      if (!me) return { data: [], error: null };
+      return call(() =>
+        sb.from("jam_cards").select("*").eq("author", me)
+          .order("created_at", { ascending: false }));
+    },
+
+    /*  Both files go up before the row, and if the row fails both
+        come back down. An orphaned photo in a public bucket is a
+        picture of somebody's rehearsal that nothing points at and
+        nobody can find to delete. */
+    async create(photo, audio, meta) {
+      const me = await uid();
+      if (!me) return fail(new Error("not signed in"));
+      meta = meta || {};
+      const put = async (blob, kind) => {
+        if (!blob) return null;
+        const type = baseType(blob.type) || "application/octet-stream";
+        const EXT = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp",
+                      "image/heic":"heic", "image/heif":"heif",
+                      "audio/mpeg":"mp3", "audio/mp4":"m4a", "audio/aac":"aac",
+                      "audio/wav":"wav", "audio/ogg":"ogg", "audio/opus":"opus",
+                      "video/mp4":"mp4", "video/quicktime":"mov", "video/webm":"webm" };
+        const tail = (blob.name || "").split(".").pop();
+        const ext = EXT[type] || (/^[a-z0-9]{2,4}$/i.test(tail) ? tail.toLowerCase() : "bin");
+        const path = `${me}/cards/${crypto.randomUUID()}.${ext}`;
+        const up = await call(() =>
+          sb.storage.from("jammy-media").upload(path, blob,
+            { contentType: type, cacheControl: "3600" }));
+        if (up.error) throw up.error;
+        return { path, type };
+      };
+
+      let ph = null, au = null;
+      try {
+        ph = await put(photo, "photo");
+        au = await put(audio, "audio");
+      } catch (e) {
+        const back = [ph && ph.path, au && au.path].filter(Boolean);
+        if (back.length) await call(() => sb.storage.from("jammy-media").remove(back));
+        return fail(e);
+      }
+
+      const row = {
+        author: me,
+        photo_path: ph ? ph.path : null,
+        audio_path: au ? au.path : null,
+        audio_mime: au ? au.type : null,
+        tint: ["fuchsia","tangerine","plum"].includes(meta.tint) ? meta.tint : "none",
+        tint_strength: Math.min(100, Math.max(0, Math.round(meta.tintStrength ?? 55))),
+        title: (meta.title || "Untitled jam").slice(0, 120),
+        song_key: meta.key || null,
+        /*  Clamped here as well as in the database: the check
+            constraint rejects the row AFTER both files are already
+            up, and then the whole card is lost over a typo. */
+        bpm: meta.bpm ? Math.min(400, Math.max(20, Math.round(meta.bpm))) : null,
+        length_s: meta.lengthS ? Math.min(86400, Math.max(0, Math.round(meta.lengthS))) : null,
+        people: Array.isArray(meta.people)
+          ? meta.people.map(x => String(x).slice(0, 60)).filter(Boolean).slice(0, 12) : [],
+        place: meta.place || null,
+        lat: typeof meta.lat === "number" ? meta.lat : null,
+        lng: typeof meta.lng === "number" ? meta.lng : null,
+        played_on: meta.playedOn || null,
+        visibility: meta.visibility === "private" ? "private" : "public",
+      };
+
+      const saved = await call(() =>
+        sb.from("jam_cards").insert(row).select("*").single());
+      if (saved.error) {
+        const back = [ph && ph.path, au && au.path].filter(Boolean);
+        if (back.length) await call(() => sb.storage.from("jammy-media").remove(back));
+      }
+      return saved;
+    },
+
+    remove: (id) => call(() => sb.from("jam_cards").delete().eq("id", id)),
+  };
+
+  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account, free, ads, map, cards };
 })();
