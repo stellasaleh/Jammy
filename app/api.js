@@ -297,17 +297,19 @@
 
   /*  How big a file may be, in one place.
 
-      This must match file_size_limit on the jammy-media bucket, set
-      in 34_bigger_uploads.sql. Three minutes of video from a phone
-      is 60–300 MB depending on the camera setting, so 40 was never
-      going to be enough — and the bucket was quietly set to 25,
-      which is why files between the two failed with a storage error
-      rather than a sentence anybody could act on.
+      The jammy-media bucket says 200 MB (34_bigger_uploads.sql), but
+      Supabase's FREE plan refuses any single file over 50 MB for the
+      whole project, whatever a bucket says - and Jammy is on the free
+      plan. So 200 here promised something storage then refused, with
+      an error nobody could act on. That gap is what "the video is too
+      long" really was.
 
-      Supabase also has a project-wide ceiling in the dashboard under
-      Settings -> Storage, which no migration can raise. If an upload
-      is refused despite being under this number, that is the one. */
-  const MAX_UPLOAD = 200 * 1024 * 1024;
+      The fix is not a bigger number. Every recording and video now
+      goes through "Choose the part" (prepareClip in index.html), which
+      cuts and shrinks it to fit before it gets here; this is the last
+      check behind that. On a paid plan the project limit can be
+      raised in Settings -> Storage, and then this with it. */
+  const MAX_UPLOAD = 50 * 1024 * 1024;
 
   const PROFILE_COLUMNS = [
     "id", "handle", "display_name", "bio", "city", "photo_path",
@@ -954,7 +956,7 @@
       if (blob.size > MAX_UPLOAD)
         return fail(new Error(
           `That file is ${Math.round(blob.size / 1048576)}MB and the limit is ${MAX_UPLOAD / 1048576}MB. ` +
-          `Try exporting it smaller, or filming at a lower resolution.`));
+          `Choose a shorter part of it and try again.`));
 
       const path = `${me}/posts/${crypto.randomUUID()}.${ext}`;
       const up = await call(() =>
@@ -1165,7 +1167,7 @@
       if (blob.size > MAX_UPLOAD)
         return fail(new Error(
           `That file is ${Math.round(blob.size / 1048576)}MB and the limit is ${MAX_UPLOAD / 1048576}MB. ` +
-          `Try exporting it smaller, or filming at a lower resolution.`));
+          `Choose a shorter part of it and try again.`));
 
       const type = baseType(blob.type) || "audio/mpeg";
       const ext = ({ "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a",

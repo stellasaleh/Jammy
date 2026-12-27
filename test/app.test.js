@@ -1710,25 +1710,28 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(!!w.document.querySelector("#up-rec"),
        "and you can record one here instead of leaving for another app");
 
-    /*  The rule, read from the source: a video goes through
-        extractAudio, and the result is what gets published. If the
-        branch that does that is ever removed, a .mov reaches the
-        radio as a .mov. */
+    /*  The rule, read from the source: everything picked here goes
+        through prepareClip with the radio's rule, whose output is
+        sound, and what comes back is what gets published. If that is
+        ever bypassed, a .mov reaches the radio as a .mov - or a
+        seven-minute song reaches storage whole. */
     const src = fs.readFileSync(APP, "utf8");
-    const onchange = (src.match(/\$\("#up-f"\)\.onchange[\s\S]{0,1400}/) || [""])[0];
-    ok(/fileKind\(f\)\s*===\s*"video"/.test(onchange),
-       "a video picked here is recognised as one");
-    ok(/await extractAudio\(f\)/.test(onchange),
-       "and its sound is taken out before anything is uploaded",
-       "without this the radio receives the video itself");
-    ok(/nosound/.test(onchange),
+    const onchange = (src.match(/\$\("#up-f"\)\.onchange[\s\S]{0,1600}/) || [""])[0];
+    ok(/prepareClip\(f,"radio"/.test(onchange),
+       "a file picked here goes through Choose the part, with the radio's rule",
+       "without this the radio receives the video itself, or a whole long file");
+    ok(/haveFile\(got\.file/.test(onchange),
+       "and what is published is what came out of it");
+    const rules = (src.match(/const CLIP_RULES=\{[\s\S]{0,900}?\n\};/) || [""])[0];
+    ok(/radio:\s*\{out:"audio"/.test(rules),
+       "the radio's rule keeps sound only - a video gives up its picture");
+    ok(/card:\s*\{out:"audio", max:60/.test(rules) && /post:\s*\{out:"video", max:60/.test(rules),
+       "a jam card takes a minute of sound, a post a minute of video");
+    ok(!/(ceiling:\s*)(4[89]|[5-9]\d)e6/.test(rules),
+       "and nothing is allowed over what the storage plan accepts (50 MB on the free plan)");
+    const nosound = (src.match(/async function prepareClip[\s\S]{0,1400}/) || [""])[0];
+    ok(/no sound in that file/i.test(nosound),
        "and a video with no audio lane is refused, with a reason");
-
-    const extract = (src.match(/async function extractAudio[\s\S]{0,2600}/) || [""])[0];
-    ok(/audio\/wav/.test(extract),
-       "what comes back is an audio file, not a trimmed video");
-    ok(/decodeAudioData/.test(extract),
-       "read through decodeAudioData, which ignores the picture entirely");
   }
 
   console.log("\n50. PLAYING a real recording opens the file, not a synthesiser");
@@ -1919,8 +1922,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
                   .map((f) => fs.readFileSync(sqlDir + f, "utf8")).join("\n");
 
     const appMax = +(apiSrc.match(/MAX_UPLOAD\s*=\s*(\d+)\s*\*\s*1024\s*\*\s*1024/) || [])[1];
-    ok(appMax >= 100,
-       `the app allows a three minute video (${appMax}MB)`);
+    /*  Not "the app allows a three minute video" any more: the free
+        storage plan refuses anything over 50 MB for the whole project,
+        so promising 200 meant a refusal nobody could act on. Long and
+        big files are cut to fit by Choose the part before they get
+        here (test/trim.browser.js). */
+    ok(appMax === 50,
+       `the app's limit is the storage plan's real one (${appMax}MB)`);
+    const appSrc = fs.readFileSync(APP, "utf8");
+    ok(/const CLIP_RULES=/.test(appSrc) && !/ceiling:\s*(5\d|[6-9]\d|\d{3,})e6/.test(appSrc),
+       "and everything Choose the part makes is under it");
 
     /* the last word on jammy-media's size, whichever migration said it */
     const limits = [...sql.matchAll(/file_size_limit\s*=?\s*,?\s*(\d{6,})/g)].map((m) => +m[1]);
@@ -2979,6 +2990,23 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(!/data-play[^>]*cv-|cv-play/.test(src), "the story has no play button: its sound starts by itself");
     ok(/fonts\.googleapis\.com[^"]*JetBrains\+Mono/.test(src), "and the page loads JetBrains Mono, which the card's small labels are set in",
        "without it every label on every card silently falls back to the phone's monospace");
+
+    /*  Move & zoom: whatever the numbers, the photo covers the card.
+        A frame that would leave a gap is pulled back, not obeyed. */
+    const rect = (w, h, f) => JSON.parse(P(`JSON.stringify(cardPhotoRect({width:${w},height:${h}},${JSON.stringify(f)}))`));
+    const covers = (r) => r.x <= 0.01 && r.y <= 0.01 && r.x + r.w >= 1079.99 && r.y + r.h >= 1919.99;
+    ok(covers(rect(4032, 3024, { z: 1, x: 0.5, y: 0.5 })) && covers(rect(3024, 4032, { z: 1, x: 0, y: 0 })),
+       "a landscape or a portrait photo covers the card, even pushed to a corner");
+    ok(covers(rect(3024, 4032, { z: 0.2, x: 5, y: -3 })), "and nonsense numbers are pulled back until it does");
+    const far = rect(3024, 4032, { z: 9, x: 0.5, y: 0.5 });
+    ok(Math.abs(far.z - 4) < 1e-9, "zoom stops at 4x");
+    const story = JSON.parse(P(`JSON.stringify(cardDefaultFrame({width:1080,height:1920}))`));
+    ok(story.z === 1 && story.x === 0.5 && story.y === 0.5,
+       "a story-shaped photo - a posted, framed one - is drawn exactly as it is", JSON.stringify(story));
+    const land = JSON.parse(P(`JSON.stringify(cardDefaultFrame({width:4032,height:3024}))`));
+    ok(land.y === 0.4 && land.z > 1, "any other photo starts lifted, so a face is not where the colour begins", JSON.stringify(land));
+    ok(/cardBakePhoto\(CM\.photoImg,CM\.frame\)/.test(src),
+       "and what is posted is the photo with the framing baked in");
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

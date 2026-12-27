@@ -291,10 +291,101 @@ function media(name) {
   await shot("05-maker-empty");
 
   await p.setInputFiles("#cm-photo", path.join(TMP, "jammy-photo.png"));
-  await p.waitForTimeout(900);
+
+  console.log("\n4b. MOVE & ZOOM, THE WAY INSTAGRAM DOES IT");
+  /*  Stella: "make crop and resize an option on stories like in
+      instagram." Choosing a photo opens Move & zoom straight away:
+      one finger moves it, two pinch it, the wheel and the slider and
+      the keyboard zoom too, and the words stay put on top. */
+  await p.waitForSelector("#cardframe", { timeout: 6000 }).catch(() => {});
+  await p.waitForFunction(() => document.querySelector("#cf-real canvas") &&
+    !document.querySelector("#cf-stage").classList.contains("live"), null, { timeout: 8000 }).catch(() => {});
+  const fr0 = await p.evaluate(() => ({ open: !!document.querySelector("#cardframe"), f: Object.assign({}, CF.f),
+    real: !!document.querySelector("#cf-real canvas"), over: !!document.querySelector("#cf-over canvas") }));
+  ok(fr0.open, "choosing a photo opens Move & zoom straight away", JSON.stringify(fr0));
+  ok(fr0.real && fr0.over, "showing the real card - colour, words, waveform - over the photo");
+  await shot("05b-move-zoom");
+  const sb = await p.$eval("#cf-stage", e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } });
+  const covers = () => p.evaluate(() => { const r = cardPhotoRect(CF.img, CF.f);
+    return r.x <= 0.5 && r.y <= 0.5 && r.x + r.w >= CARD_W - 0.5 && r.y + r.h >= CARD_H - 0.5 });
+
+  await p.mouse.move(sb.x + sb.w / 2, sb.y + sb.h * 0.3);
+  await p.mouse.wheel(0, -500); await p.waitForTimeout(250);
+  const z1 = await p.evaluate(() => ({ z: CF.f.z, x: CF.f.x, y: CF.f.y, slider: +document.querySelector("#cf-z").value }));
+  ok(z1.z > fr0.f.z * 1.4 && Math.abs(z1.slider - Math.round(z1.z * 100)) <= 1,
+     "scrolling zooms in, and the zoom slider follows", JSON.stringify(z1));
+
+  await p.mouse.move(sb.x + sb.w / 2, sb.y + sb.h / 2); await p.mouse.down();
+  await p.mouse.move(sb.x + sb.w / 2 + 40, sb.y + sb.h / 2 + 30, { steps: 5 });
+  const during = await p.evaluate(() => document.querySelector("#cf-stage").classList.contains("live"));
+  await p.mouse.up(); await p.waitForTimeout(100);
+  const moved = await p.evaluate(() => Object.assign({}, CF.f));
+  ok(during, "while it is being moved, the quick layers keep up with the finger");
+  ok(moved.x > z1.x && moved.y > z1.y, "dragging moves the photo with the finger", JSON.stringify({ before: z1, after: moved }));
+
+  await p.mouse.move(sb.x + sb.w / 2, sb.y + sb.h / 2); await p.mouse.down();
+  await p.mouse.move(sb.x + sb.w / 2 + 2000, sb.y + sb.h / 2 + 2000, { steps: 8 });
+  await p.mouse.up();
+  ok(await covers(), "and however far it is dragged, it never leaves a gap at an edge");
+
+  /* two fingers: pinch apart to zoom in */
+  const pinched = await p.evaluate(async () => {
+    const st = document.querySelector("#cf-stage"), r = st.getBoundingClientRect();
+    const fire = (type, id, x, y) => st.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + x, clientY: r.top + y,
+      bubbles: true, cancelable: true, pointerType: "touch", isPrimary: id === 1 }));
+    const z0 = CF.f.z, cx = r.width / 2, cy = r.height / 2;
+    fire("pointerdown", 1, cx - 20, cy); fire("pointerdown", 2, cx + 20, cy);
+    for (let i = 1; i <= 6; i++) { fire("pointermove", 1, cx - 20 - i * 8, cy); fire("pointermove", 2, cx + 20 + i * 8, cy) }
+    fire("pointerup", 1, cx - 68, cy); fire("pointerup", 2, cx + 68, cy);
+    return { z0, z1: CF.f.z };
+  });
+  ok(pinched.z1 > pinched.z0 * 1.3, "two fingers pinched apart zoom in", JSON.stringify(pinched));
+
+  await p.$eval("#cf-z", e => { e.value = "100"; e.dispatchEvent(new Event("input")); e.dispatchEvent(new Event("change")) });
+  const out = await p.evaluate(() => CF.f.z);
+  ok(out === 1 && await covers(), "and all the way out, the photo still covers the whole card", "z=" + out);
+
+  await p.focus("#cf-stage");
+  const k0 = await p.evaluate(() => Object.assign({}, CF.f));
+  await p.keyboard.press("+"); await p.keyboard.press("+"); await p.keyboard.press("ArrowLeft");
+  const k1 = await p.evaluate(() => Object.assign({}, CF.f));
+  ok(k1.z > k0.z, "+ zooms in from the keyboard", JSON.stringify({ k0, k1 }));
+
+  await p.click("#cf-reset"); await p.waitForTimeout(100);
+  const rs = await p.evaluate(() => Object.assign({}, CF.f));
+  ok(Math.abs(rs.z - fr0.f.z) < 0.01 && Math.abs(rs.y - fr0.f.y) < 0.01, "Reset puts it back where it started", JSON.stringify(rs));
+
+  /* frame it on purpose, then Done */
+  await p.mouse.move(sb.x + sb.w / 2, sb.y + sb.h * 0.3); await p.mouse.wheel(0, -350);
+  await p.mouse.move(sb.x + sb.w / 2, sb.y + sb.h / 2); await p.mouse.down();
+  await p.mouse.move(sb.x + sb.w / 2 - 30, sb.y + sb.h / 2 + 20, { steps: 4 }); await p.mouse.up();
+  await p.waitForTimeout(500);
+  await shot("05c-move-zoom-framed");
+  const chosen = await p.evaluate(() => Object.assign({}, CF.f));
+  await p.click("#cf-done"); await p.waitForTimeout(700);
+  const kept = await p.evaluate(() => ({ open: !!document.querySelector("#cardframe"), frame: CM.frame,
+    button: !!document.querySelector("#cm-frame-b") && getComputedStyle(document.querySelector("#cm-frame-b")).display !== "none" }));
+  ok(!kept.open && kept.frame && Math.abs(kept.frame.z - chosen.z) < 1e-6 && Math.abs(kept.frame.x - chosen.x) < 1e-6,
+     "Done keeps exactly that framing for the card", JSON.stringify(kept));
+  ok(kept.button, "and Move & zoom stays on the preview, to change it again");
+  await p.click("#cm-frame-b"); await p.waitForSelector("#cardframe", { timeout: 4000 }).catch(() => {});
+  const again = await p.evaluate(() => Object.assign({}, CF.f));
+  ok(Math.abs(again.z - chosen.z) < 1e-6, "which reopens where it was left", JSON.stringify(again));
+  await p.mouse.move(sb.x + sb.w / 2, sb.y + sb.h * 0.3); await p.mouse.wheel(0, 600); await p.waitForTimeout(150);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+  const esc = await p.evaluate(() => ({ open: !!document.querySelector("#cardframe"), z: CM.frame && CM.frame.z }));
+  ok(!esc.open && Math.abs(esc.z - chosen.z) < 1e-6, "Escape backs out without changing it", JSON.stringify(esc));
+
   await p.click(".cm-sw[data-c='orange']");
   await p.setInputFiles("#cm-audio", path.join(TMP, "jammy-jam.wav"));
-  await p.waitForTimeout(1500);
+  /*  Choosing a recording for a card always opens Choose the part
+      (test/trim.browser.js covers that screen). This one is twelve
+      seconds, so all of it is used. */
+  await p.waitForSelector("#trimmer", { timeout: 8000 }).catch(() => {});
+  ok(await p.evaluate(() => !!document.querySelector("#trimmer")), "picking the recording opens Choose the part");
+  await p.click("#tr-use");
+  await p.waitForFunction(() => !!CM.audio, null, { timeout: 10000 }).catch(() => {});
+  await p.waitForTimeout(600);
   await p.fill("#cm-title", "Blue in Green");
   await p.fill("#cm-key", "D dorian");
   await p.fill("#cm-bpm", "60");
@@ -315,6 +406,17 @@ function media(name) {
   await p.evaluate(() => document.querySelector(".cm-scroll").scrollTop = 9999);
   await shot("07-maker-bottom");
 
+  /*  Watch what is uploaded: the photo should arrive already framed,
+      story-sized, so every phone draws it exactly as it was placed. */
+  await p.evaluate(() => {
+    window.__frameUsed = { img: CM.photoImg, frame: Object.assign({}, CM.frame) };
+    const orig = JammyAPI.cards.create;
+    JammyAPI.cards.create = async (photo, audio, meta) => {
+      try { const bm = await createImageBitmap(photo); window.__posted = { w: bm.width, h: bm.height, type: photo.type }; window.__postedBlob = photo }
+      catch (e) { window.__posted = { err: e.message } }
+      return orig(photo, audio, meta);
+    };
+  });
   await p.click("#cm-post");
   await p.waitForTimeout(2600);
   const posted = await p.evaluate(() => {
@@ -333,6 +435,20 @@ function media(name) {
   ok(m.lengthS === 12 && Array.isArray(m.wave) && m.wave.length === 72, "and the length and the waveform", `len=${m.lengthS} wave=${m.wave && m.wave.length}`);
   ok(!posted.maker && posted.share && /posted/i.test(posted.shareTitle || ""), "then it offers to share what you just posted");
   ok(posted.mine, "and your circle in the rail lights up");
+  const up = await p.evaluate(async () => {
+    const info = window.__posted || {};
+    if (!window.__postedBlob) return { info };
+    const baked = await createImageBitmap(window.__postedBlob);
+    const card = { id: "cmp", title: "Blue in Green", color: "orange" };
+    const a = await jamCardToCanvas(Object.assign({}, card, { photoImg: window.__frameUsed.img, frame: window.__frameUsed.frame }), {});
+    const b = await jamCardToCanvas(Object.assign({}, card, { photoImg: baked }), {});
+    const da = a.getContext("2d").getImageData(0, 0, 1080, 600).data, db = b.getContext("2d").getImageData(0, 0, 1080, 600).data;
+    let sum = 0; for (let i = 0; i < da.length; i += 4) sum += Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2]);
+    return { info, diff: sum / (da.length / 4) / 3 };
+  });
+  ok(up.info.w === 1080 && up.info.h === 1920 && up.info.type === "image/jpeg",
+     "the photo that is posted is story-sized, with the framing already in it", JSON.stringify(up.info));
+  ok(up.diff < 3, "and a card drawn from it looks exactly like the one that was framed", "mean difference " + up.diff);
   await shot("08-posted-share");
   await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 
