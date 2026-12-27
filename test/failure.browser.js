@@ -169,7 +169,7 @@ const SILENT_WAV = (() => {
   if (opened) {
     await wait(500);
     /* the composer asks what kind of post first, then gives you the box */
-    await page.click("#sheetbody .typecard", { timeout: 2000 }).catch(() => {});
+    await page.click("#sheetbody .typecard[data-t]", { timeout: 2000 }).catch(() => {});
     await wait(600);
     const box = await page.$("#cp-text");
     if (box) {

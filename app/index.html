@@ -1733,6 +1733,17 @@ div.ptype+.fieldrow{margin-top:10px}
    button rather than the circle inside it */
 .fab{border-radius:20px}
 
+/* the recording picker: the jam card's box, wherever a track is taken */
+.rp .rp-recb{margin-top:8px}
+.rp-recbar{align-items:center;gap:12px;margin-top:8px}
+.rp-recbar b{font-family:var(--mono);font-size:15px;font-variant-numeric:tabular-nums;min-width:44px}
+.rp-recbar .btn{flex:1;margin:0}
+.rp-recbar .live,.rp .live{width:9px;height:9px;border-radius:50%;background:var(--mag);flex:none;
+  box-shadow:0 0 0 0 rgba(229,40,92,.7);animation:pulse 2s infinite}
+@media (prefers-reduced-motion:reduce){.rp-recbar .live{animation:none}}
+.rp .cm-add{display:block;margin:6px 0 -4px;min-height:36px}
+.rp-busy{margin:4px 2px!important}
+
 </style>
 </head>
 <body>
@@ -2774,7 +2785,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27e";
+const BUILD="2026-12-27f";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3550,6 +3561,11 @@ function dbRowToPost(r){
     comments:r.comment_count||0,
     liked:!!r.liked_by_me,
     media:serverMedia(r.media_path,r.poster_path),
+    /*  Which track a "Share a track" post plays. feed_page() has always
+        sent this and nothing read it, so every track post played the
+        author's FIRST track - or nothing, until their profile had
+        been opened. */
+    trackId:r.track_id||null,
     /*  Where it is, if it said. Absent on a database that has not
         had 41_jam_map.sql run on it, which simply means no pin. */
     pin:(r.lat!=null&&r.lng!=null)?{lat:r.lat,lng:r.lng,place:r.place||""}:null,
@@ -5903,6 +5919,9 @@ const CLIP_RULES={
   card:      {out:"audio", max:60,  what:"a jam card",        ceiling:24e6},
   post:      {out:"video", max:60,  what:"a post",            ceiling:46e6},
   radio:     {out:"audio", max:360, what:"Jammy Radio",       ceiling:46e6},
+  /* a track shared in a post goes on the profile and the radio too,
+     so it is held to the radio's six minutes */
+  postTrack: {out:"audio", max:360, what:"a track",           ceiling:46e6},
   bandTrack: {out:"audio", max:600, what:"a band recording",  ceiling:46e6},
   bandClip:  {out:"video", max:120, what:"a band clip",       ceiling:46e6},
   chatVideo: {out:"video", max:60,  what:"a message",         ceiling:24e6},
@@ -6644,6 +6663,224 @@ async function trUse(){
   }
 }
 
+/* ============================================================
+   THE RECORDING PICKER - the jam card's "The recording" box, for
+   every place that takes a track.
+
+   Stella, 26 Dec: "go to the posts feature and add that same ...
+   tool for the videos and audio tracks that people upload. do the
+   same for the radio ... give it the same interface as for the
+   'stories' feature."
+
+   So this IS the card maker's section, lifted out whole: the same
+   button and note, "Choose the part" opening every time a file is
+   picked - not only when it is too long - and afterwards the same
+   row: play, the name, which part and how long it plays, Change,
+   and "Choose a different part" under it. A different part is cut
+   from the ORIGINAL file, so it can be made longer again as well as
+   shorter.
+
+   Asking every time costs one tap and no quality: keeping all of a
+   file that already fits sends the original up untouched (trUse),
+   with no re-encoding at all.
+   ============================================================ */
+const RP_ACCEPT="audio/*,video/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma,.mp4,.mov,.m4v,.webm";
+const AUD_EXT=["mp3","m4a","aac","wav","aiff","aif","caf","flac","ogg","oga","opus","wma"];
+function isAudioFile(f){
+  const t=String(f&&f.type||"").toLowerCase();
+  if(/^audio\//.test(t))return true;
+  if(t)return false;
+  return AUD_EXT.includes(String(f&&f.name||"").split(".").pop().toLowerCase());
+}
+/*  How big a file is, the way people say it. */
+function sizeWords(n){
+  n=+n||0;
+  if(n<1048576)return Math.max(1,Math.round(n/1024))+" KB";
+  return (n/1048576).toFixed(n<10485760?1:0)+" MB";
+}
+/*  "kitchen_demo-2 (final).m4a" -> "kitchen demo-2 (final)": a title
+    to start from, so nobody has to type one to get going. */
+function titleFromFile(name){
+  return String(name||"").replace(/\.[a-z0-9]{2,5}$/i,"").replace(/_+/g," ")
+    .replace(/\s+/g," ").trim().slice(0,80);
+}
+
+/*  One player for every picker's Listen button, kept apart from the
+    radio's player so hearing your own part never fights the chart. */
+let RP_AUDIO=null;
+function rpAudio(){
+  if(RP_AUDIO)return RP_AUDIO;
+  const a=new Audio();
+  a.preload="auto"; a.setAttribute("playsinline","");
+  const sync=()=>document.querySelectorAll(".cm-play[data-rpurl]").forEach(b=>{
+    const on=!a.paused&&a.getAttribute("src")===b.dataset.rpurl;
+    b.innerHTML=on?CM_PAUSE:CM_PLAY; b.setAttribute("aria-label",on?"Pause":"Listen");
+  });
+  ["play","pause","ended","emptied"].forEach(ev=>a.addEventListener(ev,sync));
+  /* a sheet closing takes its preview with it */
+  const sh=$("#sheet");
+  if(sh&&window.MutationObserver)new MutationObserver(()=>{
+    if(!sh.classList.contains("on"))try{a.pause()}catch(e){}
+  }).observe(sh,{attributes:true,attributeFilter:["class"]});
+  RP_AUDIO=a;
+  return a;
+}
+
+/*  host: an empty element to draw into.
+    opts.key     which CLIP_RULES entry decides the length and size
+    opts.id      prefix for the element ids (the file input is id-f)
+    opts.note    the line under the button
+    opts.record  also offer "Record one now" (the microphone)
+    opts.onChange(state) whenever there is a new part, or none */
+function recPicker(host,opts){
+  opts=opts||{};
+  const id=opts.id||("rp"+Math.random().toString(36).slice(2,7));
+  const st={file:null,source:null,start:0,end:0,dur:0,trimmed:false,label:"",recorded:false,url:null};
+  const rec={mr:null,stream:null,chunks:[],t0:0,timer:null};
+  host.innerHTML=`<div class="cm-rec rp" id="${id}-box"></div>
+    <input type="file" id="${id}-f" class="vfile" tabindex="-1" aria-hidden="true" accept="${RP_ACCEPT}">`;
+  const box=host.querySelector(".rp"), input=host.querySelector("#"+id+"-f");
+  const live=()=>document.body.contains(host);
+  const tell=()=>{ if(opts.onChange)opts.onChange(api.state()) };
+
+  function empty(){
+    box.innerHTML=`<button class="btn ghost cm-recb" type="button" id="${id}-add">Add a recording or a video</button>
+      ${opts.record?`<button class="btn ghost cm-recb rp-recb" type="button" id="${id}-rec">Record one now</button>
+        <div class="rp-recbar" id="${id}-recbar" style="display:none">
+          <span class="live"></span><b id="${id}-rectime">0:00</b>
+          <button class="btn" type="button" id="${id}-recstop">Stop</button></div>`:""}
+      ${opts.note?`<p class="cm-note">${esc(opts.note)}</p>`:""}`;
+    box.querySelector("#"+id+"-add").onclick=()=>input.click();
+    if(opts.record){
+      box.querySelector("#"+id+"-rec").onclick=startRecording;
+      box.querySelector("#"+id+"-recstop").onclick=()=>{ if(rec.mr&&rec.mr.state==="recording")rec.mr.stop() };
+    }
+  }
+  function chosen(){
+    const part=st.trimmed?`${clipLen(st.start)}\u2013${clipLen(st.end)} \u00B7 `:"";
+    box.innerHTML=`<div class="cm-recrow">
+        <button class="cm-play" type="button" id="${id}-play" data-rpurl="${esc(st.url)}" aria-label="Listen">${CM_PLAY}</button>
+        <div class="cm-rect" id="${id}-have"><b>${esc(st.label)}</b><span>${part}${st.dur?cardLenText(st.dur)+" plays":""}</span></div>
+        <button class="cm-hb" type="button" id="${id}-change">Change</button>
+      </div>
+      <button class="cm-add" type="button" id="${id}-part">Choose a different part</button>`;
+    box.querySelector("#"+id+"-play").onclick=listen;
+    box.querySelector("#"+id+"-change").onclick=()=>input.click();
+    box.querySelector("#"+id+"-part").onclick=()=>{ if(st.source)pick(st.source) };
+  }
+  function busy(m){ if(m)box.innerHTML=`<p class="cm-note rp-busy">${esc(m)}</p>` }
+
+  function listen(){
+    const a=rpAudio();
+    if(!a.paused&&a.getAttribute("src")===st.url){ a.pause(); return }
+    if(typeof nowPlaying!=="undefined"&&nowPlaying&&typeof stopAudio==="function")stopAudio();
+    if(a.getAttribute("src")!==st.url)a.setAttribute("src",st.url);
+    a.muted=false;
+    const p=a.play(); if(p&&p.catch)p.catch(()=>toast("Couldn't play that here"));
+  }
+
+  function take(got,source,label){
+    try{ const a=RP_AUDIO; if(a&&a.getAttribute("src")===st.url){ a.pause(); a.removeAttribute("src") } }catch(e){}
+    if(st.url)try{URL.revokeObjectURL(st.url)}catch(e){}
+    Object.assign(st,{file:got.file,source,start:got.start||0,end:got.end||got.dur||0,dur:got.dur||0,
+      trimmed:!!got.trimmed,label,url:URL.createObjectURL(got.file)});
+    chosen(); tell();
+  }
+
+  async function pick(file){
+    if(!file)return null;
+    const had=!!st.file;
+    const got=await prepareClip(file,opts.key,{always:true,onBusy:busy});
+    if(!live())return null;
+    if(!got){ had?chosen():empty(); return null }
+    const fromVideo=!isAudioFile(file)&&fileKind(file)==="video";
+    const label=st.recorded&&file===st.source?st.label
+      :(fromVideo?"Sound from "+(file.name||"your video"):(file.name||"Recording"));
+    if(file!==st.source)st.recorded=false;
+    take(got,file,label);
+    return got;
+  }
+
+  input.onchange=()=>{
+    const f=(input.files||[])[0];
+    input.value="";              /* so choosing the same file twice works */
+    if(f)pick(f);
+  };
+
+  /*  The microphone, for the radio. A recording goes straight in -
+      a take you have just played does not need choosing from to be
+      kept - and "Choose a different part" is there to cut the count-in
+      and the walk to the Stop button off the ends. Its length comes
+      from the clock: a webm straight out of MediaRecorder carries no
+      duration, and a track with none could never count as a listen
+      (33_short_tracks_count.sql). */
+  async function startRecording(){
+    if(!navigator.mediaDevices||!window.MediaRecorder)
+      return toast("Recording isn't supported in this browser \u2014 choose a file instead");
+    try{
+      rec.stream=await navigator.mediaDevices.getUserMedia({audio:{
+        echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+    }catch(e){
+      return toast(e&&e.name==="NotAllowedError"
+        ?"Microphone permission is off \u2014 turn it on in your browser settings"
+        :"Couldn't open the microphone");
+    }
+    const types=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
+    const mime=types.find(t=>window.MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
+    try{ rec.mr=mime?new MediaRecorder(rec.stream,{mimeType:mime,audioBitsPerSecond:160000})
+                    :new MediaRecorder(rec.stream) }
+    catch(e){ stopRecording(); return toast("Couldn't start recording here") }
+    rec.chunks=[];
+    rec.mr.ondataavailable=e=>{ if(e.data&&e.data.size)rec.chunks.push(e.data) };
+    rec.mr.onstop=()=>{
+      const type=((rec.mr&&rec.mr.mimeType)||mime||"audio/webm").split(";")[0];
+      const secs=Math.max(0,(Date.now()-rec.t0)/1000);
+      const blob=new Blob(rec.chunks,{type});
+      stopRecording();
+      if(!live())return;
+      if(!blob.size){ empty(); return toast("Nothing was recorded \u2014 try again") }
+      const ext=/mp4/.test(type)?"m4a":/ogg/.test(type)?"ogg":"webm";
+      const f=new File([blob],"Recording."+ext,{type});
+      st.recorded=true;
+      take({file:f,start:0,end:secs,dur:secs,trimmed:false},f,"Recorded just now");
+    };
+    rec.mr.start();
+    rec.t0=Date.now();
+    const rb=$("#"+id+"-rec"), bar=$("#"+id+"-recbar"), ad=$("#"+id+"-add");
+    if(rb)rb.style.display="none";
+    if(ad)ad.style.display="none";      /* one thing at a time: no file picked mid-take */
+    if(bar)bar.style.display="flex";
+    rec.timer=setInterval(()=>{
+      const sec=(Date.now()-rec.t0)/1000;
+      const t=$("#"+id+"-rectime"); if(t)t.textContent=mmss(sec);
+      /* past anything the radio takes, and a sheet closed mid-take */
+      if((sec>=(CLIP_RULES[opts.key]||{max:600}).max+30||!live())&&rec.mr&&rec.mr.state==="recording")rec.mr.stop();
+    },250);
+  }
+  function stopRecording(){
+    if(rec.timer)clearInterval(rec.timer); rec.timer=null;
+    if(rec.stream){ rec.stream.getTracks().forEach(t=>t.stop()); rec.stream=null }
+    rec.mr=null;
+    const rb=$("#"+id+"-rec"), bar=$("#"+id+"-recbar"), ad=$("#"+id+"-add");
+    if(rb)rb.style.display="";
+    if(ad)ad.style.display="";
+    if(bar)bar.style.display="none";
+  }
+
+  const api={
+    id,
+    pick,
+    state:()=>({file:st.file,source:st.source,start:st.start,end:st.end,dur:st.dur,
+                trimmed:st.trimmed,label:st.label,recorded:st.recorded}),
+    clear(){ if(st.url)try{URL.revokeObjectURL(st.url)}catch(e){}
+      Object.assign(st,{file:null,source:null,start:0,end:0,dur:0,trimmed:false,label:"",recorded:false,url:null});
+      empty(); tell() },
+    recording:()=>!!(rec.mr&&rec.mr.state==="recording"),
+  };
+  empty();
+  return api;
+}
+
 /*  Four answers, because a time picker for "want to play tonight?"
     is three taps too many. Each one is a real moment, worked out
     now rather than stored as a duration, so it does not drift. */
@@ -6745,6 +6982,60 @@ function pinRow(post){
     <span class="pt">${esc(p.place||"Dropped pin")}</span>
     <span class="pd">Directions</span></a>`;
 }
+/*  Which track a track post plays.
+
+      post.track     the draft in "How it will look", not uploaded yet
+      post.trackId   a real post: that exact track, looked up among the
+                     author's tracks - fetched once if they are not here
+                     yet, and the feed redrawn when they arrive
+      post.trk       the demo's index into the author's tracks
+
+    Returns {tr, ix} (ix -1 when there is nothing to press yet),
+    {pending:true} while the author's tracks are on their way, or null
+    when the track has gone (its owner took it down). */
+/*  Tracks already fetched, by author. Kept apart from the person
+    objects on purpose: every feed refresh builds those afresh from
+    the server's rows (remember()), so tracks hung on one would be
+    gone from the next, and a post waiting for them would wait for
+    ever. */
+const TRACKS_OF=new Map();
+let trackRedrawT=0;
+function trackRedrawSoon(){
+  clearTimeout(trackRedrawT);
+  trackRedrawT=setTimeout(()=>{
+    try{renderFeed()}catch(e){}
+    try{ const y=$("#v-you"); if(y&&y.classList.contains("on"))renderYou() }catch(e){}
+  },120);
+}
+function postTrackOf(post,who){
+  if(post.track)return {tr:post.track,ix:-1};
+  if(post.noTrack||!who)return null;
+  const isMe=who===S.me, key=isMe?"me":who.id;
+  if(post.trackId){
+    const find=()=>(who.tracks||[]).findIndex(t=>t&&t.id===post.trackId);
+    let ix=find();
+    if(ix<0&&!isMe){
+      /* fetched already, for an earlier copy of this person */
+      const c=TRACKS_OF.get(key);
+      if(c&&c.done&&c.list.length&&!(who.tracks||[]).length){ who.tracks=c.list; who.tracksLoaded=true; ix=find() }
+    }
+    if(ix>=0)return {tr:who.tracks[ix],ix};
+    if(!LIVE||who.unknown)return null;
+    const c=TRACKS_OF.get(key);
+    if(c)return c.done?null:{pending:true};
+    TRACKS_OF.set(key,{done:false,list:[]});
+    const ask=isMe?loadMyTracks().then(()=>S.me.tracks||[])
+                  :(who.tracksLoaded=false,loadTracksFor(who).then(()=>who.tracks||[]));
+    ask.then(list=>{ TRACKS_OF.set(key,{done:true,list:list||[]}); trackRedrawSoon() },
+             ()=>{ TRACKS_OF.set(key,{done:true,list:[]}); trackRedrawSoon() });
+    return {pending:true};
+  }
+  const list=who.tracks||[];
+  if(!list.length)return null;
+  const ix=Math.min(list.length-1,Math.max(0,+post.trk||0));
+  return {tr:list[ix],ix};
+}
+
 function postEl(post){
   const who=post.who==="me"?S.me:A(post.who);
   if(!who)return el("div");
@@ -6765,11 +7056,25 @@ function postEl(post){
   const t=PT(post.type), mine=post.who==="me";
   const d=el("div","post");
   let media="";
-  if(post.type==="track"&&who.tracks&&who.tracks.length){
-    const tr=who.tracks[post.trk||0],uid=(who.id||"me")+":"+tr.title;
+  const pt=post.type==="track"?postTrackOf(post,who):null;
+  if(pt&&pt.tr){
+    const tr=pt.tr;
+    /*  The same id the player and the chart use (trackUid), so the
+        button shows Pause while this track is the one playing, and
+        the play counts here and there are one count. */
+    const uid=pt.ix>=0?trackUid(tr,post.who==="me"?{id:"me"}:who):"preview:"+tr.title;
+    const plays=(+tr.plays||0)+(S.plays[uid]||0);
+    const meta=[tr.key,tr.bpm?tr.bpm+" bpm":"",nfmt(plays)+" "+plural(plays,"play")].filter(Boolean).join(" · ");
     media=`<div class="media">${art(hash(uid),"",{k:"p"})}
-      <div class="ov"><button class="pbtn" data-track="${esc(post.who)}|${post.trk||0}" data-play="${esc(uid)}" aria-label="Play ${esc(tr.title)}">${nowPlaying===uid?ICON_PAUSE:ICON_PLAY}</button>
-      <div class="t"><b>${esc(tr.title)}</b><span>${esc(tr.key)} · ${tr.bpm} bpm · ${nfmt(tr.plays+(S.plays[uid]||0))} ${plural(tr.plays+(S.plays[uid]||0),"play")}</span></div></div></div>`;
+      <div class="ov">${pt.ix>=0?`<button class="pbtn" data-track="${esc(post.who)}|${pt.ix}" data-play="${esc(uid)}" aria-label="Play ${esc(tr.title)}">${nowPlaying===uid?ICON_PAUSE:ICON_PLAY}</button>`
+        :`<span class="pbtn" aria-hidden="true">${ICON_PLAY}</span>`}
+      <div class="t"><b>${esc(tr.title)}</b><span>${esc(meta)}</span></div></div></div>`;
+  }else if(pt&&pt.pending){
+    /*  Known to have a track, not yet known which: the same block, so
+        the feed does not jump when it arrives a moment later. */
+    media=`<div class="media">${art(hash(post.id),"",{k:"p"})}
+      <div class="ov"><span class="pbtn" aria-hidden="true">${ICON_PLAY}</span>
+      <div class="t"><b>Finding the track\u2026</b><span>&nbsp;</span></div></div></div>`;
   }
   /*  A call-out gets a single obvious primary action, because the
       whole point of the post is that someone answers it.
@@ -7381,7 +7686,7 @@ function openComposer(editing){
   $("#cp-jam").onclick=()=>{ $("#sheet").classList.remove("on"); openCardMaker() };
 }
 
-function composerForm(kind,editing){
+function composerForm(kind,editing,carry){
   const t=PT(kind),b=$("#sheetbody");
   const f=(editing&&editing.fields)||{};
   const myTracks=(S.me.tracks||[]);
@@ -7398,10 +7703,29 @@ function composerForm(kind,editing){
         <input id="cf-${key}" data-f="${key}" type="${ty||"text"}"${ty==="date"?` min="${isoDay(Date.now())}"`:""} placeholder="${esc(ph||"")}" value="${esc(f[key]||"")}" autocomplete="off"></div>`).join("")}
       </div>`:""}
 
-    ${kind==="track"?(myTracks.length
-      ? `<div class="field"><label for="cp-trk">Which track</label><select id="cp-trk">${
-          myTracks.map((tr,i)=>`<option value="${i}"${editing&&editing.trk===i?" selected":""}>${esc(tr.title)}</option>`).join("")}</select></div>`
-      : `<div class="hintbox">You haven't uploaded a track yet. Add one from your profile first — this post type needs something to play.</div>`):""}
+    ${kind==="track"?`<div class="cm-sec" id="cp-trackbox">
+      <div class="cm-lab">The recording</div>
+      <!--  A new recording, in the jam card's own box and with its
+            "Choose the part" - or one already on your profile. The
+            choice only appears once there is something to choose
+            from, and editing keeps to the tracks you already have:
+            swapping the sound under a post people have replied to
+            makes a different post wearing the same comments. -->
+      ${(!editing&&myTracks.length)?`<div class="vswitch cp-trksrc" role="radiogroup" aria-label="Which recording">
+          <button type="button" class="on" data-src="new" role="radio" aria-checked="true">New recording</button>
+          <button type="button" data-src="mine" role="radio" aria-checked="false">One of yours</button></div>`:""}
+      ${editing?"":`<div id="cp-newtrk">
+        <div id="cp-rp"></div>
+        <div class="field" style="margin-top:14px"><label for="cp-ttitle">Title</label>
+          <input id="cp-ttitle" maxlength="120" placeholder="What is it called?" autocomplete="off"></div>
+        <div class="split" style="display:flex;gap:10px">
+          <div class="field" style="flex:1"><label for="cp-tkey">Key</label><input id="cp-tkey" maxlength="20" placeholder="A minor" autocomplete="off"></div>
+          <div class="field" style="flex:1"><label for="cp-tbpm">Tempo</label><input id="cp-tbpm" type="number" min="20" max="400" placeholder="bpm" inputmode="numeric"></div></div>
+      </div>`}
+      ${myTracks.length?`<div class="field" id="cp-mytrk"${editing?"":" hidden"}><label for="cp-trk">Which track</label><select id="cp-trk">${
+          myTracks.map((tr,i)=>`<option value="${i}"${editing&&(editing.trackId?tr.id===editing.trackId:editing.trk===i)?" selected":""}>${esc(tr.title)}</option>`).join("")}</select></div>`
+        :(editing?`<div class="hintbox">This post's track isn't on your profile any more.</div>`:"")}
+    </div>`:""}
 
     <div class="field"><label for="cp-text">${kind==="note"?"What's on your mind":"Anything else worth saying"}</label>
       <textarea id="cp-text" maxlength="600" placeholder="${esc(
@@ -7428,7 +7752,7 @@ function composerForm(kind,editing){
     <div class="attachbox" id="cp-attach">
       <label class="attachbtn" for="cp-file">
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>
-        <span><b>Add a photo or video</b><span id="cp-attachhint">A flyer, your gear, thirty seconds of the room</span></span>
+        <span><b>${kind==="track"?"Add a photo":"Add a photo or video"}</b><span id="cp-attachhint">${kind==="track"?"A cover for the track, if you like":"A flyer, your gear, thirty seconds of the room"}</span></span>
         <input type="file" id="cp-file" class="vfile" accept="image/*,video/*,.mp3,.m4a,.aac,.wav,.caf,.mp4,.mov">
       </label>
       <div id="cp-mediaprev"></div>
@@ -7453,6 +7777,48 @@ function composerForm(kind,editing){
   const txt=$("#cp-text"), count=$("#cp-count");
   let media=(editing&&editing.media)||null;
   let postAs=null;   /* null = as yourself */
+  if(carry&&carry.txt&&!txt.value)txt.value=carry.txt;
+
+  /*  A TRACK POST'S RECORDING.
+
+      "Share a track" used to offer only a list of what was already on
+      your profile, and said "add one from your profile first" to
+      anybody with nothing there - a dead end for exactly the person
+      the post type is for. Now the recording is added right here, in
+      the jam card's box with its "Choose the part", and goes on your
+      profile and the radio as it is posted. trkMode is "new" for that
+      and "mine" for one you already have. */
+  let trkMode=editing?"mine":"new", trkRP=null, uploadedTrackId=null;
+  if(kind==="track"&&!editing){
+    trkRP=recPicker($("#cp-rp"),{key:"postTrack",id:"cp-rp",
+      note:"You choose the part people hear \u2014 up to 6 minutes. From a video, Jammy keeps just the sound. It goes on your profile and Jammy Radio too.",
+      onChange:st=>{
+        uploadedTrackId=null;          /* a new part is a new upload */
+        const ti=$("#cp-ttitle");
+        if(st.file&&ti&&!ti.value.trim())ti.value=titleFromFile(st.source&&st.source.name);
+        repaint();
+      }});
+    ["cp-ttitle","cp-tkey","cp-tbpm"].forEach(i=>{ const e=$("#"+i); if(e)e.addEventListener("input",()=>repaint()) });
+    b.querySelectorAll(".cp-trksrc [data-src]").forEach(x=>x.onclick=()=>setTrkMode(x.dataset.src));
+  }
+  function setTrkMode(m){
+    trkMode=m;
+    b.querySelectorAll(".cp-trksrc [data-src]").forEach(y=>{
+      const on=y.dataset.src===m; y.classList.toggle("on",on); y.setAttribute("aria-checked",on?"true":"false") });
+    const nw=$("#cp-newtrk"), mn=$("#cp-mytrk");
+    if(nw)nw.hidden=m!=="new";
+    if(mn)mn.hidden=m!=="mine";
+    repaint();
+  }
+  /*  The draft track for "How it will look", and for posting. */
+  function newTrack(){
+    if(!trkRP)return null;
+    const st=trkRP.state(); if(!st.file)return null;
+    const ti=$("#cp-ttitle"), k=$("#cp-tkey"), bp=$("#cp-tbpm");
+    return {title:(ti&&ti.value.trim())||titleFromFile(st.source&&st.source.name)||"Untitled",
+            key:(k&&k.value.trim())||"", bpm:+(bp&&bp.value)||0, plays:0,
+            file:st.file, durMs:Math.round((st.dur||0)*1000)};
+  }
 
   /*  "Post as" — you, or one of your bands.
 
@@ -7488,12 +7854,13 @@ function composerForm(kind,editing){
 
   function paintMedia(){
     const host=$("#cp-mediaprev");
-    if(!media){host.innerHTML="";$("#cp-attachhint").textContent="A flyer, your gear, thirty seconds of the room";return}
+    if(!media){host.innerHTML="";$("#cp-attachhint").textContent=kind==="track"
+      ?"A cover for the track, if you like":"A flyer, your gear, thirty seconds of the room";return}
     host.innerHTML=`<div class="attached">
         ${media.poster?`<img src="${esc(media.poster)}" alt="">`:`<div class="noposter">${art(hash(media.id),"",{k:"pm"})}</div>`}
         <div class="at"><b>${media.kind==="video"?"Video":"Photo"} attached</b>
-          <span>${media.kind==="video"&&media.dur?mmss(media.dur)+" · ":""}${Math.max(1,Math.round((media.size||0)/1024))} KB</span>
-          ${media.kind==="video"&&media.original?`<button class="cm-add" id="cp-trim" type="button" style="display:block;padding:5px 0 0">Choose the part</button>`:""}</div>
+          <span>${media.kind==="video"&&media.part?clipLen(media.part.a)+"\u2013"+clipLen(media.part.b)+" · ":""}${media.kind==="video"&&media.dur?mmss(media.dur)+" · ":""}${sizeWords(media.size)}</span>
+          ${media.kind==="video"&&media.original?`<button class="cm-add" id="cp-trim" type="button" style="display:block;padding:6px 0 2px">Choose a different part</button>`:""}</div>
         <button class="atrm" id="cp-rmmedia" aria-label="Remove attachment">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>`;
@@ -7510,19 +7877,42 @@ function composerForm(kind,editing){
   $("#cp-file").onchange=async()=>{
     const f=$("#cp-file").files&&$("#cp-file").files[0];
     if(!f)return;
-    $("#cp-attachhint").textContent="Processing…";
-    const m=await attachFile(f);
     $("#cp-file").value="";
+    /*  A recording picked here is a track. On a track post it goes in
+        the recording box; on any other kind of post the form turns
+        into a track post and keeps what was typed, because "that file
+        isn't a photo or a video" about a song is true and no help. */
+    if(isAudioFile(f)){
+      if(kind==="track"&&trkRP){ setTrkMode("new"); trkRP.pick(f); return }
+      if(editing)return toast("A recording goes on a track post \u2014 start a new one with Share a track");
+      toast("That's a recording, so this is a track post now");
+      composerForm("track",null,{txt:txt.value,file:f});
+      return;
+    }
+    if(kind==="track"&&fileKind(f)==="video"){
+      /*  On a track post the recording is the point, and a video is
+          where the sound came from: take its sound for the track. */
+      if(trkRP){ toast("Jammy keeps just the sound for the track"); setTrkMode("new"); trkRP.pick(f); return }
+    }
+    $("#cp-attachhint").textContent="Processing…";
+    /*  A video opens "Choose the part" every time, the way a jam card's
+        recording does: what people see is a choice, not whatever the
+        first minute happened to be. */
+    const m=await attachFile(f,{choose:fileKind(f)==="video"});
     if(m){media=m;paintMedia();repaint();toast(m.kind==="video"?"Video attached":"Photo attached")}
     else paintMedia();
   };
+  if(carry&&carry.file&&trkRP)setTimeout(()=>trkRP.pick(carry.file),60);
 
   function draft(){
     const fields={};
     b.querySelectorAll("[data-f]").forEach(i=>{if(i.value.trim())fields[i.dataset.f]=i.value.trim()});
+    const nt=(kind==="track"&&trkMode==="new")?newTrack():null;
     return {id:(editing&&editing.id)||"preview",who:"me",at:(editing&&editing.at)||new Date().toISOString(),
       type:kind,txt:txt.value.trim()||"…",fields,media,
       trk:$("#cp-trk")?+$("#cp-trk").value:0,likes:(editing&&editing.likes)||0,
+      track:nt?{title:nt.title,key:nt.key,bpm:nt.bpm,plays:0}:null,
+      noTrack:kind==="track"&&trkMode==="new"&&!nt,
       /* so "How it will look" actually shows the band's name and
          picture rather than yours, which is the whole point of
          choosing one */
@@ -7553,7 +7943,8 @@ function composerForm(kind,editing){
       btn.replaceWith(span);
     });
     host.appendChild(card);
-    $("#cp-go").disabled=!txt.value.trim()&&!Object.keys(draft().fields).length&&!media;
+    const hasTrack=kind==="track"&&(trkMode==="new"?!!newTrack():myTracks.length>0);
+    $("#cp-go").disabled=!txt.value.trim()&&!Object.keys(draft().fields).length&&!media&&!hasTrack;
   }
   paintMedia();
   loadPostAs();
@@ -7568,9 +7959,13 @@ function composerForm(kind,editing){
   if($("#cp-pin"))$("#cp-pin").onclick=()=>openPinPicker();
   $("#cp-go").onclick=async()=>{
     const d=draft();
-    if((!d.txt.trim()||d.txt==="…")&&!Object.keys(d.fields).length&&!media)
+    const nt=(kind==="track"&&trkMode==="new")?newTrack():null;
+    if(kind==="track"){
+      if(trkMode==="new"&&!nt)return toast("Add the recording first \u2014 a file, or a video to take the sound from");
+      if(trkMode==="mine"&&!myTracks[d.trk])return toast("Choose which of your tracks to share");
+    }
+    if((!d.txt.trim()||d.txt==="…")&&!Object.keys(d.fields).length&&!media&&kind!=="track")
       return toast("Add a few words, or a photo");
-    if(kind==="track"&&!myTracks.length)return toast("Upload a track from your profile first");
 
     /* Signed in, a post goes to the database and the picture goes to
        storage, so it is there on every device and everyone else can see
@@ -7581,6 +7976,25 @@ function composerForm(kind,editing){
       const go=$("#cp-go");
       go.disabled=true;go.textContent=media?"Uploading…":"Posting…";
       let path=null,poster=null;
+      /*  The track first: the post points at it, so it has to exist.
+          It lands on the profile and the radio like any other upload.
+          If the post then fails, the track is kept and remembered, and
+          pressing Post again does not upload it a second time. */
+      let trackId=null;
+      if(kind==="track"){
+        if(trkMode==="mine")trackId=(myTracks[d.trk]||{}).id||null;
+        else if(uploadedTrackId)trackId=uploadedTrackId;
+        else{
+          go.textContent="Uploading the track…";
+          const tr=await DB.uploadTrack(nt.file,{title:nt.title,key:nt.key||null,bpm:nt.bpm||null,
+            durationMs:nt.durMs||await audioDuration(nt.file)});
+          if(tr.error){go.disabled=false;go.textContent="Post to the feed";return toast(authMessage(tr.error))}
+          trackId=uploadedTrackId=(tr.data&&tr.data.id)||null;
+          /* so the new post finds its track the moment it is drawn */
+          await loadMyTracks();
+        }
+        go.textContent=media?"Uploading…":"Posting…";
+      }
       if(media){
         const blob=await clipGet(media.id);
         if(!blob){go.disabled=false;go.textContent="Post to the feed";
@@ -7603,9 +8017,14 @@ function composerForm(kind,editing){
         }
         go.textContent="Posting…";
       }
-      const r=await DB.addPost(d.txt,kind,d.fields,path,null,postAs,poster,PIN);
+      /*  d.txt is "…" when nothing was typed - that is the preview's
+          stand-in, and a track post with no words is a real post. */
+      const body=(d.txt==="…")?"":d.txt;
+      const r=await DB.addPost(body,kind,d.fields,path,trackId,postAs,poster,PIN);
       go.disabled=false;go.textContent="Post to the feed";
-      if(r.error)return toast(authMessage(r.error));
+      if(r.error)return toast(uploadedTrackId
+        ?"Your track is on your profile, but the post didn't go up \u2014 "+authMessage(r.error)+". Press Post again."
+        :authMessage(r.error));
       if(media)ATTACHED.delete(media.id);
       /*  The pin belongs to the post that was just written, not to
           the next one. Leaving it set put the last jam's address on
@@ -7657,8 +8076,14 @@ function composerForm(kind,editing){
       save();$("#sheet").classList.remove("on");renderFeed();toast("Post updated");
       return;
     }
+    let trk=d.trk;
+    if(kind==="track"&&trkMode==="new"&&nt){
+      S.me.tracks=S.me.tracks||[];
+      S.me.tracks.push({title:nt.title,key:nt.key||"",bpm:nt.bpm||0,plays:0});
+      trk=S.me.tracks.length-1;
+    }
     S.posts.unshift({id:"u"+Date.now(),who:"me",at:new Date().toISOString(),
-      type:kind,txt:d.txt,fields:d.fields,trk:d.trk,media:media,likes:0});
+      type:kind,txt:d.txt==="…"?"":d.txt,fields:d.fields,trk,media:media,likes:0});
     save();$("#sheet").classList.remove("on");
     feedTab="all";feedShown=FEED_PAGE;renderFeed();renderYou();
     toast("Posted");
@@ -10519,118 +10944,44 @@ function openEdit(){
     just played, and making them leave for a voice-memo app and come
     back loses most of them. Anything filmed goes up as a post from
     the + button, where it plays as video and belongs. */
-let upBlob=null,upDuration=null,upRec={mr:null,stream:null,chunks:[],t0:0,timer:null};
+let upBlob=null,upDuration=null,UP_RP=null;
 function openUpload(){
   upBlob=null;upDuration=null;
   const b=$("#sheetbody");
+  /*  The same shape as the jam card (Stella, 26 Dec: "give it the same
+      interface as for the stories feature"): the recording first, in
+      the card's own box, then what it is called. Key and tempo are
+      hints now, not answers - they used to arrive filled in with
+      "A minor" and "104", and every track whose owner did not notice
+      went on the radio claiming both. */
   b.innerHTML=`<div class="grabber"></div><h2 style="font-size:22px;margin-bottom:6px">Upload a track</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">Goes on your profile and into Jammy Radio's rotation. Filmed it? Pick the video anyway — Jammy keeps the sound and leaves the picture behind.</p>
-    <div class="field"><label>Title</label><input id="up-t" placeholder="Kitchen Demo 2"></div>
-    <div class="split" style="display:flex;gap:10px">
-      <div class="field" style="flex:1"><label>Key</label><input id="up-k" value="A minor"></div>
-      <div class="field" style="flex:1"><label>Tempo</label><input id="up-b" value="104" inputmode="numeric"></div></div>
-
-    <div class="field"><label>The recording</label>
-      <!--  Audio AND video, because a phone films. A video picked here
-            has its audio lane pulled out and the picture discarded
-            (prepareClip) — the radio stays sound-only, and nobody has
-            to go and convert anything first.
-
-            A file input that is display:none cannot be opened by its
-            own label on iOS, which is why this is .vfile and not
-            hidden. That bug cost Sophia an afternoon. -->
-      <label class="btn ghost" for="up-f" style="width:100%;margin:0 0 9px">Choose a file
-        <input type="file" id="up-f" class="vfile" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.aiff,.aif,.caf,.flac,.ogg,.oga,.opus,.wma,.mp4,.mov,.m4v,.webm"></label>
-      <button class="btn ghost" id="up-rec" style="width:100%;margin:0">Record it now</button>
-      <div id="up-recbar" style="display:none;align-items:center;gap:10px;margin-top:9px">
-        <span class="live" style="flex:none"></span>
-        <b id="up-rectime" style="font-variant-numeric:tabular-nums">0:00</b>
-        <button class="btn" id="up-recstop" style="flex:1;margin:0">Stop</button>
-      </div>
-      <div id="up-have" class="dimtext" style="font-size:13px;margin-top:9px"></div>
-      <audio id="up-prev" controls style="width:100%;margin-top:8px;display:none"></audio>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 16px">Goes on your profile and into Jammy Radio's rotation.</p>
+    <div class="cm-sec">
+      <div class="cm-lab">The recording</div>
+      <div id="up-rp"></div>
     </div>
+    <div class="field"><label for="up-t">Title</label><input id="up-t" maxlength="120" placeholder="What is it called?" autocomplete="off"></div>
+    <div class="split" style="display:flex;gap:10px">
+      <div class="field" style="flex:1"><label for="up-k">Key</label><input id="up-k" maxlength="20" placeholder="A minor" autocomplete="off"></div>
+      <div class="field" style="flex:1"><label for="up-b">Tempo</label><input id="up-b" type="number" min="20" max="400" placeholder="bpm" inputmode="numeric"></div></div>
 
     <button class="btn" id="up-go" style="width:100%">Publish to Jammy Radio</button>`;
   $("#sheet").classList.add("on");
 
-  function haveFile(f,how){
-    upBlob=f;
-    $("#up-have").textContent=f?(how+" · "+Math.max(1,Math.round(f.size/1024))+" KB"):"";
-    const pv=$("#up-prev");
-    if(pv.src)URL.revokeObjectURL(pv.src);
-    if(f){pv.src=URL.createObjectURL(f);pv.style.display="block"}
-    else{pv.removeAttribute("src");pv.style.display="none"}
-  }
-  $("#up-f").onchange=async()=>{
-    const f=($("#up-f").files||[])[0];
-    if(!f)return;
-    $("#up-f").value="";          /* so picking the same file twice works */
-
-    /*  Everything goes through prepareClip, here rather than at
-        publish time, so the person hears what they are about to put
-        on the radio before they commit to it:
-          - an audio file that fits goes up exactly as it is
-          - a video gives up its sound, and only its sound - the radio
-            is for listening
-          - anything longer than the radio takes, or bigger than
-            storage takes, opens "Choose the part"
-        and a video with no sound in it is refused now, with a reason,
-        not after publishing. */
-    const have=$("#up-have"), had=have.textContent;
-    const got=await prepareClip(f,"radio",{onBusy:m=>{ if(m)have.textContent=m }});
-    if(!got){ have.textContent=upBlob?had:""; return }
-    upDuration=Math.round(got.dur*1000);
-    const what=fileKind(f)==="video"?"Sound from "+(f.name||"your video"):(f.name||"Chosen file");
-    haveFile(got.file,got.trimmed?what+" \u00B7 "+clipLen(got.start)+"\u2013"+clipLen(got.end):what);
-  };
-
-  $("#up-rec").onclick=async()=>{
-    if(!navigator.mediaDevices||!window.MediaRecorder)
-      return toast("Recording isn't supported in this browser — choose a file instead");
-    try{
-      upRec.stream=await navigator.mediaDevices.getUserMedia({audio:{
-        echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
-    }catch(e){
-      return toast(e&&e.name==="NotAllowedError"
-        ?"Microphone permission is off — turn it on in your browser settings"
-        :"Couldn't open the microphone");
-    }
-    const types=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
-    const mime=types.find(t=>window.MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
-    try{upRec.mr=mime?new MediaRecorder(upRec.stream,{mimeType:mime,audioBitsPerSecond:160000})
-                     :new MediaRecorder(upRec.stream)}
-    catch(e){stopUpRec();return toast("Couldn't start recording here")}
-    upRec.chunks=[];
-    upRec.mr.ondataavailable=e=>{if(e.data&&e.data.size)upRec.chunks.push(e.data)};
-    upRec.mr.onstop=()=>{
-      const type=(upRec.mr&&upRec.mr.mimeType)||mime||"audio/webm";
-      const blob=new Blob(upRec.chunks,{type:type.split(";")[0]});
-      /*  Take the length from the clock that was running, because a
-          webm straight out of MediaRecorder carries no duration in
-          its header — audioDuration() reads Infinity or null from
-          one, and a track with no length can never satisfy the
-          short-track rule in 33_short_tracks_count.sql. So a ten
-          second recording played to the end would never count as a
-          listen, which is the exact bug that rule was written to
-          fix, arriving by another door. */
-      upDuration=Math.max(0,Math.round(Date.now()-upRec.t0));
-      stopUpRec();
-      if(blob.size)haveFile(blob,"Recorded just now");
-    };
-    upRec.mr.start();
-    upRec.t0=Date.now();
-    $("#up-rec").style.display="none";
-    $("#up-recbar").style.display="flex";
-    upRec.timer=setInterval(()=>{
-      const sec=(Date.now()-upRec.t0)/1000;
-      const el2=$("#up-rectime");if(el2)el2.textContent=mmss(sec);
-      /* ten minutes is far past any demo and keeps one slip of the
-         finger from filling her storage quota on its own */
-      if(sec>=600&&upRec.mr&&upRec.mr.state==="recording")upRec.mr.stop();
-    },250);
-  };
-  $("#up-recstop").onclick=()=>{ if(upRec.mr&&upRec.mr.state==="recording")upRec.mr.stop(); };
+  /*  Audio AND video, because a phone films: a video picked here
+      gives up its sound and leaves the picture behind (prepareClip),
+      so the radio stays sound-only and nobody converts anything
+      first. "Choose the part" opens every time, as it does for a jam
+      card, and the radio takes up to six minutes. */
+  const rp=recPicker($("#up-rp"),{key:"radio",id:"up",record:true,
+    note:"You choose the part that plays \u2014 up to 6 minutes. From a video, Jammy keeps just the sound.",
+    onChange:st=>{
+      upBlob=st.file;
+      upDuration=st.file?Math.round(st.dur*1000):null;
+      const t=$("#up-t");
+      if(st.file&&t&&!t.value.trim()&&!st.recorded)t.value=titleFromFile(st.source&&st.source.name);
+    }});
+  UP_RP=rp;
 
   $("#up-go").onclick=async()=>{
     const t=$("#up-t").value.trim()||"Untitled";
@@ -10640,8 +10991,9 @@ function openUpload(){
     /* Signed in, the file is the point. This sheet used to read the title,
        the key and the tempo, throw the audio away, and say "Published —
        you're in the rotation". */
+    if(UP_RP&&UP_RP.recording())return toast("Press Stop first, then publish");
     if(LIVE){
-      if(!file)return toast("Choose an audio file or record one");
+      if(!file)return toast("Add a recording first \u2014 a file, a video or one recorded here");
       const go=$("#up-go");go.disabled=true;go.textContent="Checking…";
 
       /*  Refuse a file with no sound in it, here, with a reason. Still
@@ -10670,14 +11022,6 @@ function openUpload(){
     S.me.tracks.unshift({title:t,key:k||"A minor",bpm:bpm||100,plays:0});
     save();$("#sheet").classList.remove("on");renderYou();renderRadio();toast("Published — you're in the rotation");
   };
-}
-function stopUpRec(){
-  if(upRec.timer)clearInterval(upRec.timer);upRec.timer=null;
-  if(upRec.stream){upRec.stream.getTracks().forEach(t=>t.stop());upRec.stream=null}
-  upRec.mr=null;
-  const r=$("#up-rec"),bar=$("#up-recbar");
-  if(r)r.style.display="";
-  if(bar)bar.style.display="none";
 }
 
 /* How long a recording is, read from the file itself rather than asked for.
@@ -10762,6 +11106,8 @@ async function loadMyTracks(){
     path:t.audio_path, plays:Number(t.plays||0)
   }));
   save();
+  /* a post of yours that was waiting for one of these may find it now */
+  TRACKS_OF.delete("me");
 }
 
 /* ================= BANDS ================= */
@@ -11441,10 +11787,12 @@ async function attachFile(file,opts){
       say "That video is over 60 MB — trim it first", which sent
       people off to another app and lost most of them. */
   const original=isImg?null:file;
+  let part=null;
   if(!isImg){
     const got=await prepareClip(file,"post",{always:!!(opts&&opts.choose)});
     if(!got)return null;
     file=got.file;
+    if(got.trimmed)part={a:got.start,b:got.end};
   }
   const id="pm"+Date.now()+Math.floor(Math.random()*999);
   try{
@@ -11466,7 +11814,7 @@ async function attachFile(file,opts){
         moment from a file that is itself in memory, so there is
         nothing to gain by writing it to the database as well. */
     return {id,kind:"video",poster:pos?pos.url:null,posterBlob:pos?pos.blob:null,
-            dur:pos?pos.dur:0,w:pos?pos.w:640,h:pos?pos.h:360,size:file.size,original};
+            dur:pos?pos.dur:0,w:pos?pos.w:640,h:pos?pos.h:360,size:file.size,original,part};
   }catch(e){
     /*  "Couldn't read that file" told somebody holding a photo that
         the app had failed and nothing about what to do. The two
@@ -12373,7 +12721,7 @@ function openAddMedia(bandId){
     <div class="field"><label>Title</label><input id="am-title" placeholder="Room 214 — new one, take 4"></div>
     <div id="am-audio">
       <div class="split" style="display:flex;gap:10px">
-        <div class="field" style="flex:1"><label>Key</label><input id="am-key" value="A minor"></div>
+        <div class="field" style="flex:1"><label>Key</label><input id="am-key" maxlength="20" placeholder="A minor"></div>
         <!-- Three digits, because the database checks bpm between 20
              and 400 and refuses anything else. A box that accepts
              99999 and then fails on save is the app wasting somebody's
@@ -12381,7 +12729,7 @@ function openAddMedia(bandId){
              maxlength stops the typing; type=number with min/max gives
              phones the numeric keypad and the browser its own check. -->
         <div class="field" style="flex:1"><label>Tempo</label>
-          <input id="am-bpm" value="120" type="number" inputmode="numeric"
+          <input id="am-bpm" placeholder="bpm" type="number" inputmode="numeric"
                  min="20" max="400" maxlength="3" step="1"></div></div>
     </div>
     <div id="am-video" style="display:none">
@@ -12435,8 +12783,9 @@ function openAddMedia(bandId){
       const r=await DB.addBandMedia(bandId,got.file,{
         media, title,
         visibility: vis,
-        key: media==="track"?($("#am-key").value||"A minor"):null,
-        bpm: media==="track"?(+$("#am-bpm").value||120):null,
+        /* a hint in the box is not an answer: blank stays blank */
+        key: media==="track"?($("#am-key").value.trim()||null):null,
+        bpm: (media==="track"&&+$("#am-bpm").value)?Math.min(400,Math.max(20,Math.round(+$("#am-bpm").value))):null,
         clip_kind: media==="clip"?$("#am-kind").value:null
       });
       go.disabled=false; go.textContent="Add it";

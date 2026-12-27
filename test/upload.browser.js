@@ -124,6 +124,15 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
   const errors = [];
   page.on("pageerror", (e) => { if (!/TUNNEL|fonts\./.test(e.message)) errors.push(e.message); });
 
+  /*  Since 26 Dec "Choose the part" opens for every file picked, as
+      it does for a jam card. Keeping all of it is one tap. */
+  const keepAll = async (ms = 15000) => {
+    await page.waitForSelector("#trimmer", { timeout: ms }).catch(() => {});
+    if (await page.$("#trimmer")) {
+      await page.click("#tr-use");
+      await page.waitForFunction(() => !document.querySelector("#trimmer"), null, { timeout: ms }).catch(() => {});
+    }
+  };
   await page.goto(`http://localhost:${PORT}/index.html`);
   await page.waitForTimeout(1200);
   ok(errors.length === 0, "the app opens with no errors" + (errors[0] ? " — " + errors[0] : ""));
@@ -174,15 +183,16 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
        "accept: " + accept);
 
     await page.setInputFiles("#up-f", path.join(FIX, "tone.mp3"));
+    await keepAll();
     await page.waitForFunction(() => !!upBlob, null, { timeout: 8000 }).catch(() => {});
 
     const got = await page.evaluate(() => ({
       type: upBlob && upBlob.type,
-      label: document.querySelector("#up-have").textContent,
-      preview: document.querySelector("#up-prev").style.display,
+      label: (document.querySelector("#up-have") || {}).textContent || "",
+      listen: !!document.querySelector("#up-play"),
     }));
     ok(/^audio\//.test(got.type || ""), `an mp3 is taken as it is (${got.type})`);
-    ok(got.preview === "block", "and you can hear it before publishing");
+    ok(got.listen, "and you can hear it before publishing");
   }
 
   /* ---------------------------------------------------------- */
@@ -190,6 +200,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
   {
     await page.evaluate(() => { upBlob = null; });
     await page.setInputFiles("#up-f", path.join(FIX, "withsound.mp4"));
+    await keepAll();
     /* decoding an mp4's audio lane takes real time */
     await page.waitForFunction(() => !!upBlob, null, { timeout: 15000 }).catch(() => {});
 
@@ -237,6 +248,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
   {
     await page.evaluate(() => { upBlob = null; });
     await page.setInputFiles("#up-f", path.join(FIX, "withsound.mp4"));
+    await keepAll();
     await page.waitForFunction(() => !!upBlob, null, { timeout: 15000 }).catch(() => {});
 
     await page.evaluate(() => { document.querySelector("#up-t").value = "Porch take"; });

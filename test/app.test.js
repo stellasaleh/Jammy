@@ -1549,7 +1549,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(!api._log.some((l) => l.startsWith("uploadTrack")),
        "publishing without a file does not pretend to publish");
     const t1 = w.document.querySelector("#toast");
-    ok(t1 && /audio file/i.test(t1.textContent), "it asks for one instead");
+    ok(t1 && /add a recording/i.test(t1.textContent), "it asks for one instead", t1 && t1.textContent);
   }
 
   console.log("\n48c. NO BAND CALLED \"BAND\"");
@@ -1715,12 +1715,19 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         sound, and what comes back is what gets published. If that is
         ever bypassed, a .mov reaches the radio as a .mov - or a
         seven-minute song reaches storage whole. */
+    /*  Since 26 Dec the sheet uses the jam card's recording box
+        (recPicker), which sends EVERY file through prepareClip with
+        the place's rule and always:true - Choose the part opens every
+        time, as it does for a story - and what the box hands back is
+        what is published. */
     const src = fs.readFileSync(APP, "utf8");
-    const onchange = (src.match(/\$\("#up-f"\)\.onchange[\s\S]{0,1600}/) || [""])[0];
-    ok(/prepareClip\(f,"radio"/.test(onchange),
-       "a file picked here goes through Choose the part, with the radio's rule",
+    const upload = (src.match(/function openUpload\(\)\{[\s\S]{0,3200}/) || [""])[0];
+    const picker = (src.match(/function recPicker\(host,opts\)\{[\s\S]{0,6000}/) || [""])[0];
+    ok(/recPicker\(\$\("#up-rp"\),\{key:"radio"/.test(upload)
+       && /prepareClip\(file,opts\.key,\{always:true/.test(picker),
+       "a file picked here goes through Choose the part, with the radio's rule, every time",
        "without this the radio receives the video itself, or a whole long file");
-    ok(/haveFile\(got\.file/.test(onchange),
+    ok(/upBlob=st\.file/.test(upload),
        "and what is published is what came out of it");
     const rules = (src.match(/const CLIP_RULES=\{[\s\S]{0,900}?\n\};/) || [""])[0];
     ok(/radio:\s*\{out:"audio"/.test(rules),

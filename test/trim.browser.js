@@ -165,12 +165,18 @@ const fs_size_mp3 = fs.statSync(path.join(FIX, "song-2min.mp3")).size;
   await p.evaluate(() => document.querySelector("#sheet").classList.remove("on"));
 
   console.log("\n3. A SONG THAT FITS GOES UP AS IT IS");
+  /*  Since 26 Dec "Choose the part" opens every time, as it does for
+      a story. Keeping all of it must still send the very same file. */
   await p.evaluate(() => { openUpload(); upBlob = null });
   await p.waitForTimeout(200);
   await p.setInputFiles("#up-f", path.join(FIX, "song-2min.mp3"));
+  await waitTrim(true);
+  ok(await trimOpen(), "the chooser opens, as it does for a jam card");
+  await p.click("#tr-use");
+  await waitTrim(false, 10000);
   await p.waitForFunction(() => !!upBlob, null, { timeout: 10000 }).catch(() => {});
   const fits = await p.evaluate(() => ({ trim: !!document.querySelector("#trimmer"), type: upBlob && upBlob.type, size: upBlob && upBlob.size }));
-  ok(!fits.trim && fits.type === "audio/mpeg" && fits.size === fs_size_mp3, "no chooser, no re-encoding: the same file", JSON.stringify(fits));
+  ok(!fits.trim && fits.type === "audio/mpeg" && fits.size === fs_size_mp3, "keeping all of it: no re-encoding, the same file", JSON.stringify(fits));
   await p.evaluate(() => document.querySelector("#sheet").classList.remove("on"));
 
   console.log("\n4. A VIDEO POST LONGER THAN A MINUTE");
@@ -241,9 +247,8 @@ const fs_size_mp3 = fs.statSync(path.join(FIX, "song-2min.mp3")).size;
   const hevcFile = path.join(FIX, "hevc-20s.mov");
   await p.evaluate(() => composerForm("note", null)); await p.waitForTimeout(250);
   await p.setInputFiles("#cp-file", hevcFile);
-  await p.waitForFunction(() => !!document.querySelector("#cp-mediaprev .attached"), null, { timeout: 15000 }).catch(() => {});
-  ok(!(await trimOpen()), "a 20-second video that fits goes straight on, untouched");
-  await p.click("#cp-trim"); await waitTrim(true);
+  await waitTrim(true, 15000);
+  ok(await trimOpen(), "a 20-second video that fits still opens Choose the part, as a story does");
   await p.evaluate(() => { trSet(4, 12, "move"); trFollow(); trPaint() });
   await p.click("#tr-use");
   await waitTrim(false, 30000);
