@@ -2774,7 +2774,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27d";
+const BUILD="2026-12-27e";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -13598,7 +13598,7 @@ function renderStep(){
       if(m==="google"||m==="apple"){
         b.disabled=true;
         if(m==="google")googleLeaving();
-        const r=m==="google"?await JammyAPI.auth.googleOAuth()
+        const r=m==="google"?await googleDirect()
                             :await JammyAPI.auth.appleOAuth();
         b.disabled=false;
         if(r&&r.error)toast("Couldn't start that sign-in — "+authMessage(r.error));
@@ -13959,6 +13959,8 @@ const AUTH_RETURN=(()=>{
     error: err,
     errorText: pick("error_description")||err||null,
     pending: !!(pick("code")||pick("access_token")),
+    /* Google itself, straight back to Jammy - see googleDirect() */
+    idToken: h.get("id_token")||null,
   };
 })();
 
@@ -14015,6 +14017,68 @@ async function waitForSession(ms){
     written down and the arrival is checked. See googleLeaving and
     googleReturned. */
 const GOOGLE_TRIP="jammy:gtrip";
+const GOOGLE_NONCE="jammy:gnonce";
+
+/*  GOOGLE WITHOUT THE CLIENT SECRET.  (26 December)
+
+    The ordinary route goes Jammy -> Google -> Supabase -> Jammy, and
+    in the middle Supabase trades Google's one-time code for the
+    person's details using a CLIENT SECRET it keeps. Google checks
+    that secret on every single sign-in. When the copy Supabase holds
+    stops matching Google's - rotated, retyped, pasted with a stray
+    character - every sign-in fails at that step. Supabase's own log
+    said exactly that: invalid_client, "The provided client secret is
+    invalid." From the outside it looks like a loop.
+
+    This route has no secret in it anywhere. Google sends the person
+    straight back to Jammy carrying an ID token - a short note Google
+    has signed - and Supabase checks Google's signature against the
+    Client ID it already has. Nothing to rotate, nothing to mistype.
+
+    It needs one thing set up once, and it is: Jammy's own address is
+    on the Google client's list of Authorized redirect URIs.
+
+    prompt=select_account keeps a real account chooser every time, so
+    nobody is signed in as whichever Google account happened to be
+    open (the reason Google's own drop-in button was taken out). */
+async function googleDirect(){
+  const cid=(window.JAMMY_CONFIG||{}).googleClientId;
+  if(!cid)return JammyAPI.auth.googleOAuth();
+  const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,"0")).join("");
+  const raw=hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
+  let hashed=null;
+  try{ hashed=hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))) }catch(e){}
+  try{ if(hashed)localStorage.setItem(GOOGLE_NONCE,raw);else localStorage.removeItem(GOOGLE_NONCE) }catch(e){}
+  const q=new URLSearchParams({
+    client_id:cid,
+    redirect_uri:JammyAPI.auth.oauthReturn(),
+    response_type:"id_token",
+    scope:"openid email profile",
+    nonce:hashed||raw,
+    prompt:"select_account",
+    state:"jammy-google",
+  });
+  location.assign("https://accounts.google.com/o/oauth2/v2/auth?"+q.toString());
+  return {data:{},error:null};
+}
+
+/*  Back from googleDirect() with Google's signed note in the address. */
+async function googleDirectReturned(token){
+  let raw=null;
+  try{ raw=localStorage.getItem(GOOGLE_NONCE);localStorage.removeItem(GOOGLE_NONCE) }catch(e){}
+  try{ sessionStorage.removeItem(GOOGLE_TRIP) }catch(e){}
+  clearAuthReturn();
+  let r=await JammyAPI.auth.googleIdToken(token,raw||undefined);
+  /* a nonce this device mixed up is not worth failing a real sign-in over */
+  if(r&&r.error&&raw&&/nonce/i.test(String(r.error.message||"")))
+    r=await JammyAPI.auth.googleIdToken(token);
+  if(r&&r.error){
+    showAuthProblem("Google signed you in, but Jammy couldn't finish: "+
+      (r.error.message||String(r.error)));
+    return;
+  }
+  await adoptSession();
+}
 
 function googleLeaving(){
   try{ sessionStorage.setItem(GOOGLE_TRIP, String(Date.now())) }catch(e){}
@@ -14185,7 +14249,16 @@ if(S.onboarded)setTimeout(()=>locateOnLaunch(),250);
          exists.
 
       3. An ordinary load. Behave exactly as before.                */
-if(LIVE&&AUTH_RETURN.error){
+if(LIVE&&AUTH_RETURN.idToken){
+  if(!S.onboarded){obGo(0);$("#onb").classList.add("on")}
+  toast("Signing you in\u2026");
+  googleDirectReturned(AUTH_RETURN.idToken);
+}else if(LIVE&&AUTH_RETURN.error==="access_denied"){
+  /* they pressed Cancel at Google: nothing went wrong, say nothing much */
+  clearAuthReturn();
+  if(!S.onboarded){obResume();$("#onb").classList.add("on")}
+  if(S.onboarded)resumeSession();
+}else if(LIVE&&AUTH_RETURN.error){
   if(!S.onboarded){obGo(0);$("#onb").classList.add("on")}
   clearAuthReturn();
   setTimeout(()=>showAuthProblem(AUTH_RETURN.errorText),400);

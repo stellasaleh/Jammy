@@ -246,8 +246,15 @@
         The nonce is optional and deliberately not sent: Supabase
         only checks one if the token carries one, and adding it here
         would be one more thing to get wrong for no gain today. */
-    googleIdToken: (token) =>
-      call(() => sb.auth.signInWithIdToken({ provider: "google", token })),
+    /*  The nonce is the raw value whose SHA-256 was sent to Google.
+        Supabase hashes it and compares. Left out when this device
+        lost it on the way (a home-screen app that came back through
+        Safari): the project has "Skip nonce checks" on, so the
+        signature check alone decides. */
+    googleIdToken: (token, nonce) =>
+      call(() => sb.auth.signInWithIdToken(nonce
+        ? { provider: "google", token, nonce }
+        : { provider: "google", token })),
 
     providers: async () => {
       try {
