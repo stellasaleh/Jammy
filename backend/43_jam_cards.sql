@@ -238,3 +238,8 @@ begin
   raise notice 'jam_cards installed.';
 end
 $proof$;
+
+-- Tell the API about the new table and function straight away, so
+-- the app can post a card the moment this finishes rather than
+-- after the API's own cache catches up.
+notify pgrst, 'reload schema';
