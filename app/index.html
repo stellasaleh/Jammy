@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#120A0D;
@@ -273,6 +273,138 @@ nav .nb[hidden]{display:none}
 .story.live .ring{background:var(--mag)}
 .story .lv{display:block;margin:-9px auto 0;position:relative;background:var(--mag);color:#fff;font-size:8.5px;font-weight:700;
   padding:1px 5px;border-radius:4px;width:max-content;letter-spacing:.04em}
+/* ---------- jam cards: the rail, the story, the maker ---------- */
+/*  Somebody's cards you have already watched: the ring goes quiet,
+    the way every stories rail marks what is new. */
+.story.seen .ring{background:var(--line)}
+.story.me .plus{cursor:pointer}
+body.cv-open{overflow:hidden}
+
+#cardview{--cvw:min(100vw,calc((100vh - 70px)*.5625));
+  position:fixed;inset:0;z-index:84;display:none;flex-direction:column;align-items:center;justify-content:center;
+  background:#000;color:#fff;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@supports (height:100dvh){#cardview{
+  --cvw:min(100vw,calc((100dvh - 70px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))*.5625))}}
+#cardview.on{display:flex;animation:pzin .16s ease-out}
+#cardview:focus{outline:none}
+/*  On a phone the story sits at the top, under the clock, the way
+    every stories app does it; the spare height goes to the buttons
+    and the home bar, not to a black band above the photo. */
+@media (max-width:600px){#cardview{justify-content:flex-start;padding-top:max(6px,env(safe-area-inset-top,0px))}}
+.cv-stage{position:relative;flex:none;width:var(--cvw);aspect-ratio:9/16;border-radius:12px;overflow:hidden;
+  background:#1A1012;touch-action:none;cursor:pointer}
+.cv-stage .cv-card{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cv-stage .cv-wave{position:absolute;display:block;pointer-events:none}
+.cv-load{position:absolute;inset:0;display:none;background:linear-gradient(160deg,#2A1520,#120A0D)}
+.cv-stage.loading .cv-load,.cs-prev .cv-load{display:block}
+.cv-load::after{content:"";position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;border-radius:50%;
+  border:3px solid rgba(247,240,228,.2);border-top-color:#F7F0E4;animation:cvspin .8s linear infinite}
+@keyframes cvspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.cv-load::after{animation-duration:2.4s}#cardview.on{animation:none}}
+/*  No dark band behind the header: her photo is meant to be seen
+    untouched up there. The bars and the name carry their own soft
+    shadow instead, which holds them up over a bright sky. */
+.cv-top{position:absolute;left:0;right:0;top:0;z-index:3;padding:10px 6px 0 12px;transition:opacity .2s}
+.cv-stage.paused .cv-top{opacity:0}
+.cv-bars{display:flex;gap:4px;padding-right:6px}
+.cv-bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.38);overflow:hidden;
+  box-shadow:0 0 3px rgba(0,0,0,.28)}
+.cv-bars b{display:block;height:100%;background:#fff;width:0}
+.cv-who{display:flex;align-items:center;gap:9px;margin-top:9px}
+.cv-who .av{width:34px;height:34px;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.75),0 1px 6px rgba(0,0,0,.35)}
+.cv-nm{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;text-shadow:0 1px 8px rgba(0,0,0,.55)}
+.cv-nm b{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-nm span{font-size:13px;opacity:.85;white-space:nowrap}
+.cv-ib{width:42px;height:42px;flex:none;border:0;background:none;color:#fff;display:grid;place-items:center;
+  cursor:pointer;filter:drop-shadow(0 1px 4px rgba(0,0,0,.55));padding:0}
+.cv-ib svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cv-hint{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:4;border:0;cursor:pointer;
+  background:rgba(18,10,13,.74);color:#F7F0E4;font:600 15px "Inter Tight",sans-serif;padding:12px 20px;
+  border-radius:999px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.cv-hint[hidden]{display:none}
+.cv-foot{flex:none;display:flex;gap:10px;width:var(--cvw);padding:12px 12px 4px}
+.cv-btn{flex:1;height:44px;border-radius:999px;border:1px solid rgba(247,240,228,.26);background:rgba(247,240,228,.07);
+  color:#F7F0E4;font:600 15px "Inter Tight",sans-serif;display:inline-flex;align-items:center;justify-content:center;
+  gap:8px;cursor:pointer;padding:0 14px}
+.cv-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cv-btn.cv-sq{flex:none;width:44px;padding:0}
+.cv-btn[hidden]{display:none}
+.cv-btn:focus-visible,.cv-ib:focus-visible,.cv-hint:focus-visible{outline:2px solid #F7F0E4;outline-offset:2px}
+
+#cardshare{position:fixed;inset:0;z-index:88;display:none;flex-direction:column;justify-content:flex-end;
+  background:rgba(6,2,8,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#cardshare.on{display:flex}
+.cs-body{background:var(--bg);color:var(--text);border-radius:24px 24px 0 0;border-top:1px solid var(--line);
+  padding:8px 18px calc(20px + env(safe-area-inset-bottom,0px));max-height:94%;overflow-y:auto;
+  width:100%;max-width:520px;margin:0 auto}
+.cs-h{font-size:21px;margin:0 0 4px;text-align:center;text-wrap:balance}
+.cs-p{font-size:13.5px;color:var(--dim);margin:0 0 12px;text-align:center}
+.cs-prev{position:relative;width:min(44vw,200px);aspect-ratio:9/16;margin:6px auto 16px;border-radius:14px;
+  overflow:hidden;box-shadow:0 18px 40px -18px rgba(0,0,0,.7);background:#1A1012}
+.cs-prev img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cs-main{width:100%;min-height:58px;gap:11px}
+.cs-main span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;text-align:left}
+.cs-main small{font-size:12px;font-weight:500;opacity:.88}
+.cs-wide{width:100%;margin-top:9px}
+.cs-tip{font-size:12.5px;color:var(--dim);text-align:center;margin:12px 0 0}
+
+#cardmake{position:fixed;inset:0;z-index:84;display:none;flex-direction:column;background:var(--bg);color:var(--text);
+  padding-top:env(safe-area-inset-top,0px)}
+#cardmake.on{display:flex}
+.cm-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:8px max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
+.cm-head b{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:17px;letter-spacing:-.02em}
+.cm-hb{border:0;background:none;color:var(--text);font:600 15px "Inter Tight",sans-serif;padding:9px 10px;
+  border-radius:999px;cursor:pointer;min-height:40px}
+.cm-go{background:var(--mag-btn,var(--mag));color:#fff;padding:9px 17px}
+.cm-go:disabled{opacity:.6}
+.cm-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.cm-inner{max-width:560px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px))
+  calc(30px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.cm-prevwrap{display:flex;justify-content:center;margin-bottom:22px}
+.cm-prev{position:relative;width:min(50vw,230px);aspect-ratio:9/16;border-radius:16px;overflow:hidden;
+  background:#1A1012;box-shadow:0 20px 44px -22px rgba(0,0,0,.75)}
+.cm-prev .cm-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cm-addphoto{position:absolute;left:50%;top:21%;transform:translate(-50%,-50%);z-index:2;display:flex;align-items:center;
+  gap:7px;border:0;border-radius:999px;padding:10px 15px;background:rgba(18,10,13,.66);color:#F7F0E4;
+  font:600 13.5px "Inter Tight",sans-serif;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  cursor:pointer;white-space:nowrap}
+.cm-prev:not(.nophoto) .cm-addphoto{left:auto;right:8px;top:8px;transform:none;padding:7px 11px;font-size:12px}
+.cm-addphoto svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.cm-sec{margin-bottom:18px}
+.cm-lab{font-size:12.5px;font-weight:600;color:var(--dim);margin-bottom:7px}
+.cm-colors{display:flex;gap:10px}
+.cm-sw{flex:1;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:14px;border:1.5px solid var(--line);
+  background:var(--surface);color:var(--text);font:600 14.5px "Inter Tight",sans-serif;cursor:pointer;min-height:48px}
+.cm-sw i{width:28px;height:28px;border-radius:50%;flex:none}
+.cm-sw.on{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}
+.cm-rec{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
+.cm-recb{width:100%}
+.cm-note{font-size:12.5px;color:var(--dim);margin:8px 2px 0}
+.cm-rec>.cm-note:first-child{margin-top:0}
+.cm-recrow{display:flex;align-items:center;gap:11px}
+.cm-play{width:42px;height:42px;border-radius:50%;border:0;flex:none;background:var(--mag-btn,var(--mag));color:#fff;
+  display:grid;place-items:center;cursor:pointer}
+.cm-play svg{width:16px;height:16px;fill:currentColor}
+.cm-rect{flex:1;min-width:0}
+.cm-rect b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-rect span{font-size:12.5px;color:var(--dim)}
+.cm-row3{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:8px}
+.cm-row2{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.cm-row3 .field,.cm-row2 .field{min-width:0}
+.cm-person{display:flex;gap:8px;margin-bottom:8px}
+.cm-person input{min-width:0;flex:1.25;background:var(--surface);border:1px solid var(--line);border-radius:13px;
+  padding:11px 13px;font:inherit;font-size:16px;color:var(--text);-webkit-text-fill-color:var(--text)}
+.cm-person .cm-pi{flex:1}
+.cm-person input:focus{border-color:var(--mag);outline:none}
+.cm-rm{flex:none;width:40px;border:0;background:none;color:var(--dim);display:grid;place-items:center;cursor:pointer}
+.cm-rm svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.cm-add{border:0;background:none;color:var(--mag-ink,var(--mag));font:600 14px "Inter Tight",sans-serif;
+  padding:8px 2px;cursor:pointer}
+.cm-add[hidden]{display:none}
+.cm-check{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:4px;cursor:pointer}
+.cm-check input{width:20px;height:20px;accent-color:var(--mag);flex:none}
 .post{padding:14px 16px;border-bottom:1px solid var(--line)}
 .prow{display:flex;gap:10px;align-items:center}
 .prow .av{width:42px;height:42px}
@@ -1079,7 +1211,7 @@ button.bavbig,button.avbig{cursor:pointer}
 .trow .t span{font-size:12px;color:var(--dim)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));
   background:var(--surface2);border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:999px;
-  font-size:13.5px;font-weight:500;z-index:80;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:0 10px 30px -10px rgba(0,0,0,.6)}
+  font-size:13.5px;font-weight:500;z-index:130;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:0 10px 30px -10px rgba(0,0,0,.6)}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(-4px)}
 #modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(6,2,8,.8)}
 #modal.on{display:flex}
@@ -2218,7 +2350,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27a";
+const BUILD="2026-12-27b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3038,11 +3170,11 @@ function serverMedia(path,posterPath){
 
 async function loadFeed(more){
   if(!LIVE||feedLoading)return;
-  /*  Who is free is refreshed alongside the feed rather than on its
-      own timer: it is the strip directly above the posts, and the
-      two should never disagree about how fresh they are. Not
-      awaited — a slow answer must not hold up the feed. */
-  if(!more)loadFree();
+  /*  The jam cards are refreshed alongside the feed rather than on
+      their own timer: they are the strip directly above the posts,
+      and the two should never disagree about how fresh they are.
+      Not awaited - a slow answer must not hold up the feed. */
+  if(!more)loadCards();
   if(more&&feedEnd)return;
   feedLoading=true;
   const r=await DB.feedPage(more?feedCursor:null,20,more?feedCursorId:null);
@@ -3542,31 +3674,79 @@ async function loadFree(){
 }
 
 /* ============================================================
-   JAM CARDS — drawing the thing people post somewhere else
+   JAM CARDS — the only thing anybody posts as a story
 
-   Stella: "The background of the share card is a photo that they
-   upload... filter it colour wise to that deep fuchsia or tangerine
-   or plum... then you upload the audio track from playing together,
-   the song, the key, the length, the people, the location."
+   Stella, 27 Dec: "i want a photo, no tint or color behind it
+   until you reach the text and then I want a little color to fade
+   in as a gradient so the text is legible against a semi-opaque
+   coloring that shows the brand. I want the waveform visible at
+   the bottom... stats on the bottom half of the page set to a
+   semi-opaque color gradient of choice from either orange, or
+   purple pink... instead of clicking play to listen to it it
+   should instead just automatically play in the background as a
+   story."
 
-   Drawn on a canvas rather than built out of HTML, because the
-   whole point is to leave Jammy: a canvas becomes a PNG, and a PNG
-   goes to the camera roll, to Messages, to Instagram. An HTML card
-   can only be screenshotted, and a screenshot carries the phone's
-   status bar and whatever the browser felt like showing.
+   So, top to bottom:
+     1. her photo, untouched - no wash, no logo, nothing on it
+     2. the colour she picked, arriving only where the words do,
+        and never fully opaque - the photo still shows through
+     3. on that colour: when and where, the song, three Strava-style
+        stats, the people and what they played
+     4. the recording's own waveform along the bottom
+     5. her handle and the Jammy wordmark
+   No play button. In a story the sound simply plays; the waveform
+   fills as it does (jamWaveOverlay, further down).
 
-   1080x1920 is Instagram's story size. Everything below is written
-   in those pixels and scaled at the end, so the same code draws the
-   preview on screen and the file that gets shared.
+   Type is the brand kit's, exactly: Bricolage Grotesque for the
+   display words and numbers, Inter Tight for names, JetBrains Mono
+   for the small data labels. A canvas does not wait for web fonts
+   the way a page does - it silently draws in a fallback instead,
+   which is why earlier cards came out in the wrong typeface - so
+   jamFontsReady() loads every face this card uses before a single
+   letter is drawn.
+
+   1080x1920 is Instagram's story size. Everything is written in
+   those pixels, so the preview on screen and the file that gets
+   shared are the same drawing.
    ============================================================ */
 const CARD_W=1080, CARD_H=1920;
+const CARD_CREAM="#F7F0E4";
+const CARD_M=92;                         /* side margin */
 
-const JAMCARD_TINTS={
-  none:      {label:"None",      a:"#1A1012", b:"#1A1012"},
-  fuchsia:   {label:"Fuchsia",   a:"#C9174A", b:"#6E0F34"},
-  tangerine: {label:"Tangerine", a:"#E0622C", b:"#B33A12"},
-  plum:      {label:"Plum",      a:"#6E0F34", b:"#2A0714"}
+/*  The two colours she asked for. Each fades in as its brightest
+    brand tone and deepens underneath the words, so the edge where
+    the colour arrives glows, and the small type sits on something
+    dark enough to read. `ink` is the colour of the initials inside
+    a cream avatar; `dot` is the wordmark's dot - the other brand
+    colour, so every card carries one fuchsia and one orange, which
+    is the brand kit's rule. */
+const JAMCARD_COLORS={
+  berry:  {label:"Berry",  top:"#E5285C", mid:"#B01344", low:"#4A1250", ink:"#4A1250", dot:"#F58220"},
+  orange: {label:"Orange", top:"#F58220", mid:"#EC6A1E", low:"#A8390E", ink:"#93300B", dot:"#E5285C"}
 };
+function jamColor(k){
+  if(k==="orange"||k==="tangerine")return JAMCARD_COLORS.orange;
+  return JAMCARD_COLORS.berry;
+}
+
+/*  Every face and weight the card draws with. document.fonts.load
+    resolves once the file is in; the three-second race means a
+    phone with no signal still gets a card, just in fallback type,
+    rather than a share sheet that never opens. */
+const JAMCARD_FONTS=[
+  "800 120px 'Bricolage Grotesque'","700 84px 'Bricolage Grotesque'",
+  "600 34px 'Inter Tight'","500 34px 'Inter Tight'",
+  "500 30px 'JetBrains Mono'","400 27px 'JetBrains Mono'"
+];
+let jamFontsP=null;
+function jamFontsReady(){
+  if(!document.fonts||!document.fonts.load)return Promise.resolve();
+  if(!jamFontsP)jamFontsP=Promise.race([
+    Promise.all(JAMCARD_FONTS.map(f=>document.fonts.load(f).catch(()=>null))),
+    new Promise(r=>setTimeout(r,3000))
+  ]);
+  return jamFontsP;
+}
 
 function loadImg(src){
   return new Promise(res=>{
@@ -3578,13 +3758,18 @@ function loadImg(src){
   });
 }
 
-/*  Cover-fit, the same rule CSS background-size:cover uses: fill the
-    frame and crop the overflow, never squash the picture. Somebody's
-    photo of their drummer stretched sideways is worse than no photo. */
-function drawCover(x,img,w,h){
-  const r=Math.max(w/img.width,h/img.height);
+/*  Cover-fit - fill the frame, crop the overflow, never squash - but
+    with the middle of the photo lifted to `focus` of the way down
+    instead of the dead centre. The lower part of the card is under
+    the colour and the words; the part people actually look at is
+    the top. A photo centred at 50% would put somebody's face right
+    where the colour starts. */
+function drawCover(x,img,w,h,focus){
+  const f=focus==null?0.5:Math.min(0.5,Math.max(0.2,focus));
+  const need=2*Math.max(f,1-f)*h;           /* tall enough to cover with its middle at f */
+  const r=Math.max(w/img.width,need/img.height);
   const dw=img.width*r, dh=img.height*r;
-  x.drawImage(img,(w-dw)/2,(h-dh)/2,dw,dh);
+  x.drawImage(img,(w-dw)/2,f*h-dh/2,dw,dh);
 }
 
 function fmtLen(sec){
@@ -3593,37 +3778,107 @@ function fmtLen(sec){
   return m>=60 ? Math.floor(m/60)+"h "+(m%60)+"m" : m+":"+String(s).padStart(2,"0");
 }
 
-/*  The waveform is Jammy's trace, the way a route map is Strava's.
-    Drawn from the real audio when it can be decoded, and from the
-    card's own id when it cannot, so a card without a readable file
-    still looks like a Jammy card rather than a blank strip. */
-async function cardWave(card){
-  const bars=64;
-  if(card.audioUrl&&window.AudioContext){
-    try{
-      const r=await fetch(card.audioUrl);
-      const buf=await r.arrayBuffer();
-      const ac=new (window.AudioContext||window.webkitAudioContext)();
-      const dec=await ac.decodeAudioData(buf);
-      const ch=dec.getChannelData(0), step=Math.floor(ch.length/bars)||1;
-      const out=[];
-      for(let i=0;i<bars;i++){
-        let peak=0;
-        for(let j=0;j<step;j+=8){ const v=Math.abs(ch[i*step+j]||0); if(v>peak)peak=v }
-        out.push(Math.min(1,peak*1.6));
-      }
-      try{ ac.close() }catch(e){}
-      const top=Math.max(...out)||1;
-      return out.map(v=>Math.max(0.08,v/top));
-    }catch(e){ /* fall through to the drawn-from-id version */ }
+/* ---------- letter-spacing, with a way through for older phones ----------
+   ctx.letterSpacing is recent (Safari only picked it up in 2025). Where
+   it is missing, positive tracking - the small capitals - is drawn a
+   letter at a time; negative tracking on the big title is simply
+   skipped, which costs a little tightness and keeps the kerning. */
+const CARD_HAS_LS=(()=>{ try{ return "letterSpacing" in document.createElement("canvas").getContext("2d") }catch(e){ return false } })();
+function cardMeasure(x,t,sp){
+  sp=sp||0;
+  if(!sp)return x.measureText(t).width;
+  if(CARD_HAS_LS){ x.letterSpacing=sp+"px"; const w=x.measureText(t).width-sp; x.letterSpacing="0px"; return w }
+  if(sp<0)return x.measureText(t).width;
+  let w=0; for(const ch of t)w+=x.measureText(ch).width+sp;
+  return w-sp;
+}
+function cardText(x,t,left,y,sp){
+  sp=sp||0;
+  if(!sp){ x.fillText(t,left,y); return }
+  if(CARD_HAS_LS){ x.letterSpacing=sp+"px"; x.fillText(t,left,y); x.letterSpacing="0px"; return }
+  if(sp<0){ x.fillText(t,left,y); return }
+  let cx=left; for(const ch of t){ x.fillText(ch,cx,y); cx+=x.measureText(ch).width+sp }
+}
+/*  Shorten with an ellipsis until it fits. */
+function cardFit(x,t,max,sp){
+  t=String(t||"");
+  if(cardMeasure(x,t,sp)<=max)return t;
+  while(t.length>1&&cardMeasure(x,t+"\u2026",sp)>max)t=t.slice(0,-1);
+  return t.replace(/[\s,;:\u00B7.\-]+$/,"")+"\u2026";
+}
+
+/*  Flats and sharps, drawn. None of the three brand typefaces has a
+    ♭ or a ♯ in it, so typing one would drop that single character
+    into whatever system font the phone has - a different weight
+    and shape sitting in the middle of "B♭ min". These are drawn
+    at the weight of the number next to them. Returns the width. */
+function cardAccidental(x,kind,left,base,em){
+  const sw=em*0.085;
+  x.save();
+  x.lineCap="round"; x.lineJoin="round"; x.lineWidth=sw;
+  x.strokeStyle=x.fillStyle;
+  let w;
+  if(kind==="flat"){
+    const sx=left+sw/2, top=base-em*0.78, bowlTop=base-em*0.36;
+    x.beginPath(); x.moveTo(sx,top); x.lineTo(sx,base); x.stroke();
+    x.beginPath();
+    x.moveTo(sx,bowlTop+em*0.06);
+    x.bezierCurveTo(sx+em*0.12,bowlTop-em*0.05, sx+em*0.36,bowlTop-em*0.02, sx+em*0.33,bowlTop+em*0.12);
+    x.bezierCurveTo(sx+em*0.30,bowlTop+em*0.25, sx+em*0.12,base-em*0.04, sx,base);
+    x.stroke();
+    w=em*0.42;
+  }else{
+    const h=em*0.74, top=base-em*0.66, gap=em*0.17, sx=left+em*0.07;
+    x.beginPath();
+    x.moveTo(sx,top+em*0.04); x.lineTo(sx,top+h);
+    x.moveTo(sx+gap,top); x.lineTo(sx+gap,top+h-em*0.04);
+    x.stroke();
+    x.lineWidth=sw*1.25;
+    x.beginPath();
+    x.moveTo(sx-em*0.09,top+h*0.36); x.lineTo(sx+gap+em*0.09,top+h*0.28);
+    x.moveTo(sx-em*0.09,top+h*0.70); x.lineTo(sx+gap+em*0.09,top+h*0.62);
+    x.stroke();
+    w=em*0.44;
   }
-  let seed=hash(String(card.id||card.title||"jammy"));
-  const out=[];
-  for(let i=0;i<bars;i++){
-    seed=(seed*1103515245+12345)&0x7fffffff;
-    out.push(0.15+((seed>>8)%80)/100);
-  }
+  x.restore();
+  return w;
+}
+
+/* ---------- the facts ---------- */
+
+/*  "B♭ minor", "Bb min", "F# m", "C major", "Dorian in D" - musicians
+    write keys every way there is. Pull out the root, the accidental
+    and minor/major; anything that does not parse is shown as typed,
+    because a slightly odd card beats a missing fact. */
+function cardKeyParts(s){
+  s=String(s||"").trim();
+  if(!s)return null;
+  const m=s.match(/^([A-Ga-g])\s*(#|\u266F|\u266D|b(?![a-ln-z])|sharp\b|flat\b)?\s*(.*)$/i);
+  if(!m)return [{t:s.slice(0,10)}];
+  const acc=!m[2]?"":/#|\u266F|sharp/i.test(m[2])?"sharp":"flat";
+  const rest=m[3].trim().toLowerCase();
+  let q="";
+  if(/^(m|min|minor|-)$/.test(rest)||/^minor\b/.test(rest))q="min";
+  else if(/^(maj|major|M)$/.test(m[3].trim())||/^major\b/.test(rest))q="maj";
+  else if(rest)q=rest.slice(0,12);
+  const out=[{t:m[1].toUpperCase()}];
+  if(acc)out.push({acc});
+  if(q)out.push({t:q,u:1});
   return out;
+}
+function cardLenParts(sec){
+  sec=Math.max(0,Math.round(sec||0));
+  const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60;
+  if(h)return [{t:String(h)},{t:"h",u:1},{t:" "},{t:String(m)},{t:"m",u:1}];
+  return [{t:m+":"+String(s).padStart(2,"0")}];
+}
+function cardStats(card,people){
+  const out=[];
+  if(card.lengthS>0)out.push({label:"Length",parts:cardLenParts(card.lengthS)});
+  const k=cardKeyParts(card.key); if(k)out.push({label:"Key",parts:k});
+  if(card.bpm>0)out.push({label:"Tempo",parts:[{t:String(Math.round(card.bpm))},{t:"bpm",u:1}]});
+  if(out.length<3&&people.length>1)out.push({label:"Players",parts:[{t:String(people.length)}]});
+  return out.slice(0,3);
 }
 
 /*  Somebody on the card. Accepts "Stella Saleh", or "Stella Saleh |
@@ -3642,211 +3897,396 @@ function cardInitials(n){
   return ((w[0]||"")[0]||"").toUpperCase()+((w[1]||"")[0]||"").toUpperCase();
 }
 
+const CARD_WD=["SUN","MON","TUE","WED","THU","FRI","SAT"];
+const CARD_MO=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+function cardWhen(d){
+  if(!d)return "";
+  const t=new Date(String(d).slice(0,10)+"T12:00:00");
+  if(isNaN(t))return "";
+  return CARD_WD[t.getDay()]+" "+CARD_MO[t.getMonth()]+" "+t.getDate();
+}
+
+/* ---------- the waveform ---------- */
+
+/*  The waveform is Jammy's trace, the way a route map is Strava's,
+    and it is the recording's own: loudness, bar by bar, so a quiet
+    intro and a loud last chorus look like exactly that.
+
+    Order of preference: the bars saved with the card when it was
+    made (card.wave - decoding a long recording on every phone that
+    views the story would be slow and heavy), then the audio file
+    itself, then a pattern drawn from the card's id so a card whose
+    file cannot be read still looks like a Jammy card. */
+const CARD_BARS=72;
+function cardWaveFromBuffer(dec,bars){
+  bars=bars||CARD_BARS;
+  const ch=dec.getChannelData(0), n=ch.length, per=Math.max(1,Math.floor(n/bars));
+  const stride=Math.max(1,Math.floor(per/2000));       /* ~2000 samples a bar is plenty */
+  const rms=[];
+  for(let i=0;i<bars;i++){
+    let s=0,c=0;
+    for(let j=i*per;j<Math.min(n,(i+1)*per);j+=stride){ const v=ch[j]; s+=v*v; c++ }
+    rms.push(c?Math.sqrt(s/c):0);
+  }
+  /*  Scale against a loud bar rather than the single loudest one, so
+      one cymbal crash does not flatten everything else. */
+  const sorted=rms.slice().sort((a,b)=>a-b), ref=sorted[Math.floor(bars*0.95)]||sorted[bars-1]||1;
+  return rms.map(v=>Math.min(1,Math.max(0.06,Math.pow(v/(ref||1),0.8))));
+}
+async function cardWave(card){
+  if(Array.isArray(card.wave)&&card.wave.length>=8)
+    return card.wave.map(v=>Math.min(1,Math.max(0.06,+v||0)));
+  if(card.audioUrl){
+    try{
+      const r=await fetch(card.audioUrl);
+      const buf=await r.arrayBuffer();
+      if(buf.byteLength<=25*1024*1024){
+        const dec=await cardDecode(buf);
+        if(dec)return cardWaveFromBuffer(dec);
+      }
+    }catch(e){ /* fall through */ }
+  }
+  let seed=hash(String(card.id||card.title||"jammy"));
+  const out=[];
+  for(let i=0;i<CARD_BARS;i++){
+    seed=(seed*1103515245+12345)&0x7fffffff;
+    const swell=0.62+0.38*Math.sin(i/CARD_BARS*Math.PI*2.2+0.9);
+    out.push(Math.max(0.08,swell*(0.35+((seed>>8)%65)/100)));
+  }
+  return out;
+}
+
+/*  Where the waveform sits, in card pixels - fixed, so the story
+    viewer can lay a live copy exactly over the drawn one. */
+const CARD_WAVE={x:CARD_M, y:1556, w:CARD_W-CARD_M*2, h:120};
+
+/*  progress: 0..1, or null for "all of it". Bars before the playhead
+    are full cream; the rest are a ghost of themselves. */
+function drawCardWave(x,wave,box,progress,opts){
+  opts=opts||{};
+  const n=wave.length, pitch=box.w/n, bw=Math.max(3,pitch*0.52), mid=box.y+box.h/2;
+  const upto=progress==null?n:progress*n;
+  x.save();
+  x.fillStyle=opts.color||CARD_CREAM;
+  for(let i=0;i<n;i++){
+    const h=Math.max(bw,wave[i]*box.h), bx=box.x+i*pitch+(pitch-bw)/2;
+    const played=i+1<=upto, partial=!played&&i<upto;
+    if(opts.onlyPlayed&&!played&&!partial)continue;
+    x.globalAlpha=played?1:(opts.onlyPlayed?1:0.34);
+    x.beginPath();
+    if(x.roundRect)x.roundRect(bx,mid-h/2,bw,h,bw/2); else x.rect(bx,mid-h/2,bw,h);
+    if(partial&&opts.onlyPlayed){
+      x.save(); x.clip();
+      x.fillRect(bx,mid-h/2,bw*(upto-i),h);
+      x.restore();
+    }else x.fill();
+  }
+  x.restore();
+}
+
+/* ---------- the colour ----------
+   One vertical gradient from `start` to the foot of the card.
+   Above `start`: nothing at all - her photo as she took it.
+   start -> text: the colour arrives, eased so there is no line
+   where it begins, and shifts from the bright brand tone to the
+   deeper one as it goes.
+   text -> foot: deepens again, and grows a little more opaque, so
+   the smallest type at the bottom has the most behind it. It stops
+   short of solid; the photo always shows through. */
+function cardScrim(x,col,start,text){
+  const H=CARD_H;
+  const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  const T=hex(col.top), Mi=hex(col.mid), Lo=hex(col.low);
+  const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+  const ease=t=>t*t*(3-2*t);
+  const layer=(aText,aFoot,comp)=>{
+    const g=x.createLinearGradient(0,start,0,H);
+    for(let i=0;i<=28;i++){
+      const t=i/28, y=start+t*(H-start);
+      let a,c;
+      if(y<=text){
+        const u=(y-start)/(text-start||1);
+        a=aText*ease(u); c=mix(T,Mi,ease(u));
+      }else{
+        const u=(y-text)/(H-text||1);
+        a=aText+(aFoot-aText)*ease(Math.min(1,u*1.4)); c=mix(Mi,Lo,ease(Math.min(1,u*1.3)));
+      }
+      g.addColorStop(t,`rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`);
+    }
+    x.save(); x.globalCompositeOperation=comp; x.fillStyle=g;
+    x.fillRect(0,start,CARD_W,H-start); x.restore();
+  };
+  /*  Two passes. Multiply first: it darkens and tints the photo
+      while keeping its detail - a white wall turns the brand colour,
+      a dark corner stays dark - so the words have something solid
+      to sit on. Then a thinner ordinary layer of the same colours,
+      which evens out a busy photo and makes the hue unmistakable. */
+  layer(0.9,1,"multiply");
+  layer(0.56,0.78,"source-over");
+}
+
+/*  A faint grain over the colour. An 8-bit gradient this long would
+    otherwise show bands on a phone screen; the grain breaks them up
+    and reads as print rather than as noise. */
+function cardGrain(x,top){
+  try{
+    const h=CARD_H-top, img=x.getImageData(0,top,CARD_W,h), d=img.data;
+    let s=0x2f6b3a1;
+    for(let i=0;i<d.length;i+=4){
+      s^=s<<13; s^=s>>>17; s^=s<<5;
+      const n=((s>>>0)%7)-3;
+      d[i]+=n; d[i+1]+=n; d[i+2]+=n;
+    }
+    x.putImageData(img,0,top);
+  }catch(e){ /* a tainted canvas cannot be read back; skip the grain */ }
+}
+
+/* ---------- layout ----------
+   Measured from the bottom up, so nothing can slide into anything
+   else: a two-line title or a fourth player pushes the blocks
+   above it upward - and the colour starts wherever the words now
+   start - instead of pushing words off the foot of the card. */
+function cardLayout(x,card){
+  const M=CARD_M, W=CARD_W-M*2;
+  const people=(card.people||[]).map(cardPerson).filter(p=>p.name);
+  const stats=cardStats(card,people);
+
+  /* footer, then the waveform above it */
+  const footY=1762;
+  const wave=CARD_WAVE;
+
+  /* people: two to a row */
+  let shown=people.slice(0,4), more=0;
+  if(people.length>4){ shown=people.slice(0,3); more=people.length-3 }
+  const cells=shown.map(p=>({p}));
+  if(more)cells.push({more});
+  const rows=Math.ceil(cells.length/2);
+  const rowH=112, peopleBottom=wave.y-60;
+  const peopleTop=rows?peopleBottom-rows*rowH+20:peopleBottom;
+
+  /* stats - or nothing, when the card has none to show */
+  const above=rows?peopleTop:peopleBottom;
+  const statValY=above-62;
+  const statLabY=statValY-100;
+  const statTop=stats.length?statLabY-20:above;
+
+  /* the title: the song. Up to two lines, balanced so the second
+     line is not a single orphaned word; shrinks before it cuts. */
+  let size=124, lines;
+  const title=String(card.title||"Untitled jam").trim()||"Untitled jam";
+  const tsp=s=>-0.035*s;
+  for(;;){
+    x.font=`800 ${size}px 'Bricolage Grotesque','Inter Tight',sans-serif`;
+    if(cardMeasure(x,title,tsp(size))<=W){ lines=[title]; break }
+    const ws=title.split(/\s+/);
+    let best=null;
+    for(let i=1;i<ws.length;i++){
+      const a=ws.slice(0,i).join(" "), b=ws.slice(i).join(" ");
+      const wa=cardMeasure(x,a,tsp(size)), wb=cardMeasure(x,b,tsp(size));
+      if(wa<=W&&wb<=W){ const sc=Math.max(wa,wb); if(!best||sc<best.sc)best={sc,l:[a,b]} }
+    }
+    if(best){ lines=best.l; break }
+    if(size>88){ size-=6; continue }
+    /* still too long at the smallest size: cut the second line */
+    const ws2=title.split(/\s+/); let a="";
+    while(ws2.length&&cardMeasure(x,(a?a+" ":"")+ws2[0],tsp(size))<=W)a=(a?a+" ":"")+ws2.shift();
+    if(!a){ a=cardFit(x,title,W,tsp(size)); ws2.length=0 }
+    lines=[a]; if(ws2.length)lines.push(cardFit(x,ws2.join(" "),W,tsp(size)));
+    break;
+  }
+  const lineStep=Math.round(size*0.96);
+  /*  The last line's baseline, set by what actually hangs below it:
+      "Leaves" sits lower than "Garage" can, because g and p have
+      tails. Measured, so a tail never touches the labels. */
+  x.font=`800 ${size}px 'Bricolage Grotesque','Inter Tight',sans-serif`;
+  const tm=x.measureText(lines[lines.length-1]);
+  const desc=Math.max(0,tm.actualBoundingBoxDescent||0);
+  const titleBase=statTop-(stats.length?40:48)-Math.round(desc);
+  const titleTop=titleBase-(lines.length-1)*lineStep-Math.round(size*0.74);
+
+  const eyebrowY=titleTop-44;
+  const textTop=eyebrowY-34;
+
+  return {M,W,people,cells,rows,rowH,peopleTop,stats,statValY,statLabY,
+          title:{lines,size,lineStep,base:titleBase,sp:tsp(size)},
+          eyebrowY,textTop,footY,wave};
+}
+
+/* ---------- drawing ---------- */
 async function jamCardToCanvas(card,opts){
   opts=opts||{};
+  await jamFontsReady();
   const cv=document.createElement("canvas");
   cv.width=CARD_W; cv.height=CARD_H;
   const x=cv.getContext("2d");
-  const CREAM="#F7F0E4";
-  const M=104;
+  const col=jamColor(card.color||card.tint);
+  const L=cardLayout(x,card);
+  const C=CARD_CREAM;
 
-  /*  BACK TO THE ONE SHE LIKED.
-
-      The canvas version before this tried to be Strava and lost what
-      made the first mockup work. Her words: "the new card does not
-      look as good as the first one... this one looks good and fresh."
-
-      What was good about it, item by item: a confident flat brand
-      gradient instead of a muddy photo; a small letterspaced eyebrow
-      carrying the day and the place; an enormous two-line title; the
-      facts as outlined pills rather than solid blocks; and - the part
-      no other app can copy - the people as real rows, each with a
-      face and the instrument they played, instead of names run
-      together in a sentence.
-
-      This draws exactly that, and lets a photograph sit behind it
-      when somebody has one. The gradient is the default because it
-      always looks composed, and a card nobody has a good photo for
-      should still be worth posting. */
-
-  const tint=JAMCARD_TINTS[card.tint]||JAMCARD_TINTS.fuchsia;
-  const grad=(c1,c2)=>{ const g=x.createLinearGradient(0,0,CARD_W*0.5,CARD_H);
-    g.addColorStop(0,c1); g.addColorStop(1,c2); return g };
-
+  /* 1. the photo, as she took it */
   const img=await loadImg(card.photoUrl);
   if(img){
-    drawCover(x,img,CARD_W,CARD_H);
-    /*  Enough of the brand over the photograph that the card still
-        reads as Jammy from across a room, and the words stay
-        readable over anything - a bright window, a white wall. */
-    x.save(); x.globalCompositeOperation="color"; x.globalAlpha=0.72;
-    x.fillStyle=grad(tint.a==="#1A1012"?"#C9174A":tint.a,
-                     tint.b==="#1A1012"?"#6E0F34":tint.b);
-    x.fillRect(0,0,CARD_W,CARD_H); x.restore();
-    x.save(); x.globalAlpha=0.46;
-    x.fillStyle=grad("#B01344","#4A0A24"); x.fillRect(0,0,CARD_W,CARD_H); x.restore();
+    drawCover(x,img,CARD_W,CARD_H,card.focusY==null?0.4:card.focusY);
   }else{
-    x.fillStyle=grad(tint.a==="#1A1012"?"#C9174A":tint.a,
-                     tint.b==="#1A1012"?"#6E0F34":tint.b);
-    x.fillRect(0,0,CARD_W,CARD_H);
-    /*  With no photograph the top half is empty, so the waveform
-        fills it as texture rather than as a headline: present, and
-        quiet enough that the title still leads. */
-    const wave=await cardWave(card);
-    const wy=CARD_H*0.26, wh=250, bw=(CARD_W-M*2)/wave.length;
-    x.save(); x.globalAlpha=0.16; x.fillStyle=CREAM;
-    wave.forEach((v,i)=>{
-      const h=Math.max(8,v*wh), bx=M+i*bw, by=wy-h/2;
-      const w=Math.max(4,bw*0.46), r=Math.min(w/2,6);
-      x.beginPath();
-      if(x.roundRect)x.roundRect(bx,by,w,h,r); else x.rect(bx,by,w,h);
-      x.fill();
-    });
+    /*  No photo: the colour carries the whole card, the way the
+        first mockup did - a diagonal sweep with a soft light in the
+        top corner, so the empty top half still looks intended. */
+    const g=x.createLinearGradient(0,0,CARD_W*0.55,CARD_H);
+    g.addColorStop(0,col.top); g.addColorStop(0.55,col.mid); g.addColorStop(1,col.low);
+    x.fillStyle=g; x.fillRect(0,0,CARD_W,CARD_H);
+    const r=x.createRadialGradient(CARD_W*0.82,0,0,CARD_W*0.82,0,CARD_W*1.1);
+    r.addColorStop(0,"rgba(255,255,255,.18)"); r.addColorStop(1,"rgba(255,255,255,0)");
+    x.fillStyle=r; x.fillRect(0,0,CARD_W,CARD_H);
+  }
+
+  /* 2. the colour, from just above the words */
+  if(img){
+    /*  The colour starts 150px above the first line of text and is
+        fully in by the song title. Above that: only her photo. */
+    const s0=Math.max(160,L.textTop-150);
+    cardScrim(x,col,s0,L.textTop+140);
+    cardGrain(x,s0);
+  }
+
+  x.textBaseline="alphabetic";
+  x.fillStyle=C;
+
+  /* 3a. when and where */
+  const when=cardWhen(card.playedOn);
+  const place=String(card.place||"").trim().toUpperCase();
+  x.font="500 30px 'JetBrains Mono',ui-monospace,monospace";
+  const esp=3.6, dot=" \u00B7 ";
+  let eye=when;
+  if(place){
+    const room=L.W-(when?cardMeasure(x,when+dot,esp):0);
+    eye=(when?when+dot:"")+cardFit(x,place,room,esp);
+  }
+  /*  The date and the song sit where the colour is still arriving,
+      so they get a soft, wide shadow - too diffuse to read as a
+      shadow, enough to hold small type up over a bright patch. */
+  const lift=(blur,a)=>{ x.shadowColor=`rgba(24,6,14,${a})`; x.shadowBlur=blur; x.shadowOffsetY=2 };
+  if(eye){
+    x.save(); x.globalAlpha=0.92; if(img)lift(16,0.45);
+    cardText(x,eye,L.M,L.eyebrowY,esp);
     x.restore();
   }
 
-  /*  A light wash at the foot, so the last rows hold up over a busy
-      photograph without blacking the picture out. */
-  const sc=x.createLinearGradient(0,CARD_H*0.55,0,CARD_H);
-  sc.addColorStop(0,"rgba(26,8,16,0)"); sc.addColorStop(1,"rgba(26,8,16,0.5)");
-  x.fillStyle=sc; x.fillRect(0,CARD_H*0.55,CARD_W,CARD_H*0.45);
-
-  x.textBaseline="alphabetic"; x.fillStyle=CREAM;
-
-  /* ---- the mark: ring and wordmark, letterspaced ---- */
-  const ringY=M+34, ringX=M+28;
+  /* 3b. the song */
   x.save();
-  x.strokeStyle=CREAM; x.lineWidth=5; x.globalAlpha=0.95;
-  x.beginPath(); x.arc(ringX,ringY,26,0,Math.PI*2); x.stroke();
-  x.beginPath(); x.arc(ringX,ringY,9,0,Math.PI*2); x.fillStyle=CREAM; x.fill();
-  x.restore();
-  x.font="800 46px 'Bricolage Grotesque','Inter Tight',sans-serif";
-  x.letterSpacing="7px";
-  x.fillText("JAMMY",ringX+48,ringY+16);
-  x.letterSpacing="0px";
-
-  /*  Everything below is laid out from the BOTTOM upward, so the
-      blocks cannot drift into one another when a title wraps to two
-      lines or a fourth player is added. The previous card stacked
-      downward and collided with itself. */
-  const playR=62, footY=CARD_H-M-playR+28;
-
-  /* ---- footer: handle, note, and the play button ---- */
-  x.save();
-  x.globalAlpha=0.9; x.fillStyle=CREAM;
-  x.font="500 34px 'Inter Tight',-apple-system,system-ui,sans-serif";
-  x.fillText("jammy.social"+(card.handle?"/@"+card.handle:""),M,footY);
-  if(card.note){
-    /*  Wrapped to the gap between the handle and the play button,
-        and never past it. Drawn as one line it slid underneath the
-        button and the last word disappeared behind it. */
-    x.globalAlpha=0.72;
-    x.font="500 32px 'Inter Tight',-apple-system,system-ui,sans-serif";
-    const left=M+420, right=CARD_W-M-playR*2-28;
-    const max=Math.max(160,right-left);
-    const ws=String(card.note).split(/\s+/);
-    const ls=[]; let cu="";
-    ws.forEach(w=>{ const t=cu?cu+" "+w:w;
-      if(x.measureText(t).width>max&&cu){ls.push(cu);cu=w}else cu=t });
-    if(cu)ls.push(cu);
-    ls.slice(0,2).forEach((ln,i)=>x.fillText(ln,left,footY-(ls.length>1?20:0)+i*40));
-  }
-  x.restore();
-  /* the play button, because there is a recording behind this card */
-  x.save();
-  x.fillStyle=CREAM;
-  x.beginPath(); x.arc(CARD_W-M-playR+10,footY-18,playR,0,Math.PI*2); x.fill();
-  x.fillStyle="#1A1012";
-  const px=CARD_W-M-playR-4, py=footY-18;
-  x.beginPath(); x.moveTo(px,py-24); x.lineTo(px,py+24); x.lineTo(px+40,py); x.closePath(); x.fill();
+  if(img)lift(36,0.28);
+  x.font=`800 ${L.title.size}px 'Bricolage Grotesque','Inter Tight',sans-serif`;
+  L.title.lines.forEach((ln,i)=>{
+    cardText(x,ln,L.M-4,L.title.base-(L.title.lines.length-1-i)*L.title.lineStep,L.title.sp);
+  });
   x.restore();
 
-  /* ---- the divider ---- */
-  const divY=footY-playR-96;
-  x.save(); x.globalAlpha=0.3; x.strokeStyle=CREAM; x.lineWidth=3;
-  x.beginPath(); x.moveTo(M,divY); x.lineTo(CARD_W-M,divY); x.stroke(); x.restore();
-
-  /* ---- the people: a face, a name, and what they played ---- */
-  const people=(card.people||[]).map(cardPerson).filter(p=>p.name).slice(0,4);
-  const rowH=108;
-  let py2=divY-72-(people.length-1)*rowH;
-  people.forEach((p,i)=>{
-    const cy=py2+i*rowH, av=44;
-    const pal=PALETTES[hash(p.name)%PALETTES.length];
-    const g=x.createLinearGradient(M-av,cy-av,M+av,cy+av);
-    g.addColorStop(0,pal[0]); g.addColorStop(1,pal[1]);
+  /* 3c. the stats - small mono label over a big number, Strava's
+         grammar, on a three-column grid */
+  const colW=L.W/3;
+  L.stats.forEach((s,i)=>{
+    const cx=L.M+i*colW;
     x.save();
-    x.beginPath(); x.arc(M+av,cy-14,av,0,Math.PI*2); x.fillStyle=g; x.fill();
-    x.fillStyle=CREAM;
-    x.font="800 34px 'Bricolage Grotesque','Inter Tight',sans-serif";
-    const ini=cardInitials(p.name);
-    x.fillText(ini,M+av-x.measureText(ini).width/2,cy-2);
+    x.font="500 27px 'JetBrains Mono',ui-monospace,monospace";
+    x.globalAlpha=0.82;
+    cardText(x,s.label.toUpperCase(),cx,L.statLabY,3.4);
     x.restore();
+    let px=cx-2;
+    const vs=80;
+    s.parts.forEach(pt=>{
+      if(pt.acc){ px+=cardAccidental(x,pt.acc,px+4,L.statValY-vs*0.30,vs*0.66)+2; return }
+      if(pt.u){
+        x.save(); x.globalAlpha=0.85;
+        x.font="600 34px 'Inter Tight',-apple-system,system-ui,sans-serif";
+        const word=/^[a-z]{3,}/.test(pt.t)&&!/^bpm$/.test(pt.t);
+        px+=word?10:3;
+        const u=cardFit(x,pt.t,colW-16-(px-cx));
+        x.fillText(u,px,L.statValY); px+=x.measureText(u).width;
+        x.restore(); return;
+      }
+      x.font=`700 ${vs}px 'Bricolage Grotesque','Inter Tight',sans-serif`;
+      const sp=-0.02*vs;
+      if(pt.t===" "){ px+=vs*0.18; return }
+      const fit=cardFit(x,pt.t,colW-24-(px-cx),sp);
+      cardText(x,fit,px,L.statValY,sp); px+=cardMeasure(x,fit,sp);
+    });
+  });
 
-    x.fillStyle=CREAM;
-    x.font="700 46px 'Inter Tight',-apple-system,system-ui,sans-serif";
-    x.fillText(p.name.slice(0,22),M+av*2+30,cy);
-
-    if(p.role){
-      x.save(); x.globalAlpha=0.72;
-      x.font="500 40px 'Inter Tight',-apple-system,system-ui,sans-serif";
-      const r=p.role.slice(0,16);
-      x.fillText(r,CARD_W-M-x.measureText(r).width,cy);
+  /* 3d. the people - a face, a name, and what they played */
+  const half=L.W/2, av=36;
+  L.cells.forEach((cell,i)=>{
+    const r=Math.floor(i/2), c=i%2;
+    const cx=L.M+c*half, cy=L.peopleTop+r*L.rowH+av;
+    x.save();
+    x.beginPath(); x.arc(cx+av,cy,av,0,Math.PI*2);
+    x.fillStyle=C; x.globalAlpha=0.96; x.fill();
+    x.globalAlpha=1; x.fillStyle=col.ink;
+    x.font="800 29px 'Bricolage Grotesque','Inter Tight',sans-serif";
+    const ini=cell.more?"+"+cell.more:cardInitials(cell.p.name);
+    x.textAlign="center"; x.textBaseline="middle";
+    cardText(x,ini,cx+av,cy+1,-0.5);
+    x.restore();
+    const tx=cx+av*2+20, tw=half-av*2-20-24;
+    x.fillStyle=C;
+    x.font="600 38px 'Inter Tight',-apple-system,system-ui,sans-serif";
+    const nm=cell.more?(cell.more===1?"1 more":cell.more+" more"):cell.p.name;
+    const role=cell.more?"players":cell.p.role;
+    x.fillText(cardFit(x,nm,tw),tx,role?cy-2:cy+13);
+    if(role){
+      x.save(); x.globalAlpha=0.8;
+      x.font="400 27px 'JetBrains Mono',ui-monospace,monospace";
+      cardText(x,cardFit(x,role.toLowerCase(),tw,0.4),tx,cy+34,0.4);
       x.restore();
     }
   });
 
-  /* ---- the facts, as outlined pills ---- */
-  const chips=[fmtLen(card.lengthS),card.bpm?card.bpm+" BPM":"",card.key||""].filter(Boolean);
-  let chipY=py2-96;
-  if(chips.length){
-    x.font="600 40px 'Inter Tight',-apple-system,system-ui,sans-serif";
-    let cx=M;
-    chips.forEach(c=>{
-      const w=x.measureText(c).width+56, h=84;
-      x.save();
-      x.globalAlpha=0.16; x.fillStyle=CREAM;
-      x.beginPath();
-      if(x.roundRect)x.roundRect(cx,chipY-h+26,w,h,h/2); else x.rect(cx,chipY-h+26,w,h);
-      x.fill();
-      x.globalAlpha=0.55; x.strokeStyle=CREAM; x.lineWidth=2.5; x.stroke();
-      x.restore();
-      x.fillStyle=CREAM;
-      x.fillText(c,cx+28,chipY);
-      cx+=w+20;
-    });
-  }
+  /* 4. the recording */
+  const wave=await cardWave(card);
+  drawCardWave(x,wave,L.wave,opts.progress==null?null:opts.progress);
+  cv.__wave=wave;          /* the story viewer lights these same bars up as it plays */
 
-  /* ---- the title, wrapping upward from the pills ---- */
-  const titleBottom=chipY-(chips.length?118:40);
-  x.font="800 112px 'Bricolage Grotesque','Inter Tight',sans-serif";
-  const words=String(card.title||"Untitled jam").split(/\s+/);
-  const lines=[]; let cur="";
-  words.forEach(w=>{
-    const t=cur?cur+" "+w:w;
-    if(x.measureText(t).width>CARD_W-M*2&&cur){lines.push(cur);cur=w}else cur=t;
-  });
-  if(cur)lines.push(cur);
-  const use=lines.slice(0,2);
-  use.forEach((ln,i)=>{
-    x.fillText(ln,M,titleBottom-(use.length-1-i)*118);
-  });
-
-  /* ---- the eyebrow, above the title ---- */
-  const when=card.playedOn
-    ? new Date(card.playedOn+"T12:00:00")
-        .toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"}).toUpperCase()
-    : "";
-  const eyebrow=[when,(card.place||"").toUpperCase()].filter(Boolean).join(" · ");
-  if(eyebrow){
-    x.save(); x.globalAlpha=0.82;
-    x.font="600 34px 'Inter Tight',-apple-system,system-ui,sans-serif";
-    x.letterSpacing="5px";
-    x.fillText(eyebrow.slice(0,44),M,titleBottom-(use.length-1)*118-118);
-    x.letterSpacing="0px"; x.restore();
-  }
+  /* 5. who, and where it came from */
+  x.save();
+  x.fillStyle=C; x.globalAlpha=0.84;
+  x.font="500 30px 'JetBrains Mono',ui-monospace,monospace";
+  if(card.handle)cardText(x,cardFit(x,"@"+card.handle,L.W*0.6,0.5),L.M,L.footY,0.5);
+  x.restore();
+  cardWordmark(x,CARD_W-L.M,L.footY+4,64,col.dot);
 
   return cv;
+}
+
+/*  The wordmark as the brand kit draws it: "Jammy" in Bricolage 800,
+    tracked in to -0.045em, with a small dot raised after the y.
+    Right-aligned at `right`. */
+function cardWordmark(x,right,base,size,dotCol){
+  x.save();
+  x.font=`800 ${size}px 'Bricolage Grotesque','Inter Tight',sans-serif`;
+  const sp=-0.045*size, w=cardMeasure(x,"Jammy",sp);
+  const d=size*0.12, gap=size*0.1;
+  const left=right-w-gap-d*2;
+  x.fillStyle=CARD_CREAM;
+  cardText(x,"Jammy",left,base,sp);
+  x.beginPath(); x.arc(left+w+gap+d,base-size*0.6,d,0,Math.PI*2);
+  x.fillStyle=dotCol; x.fill();
+  x.restore();
+}
+
+/*  For the story viewer: a transparent canvas the size of the
+    waveform, laid over the drawn card, that lights the bars up as
+    the recording plays. The card underneath is drawn with every bar
+    as a ghost (progress 0), so this only ever adds. */
+function jamWaveOverlay(wave){
+  const c=document.createElement("canvas");
+  c.width=CARD_WAVE.w; c.height=CARD_WAVE.h;
+  const x=c.getContext("2d");
+  return {
+    canvas:c,
+    box:CARD_WAVE,
+    draw(p){
+      x.clearRect(0,0,c.width,c.height);
+      drawCardWave(x,wave,{x:0,y:0,w:CARD_WAVE.w,h:CARD_WAVE.h},Math.max(0,Math.min(1,p)),{onlyPlayed:true});
+    }
+  };
 }
 
 function canvasBlob(cv,type,q){
@@ -3856,43 +4296,828 @@ function canvasBlob(cv,type,q){
   });
 }
 
+/* ============================================================
+   JAM CARDS — the rail, the story, the maker, and sharing
+
+   The rail at the top of the feed shows jam cards and nothing else.
+   Stella: "When someone puts up a story it is the little jam share
+   card thing... I only want the jam card." The free-to-jam circles
+   that used to live there are gone from it.
+
+   A card opens full screen and its recording simply plays, the way
+   a story with music does, with the waveform filling as it goes.
+   Tap the right side for the next card, the left for the one
+   before, hold anywhere to pause.
+   ============================================================ */
+let CARDS=[], cardsLoading=false;
+/*  How long somebody else's card stays in the rail. A week, not a
+    day: eighteen testers do not post daily, and a 24-hour rail would
+    be empty most of the time. Your own cards always stay. */
+const CARD_DAYS=7;
+
+/*  A row from the server, as the card renderer wants it. Rows from
+    jam_cards_recent carry the author's profile photo in photo_path
+    and the card's own picture in card_photo; a row read straight
+    from the table has only photo_path, and it is the card's. */
+function rowToCard(r){
+  const own=!!(S.me&&r.author&&r.author===S.me.id);
+  const fromRail=("card_photo" in r);
+  const cardPhoto=fromRail?r.card_photo:r.photo_path;
+  return {
+    id:r.id, author:r.author, own,
+    name: own?(S.me.name||"You"):(r.display_name||r.handle||"Someone"),
+    handle:String(own?(S.me.handle||""):(r.handle||"")).replace(/^@/,""),
+    avatarPath: fromRail?r.photo_path:(own?S.me.photoPath:null),
+    photoUrl: cardPhoto?DB.mediaUrl(cardPhoto):null,
+    audioUrl: r.audio_path?DB.mediaUrl(r.audio_path):null,
+    color: r.tint==="orange"?"orange":"berry",
+    title:r.title||"Untitled jam", key:r.song_key||"", bpm:r.bpm||null,
+    lengthS:r.length_s||null, people:r.people||[], place:r.place||"",
+    playedOn:r.played_on||null, visibility:r.visibility||"public",
+    createdAt:r.created_at||new Date().toISOString(),
+    wave:Array.isArray(r.wave)&&r.wave.length>=8?r.wave:null,
+    clipS:+r.clip_s||null
+  };
+}
+
+async function loadCards(){
+  if(!LIVE||cardsLoading)return;
+  cardsLoading=true;
+  const r=await DB.cardsRecent(60);
+  cardsLoading=false;
+  /*  Silent on failure, like every strip above the feed: a toast
+      about a decoration interrupts somebody reading posts. */
+  if(r.error)return;
+  const since=Date.now()-CARD_DAYS*864e5;
+  CARDS=(r.data||[]).map(rowToCard)
+    .filter(c=>!isBlocked(c.author)&&(c.own||new Date(c.createdAt).getTime()>since));
+  renderStories();
+}
+
+/*  The signed-out demo has no server, so it gets three written-in
+    cards from the demo musicians - no photo (the colour carries the
+    card) and no recording (the story runs on a timer instead). */
+function demoCards(){
+  const day=n=>isoDay(Date.now()-n*864e5);
+  const who=id=>{ const p=A(id); return p?p.name:"" };
+  const at=h=>new Date(Date.now()-h*3600e3).toISOString();
+  return [
+    {id:"dc1",author:"a8",color:"berry",title:"Basement session",key:"B\u266d minor",bpm:92,lengthS:8040,
+     people:[who("a8")+"|sax",who("a1")+"|bass",who("a3")+"|vocals"],place:"Allston, Boston",playedOn:day(1),createdAt:at(20)},
+    {id:"dc2",author:"a1",color:"orange",title:"Sunday standards",key:"E\u266d major",bpm:104,lengthS:3720,
+     people:[who("a1")+"|bass",who("a9")+"|synths"],place:"Harvard Square",playedOn:day(2),createdAt:at(30)},
+    {id:"dc3",author:"a9",color:"berry",title:"Blue in Green",key:"D dorian",bpm:60,lengthS:331,
+     people:[who("a9")+"|keys",who("a6")+"|tabla"],place:"Cambridge",playedOn:day(3),createdAt:at(50)}
+  ].filter(c=>A(c.author)&&!isBlocked(c.author)).map(c=>{
+    const p=A(c.author);
+    return Object.assign(c,{own:false,name:p.name,handle:String(p.handle||"").replace(/^@/,""),
+      avatarPath:p.photo||null,photoUrl:null,audioUrl:null,visibility:"public",wave:null});
+  });
+}
+
+let DEMO_CARDS=null;
+function cardsAll(){ return LIVE?CARDS:(DEMO_CARDS||(DEMO_CARDS=demoCards())) }
+
+/*  One circle per person; their cards play oldest first, the way a
+    story does. Yours leads, then anyone with something you have not
+    seen, newest first, then the ones you have. */
+function cardSeen(id){ return !!(S.seenCards&&S.seenCards[id]) }
+function markCardSeen(id){
+  S.seenCards=S.seenCards||{};
+  if(S.seenCards[id])return;
+  S.seenCards[id]=Date.now();
+  const ks=Object.keys(S.seenCards);
+  if(ks.length>400)ks.sort((a,b)=>S.seenCards[a]-S.seenCards[b]).slice(0,ks.length-400)
+    .forEach(k=>delete S.seenCards[k]);
+  save();
+}
+function cardGroups(){
+  const by=new Map();
+  cardsAll().forEach(c=>{ if(!by.has(c.author))by.set(c.author,[]); by.get(c.author).push(c) });
+  const t=c=>new Date(c.createdAt).getTime()||0;
+  const gs=[...by.values()].map(l=>l.slice().sort((a,b)=>t(a)-t(b)));
+  const fresh=g=>g.some(c=>!cardSeen(c.id));
+  gs.sort((a,b)=>(b[0].own-a[0].own)||(fresh(b)-fresh(a))||(t(b[b.length-1])-t(a[a.length-1])));
+  return gs;
+}
+function firstUnseen(g){ const i=g.findIndex(c=>!cardSeen(c.id)); return i<0?0:i }
+
 function renderStories(){
-  const c=$("#stories");c.innerHTML="";
-  if(!LIVE){
-    /*  The signed-out demo keeps its written-in rail, so somebody
-        looking at Jammy without an account still sees what the
-        screen is shaped like. */
-    const others=allStories().filter(x=>!isBlocked(x.id));
-    c.hidden=!others.length;
-    if(!others.length)return;
-    others.forEach(st=>{
-      const p=A(st.id);
-      const d=el("div","story",`<div class="ring"><div class="av">${avatarOf(p)}</div></div><span>${esc(p.name.split(" ")[0])}</span>`);
-      d.onclick=()=>openProfile(st.id);
-      c.appendChild(d);
-    });
-    return;
-  }
-
+  const c=$("#stories"); if(!c)return;
+  c.innerHTML="";
   c.hidden=false;
-  const free=iAmFree();
-  const mine=el("button","story me"+(free?" on":""),
-    `<div class="ring"><div class="av">${meAvatar()}</div>${free?"":'<span class="plus">+</span>'}</div>`+
-    `<span>${free?esc(freeLabel(S.me.freeUntil)||"free"):"I'm free"}</span>`);
-  mine.setAttribute("aria-label",free?"You are free to play. Change or clear it.":"Say you are free to play");
-  mine.onclick=()=>openFreeSheet();
-  c.appendChild(mine);
+  const groups=cardGroups();
+  const mine=groups.find(g=>g[0].own);
 
-  FREE_NEARBY.filter(x=>!isBlocked(x.id)).forEach(x=>{
-    const p=A(x.id)||x;
-    const d=el("button","story on",
+  /*  Yours, always first: the way in to making a card. With cards
+      already up, tapping it plays them and the + makes another. */
+  const me=el("button","story me"+(mine?" on":""),
+    `<div class="ring"><div class="av">${meAvatar()}</div>`+
+    `<span class="plus" data-newcard="1" aria-hidden="true">+</span></div>`+
+    `<span>Your card</span>`);
+  me.setAttribute("aria-label",mine?"Your jam cards. Play them.":"Make a jam card");
+  me.onclick=e=>{
+    if(e.target&&e.target.closest("[data-newcard]")&&mine){ e.stopPropagation(); return openCardMaker() }
+    if(mine)return openCards(groups,groups.indexOf(mine));
+    openCardMaker();
+  };
+  c.appendChild(me);
+
+  groups.forEach((g,gi)=>{
+    if(g[0].own)return;
+    const first=g[0], seen=g.every(x=>cardSeen(x.id));
+    const p={id:first.author,name:first.name,photo_path:first.avatarPath};
+    const d=el("button","story"+(seen?" seen":""),
       `<div class="ring"><div class="av">${avatarOf(p)}</div></div>`+
-      `<span>${esc((x.name||"").split(" ")[0])}</span>`+
-      `<span class="sub">${esc(freeLabel(x.freeUntil)||"free")}</span>`);
-    d.setAttribute("aria-label",`${x.name}, free ${freeLabel(x.freeUntil)}`);
-    d.onclick=()=>openProfile(x.id);
+      `<span>${esc(String(first.name||"").split(" ")[0])}</span>`);
+    d.setAttribute("aria-label",`${first.name}'s jam card${g.length>1?"s":""}${seen?"":", new"}`);
+    d.onclick=()=>openCards(groups,gi);
     c.appendChild(d);
   });
+}
+
+/* ---------- the story ---------- */
+const CV_X=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+const CV_SOUND=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
+const CV_MUTED=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
+const CV_SHARE=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>`;
+const CV_TRASH=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg>`;
+
+const CV={on:false,groups:[],gi:0,ci:0,audio:null,raf:0,cache:new Map(),
+  overlay:null,last:0,elapsed:0,paused:false,held:false,holdT:0,needTap:false,
+  timed:false,ready:false,token:0,prevFocus:null};
+const CARD_STORY_S=7;          /* a card with no recording stays up this long */
+
+function cvCard(){ const g=CV.groups[CV.gi]; return g?g[CV.ci]:null }
+
+function cvAudio(){
+  if(!CV.audio){
+    const a=new Audio();
+    a.preload="auto";
+    a.setAttribute("playsinline","");
+    a.onended=()=>{ if(CV.on&&!CV.timed)cvNext() };
+    a.onerror=()=>{ if(CV.on&&a.getAttribute("src")){ CV.timed=true; CV.elapsed=0 } };
+    CV.audio=a;
+  }
+  return CV.audio;
+}
+
+/*  Start this card's sound. Called first from inside the tap that
+    opened the story - a phone only lets a page make sound in direct
+    answer to a tap - and the same <audio> is reused for every card
+    after it, which is what keeps iPhones playing them in a row. If
+    the phone still says no, the card runs silently on a timer and
+    asks for one tap. */
+function cvStartSound(card){
+  const a=cvAudio();
+  CV.needTap=false;
+  CV.timed=!card.audioUrl;
+  if(!card.audioUrl){ a.pause(); return }
+  if(a.getAttribute("src")!==card.audioUrl){ a.setAttribute("src",card.audioUrl) }
+  try{ a.currentTime=0 }catch(e){}
+  a.muted=!!S.cardMuted;
+  const p=a.play();
+  if(p&&typeof p.catch==="function")p.catch(e=>{
+    if(!CV.on||cvCard()!==card)return;
+    /*  Only a refusal to make sound asks for a tap. A file that is
+        missing or that this phone cannot play is not fixed by
+        tapping, so that card simply runs silently on the timer. */
+    CV.timed=true; CV.elapsed=0;
+    CV.needTap=!!(e&&e.name==="NotAllowedError");
+    /* a failed play() leaves the element claiming to be playing */
+    try{ a.pause() }catch(x){}
+    cvHint();
+  });
+}
+
+function cvRoot(){
+  let o=$("#cardview");
+  if(o)return o;
+  o=el("div","",
+    `<div class="cv-stage" id="cv-stage">
+       <div class="cv-load"></div>
+       <div class="cv-top">
+         <div class="cv-bars" id="cv-bars"></div>
+         <div class="cv-who">
+           <div class="av cv-av" id="cv-av"></div>
+           <div class="cv-nm"><b id="cv-name"></b><span id="cv-when"></span></div>
+           <button class="cv-ib" id="cv-mute" aria-label="Mute"></button>
+           <button class="cv-ib" id="cv-x" aria-label="Close">${CV_X}</button>
+         </div>
+       </div>
+       <button class="cv-hint" id="cv-hint" hidden>Tap for sound</button>
+     </div>
+     <div class="cv-foot" id="cv-foot">
+       <button class="cv-btn" id="cv-share">${CV_SHARE}<span>Share</span></button>
+       <button class="cv-btn" id="cv-new" hidden><span>+ New card</span></button>
+       <button class="cv-btn cv-sq" id="cv-del" hidden aria-label="Delete this card">${CV_TRASH}</button>
+     </div>`);
+  o.id="cardview";
+  o.tabIndex=-1;
+  o.setAttribute("role","dialog");
+  o.setAttribute("aria-modal","true");
+  o.setAttribute("aria-label","Jam card");
+  document.body.appendChild(o);
+
+  const stage=o.querySelector("#cv-stage");
+  /*  Hold to pause, tap to move: the left third goes back, the rest
+      goes forward. A hold is anything over a fifth of a second. */
+  stage.addEventListener("pointerdown",e=>{
+    if(e.target.closest("button"))return;
+    CV.downX=e.clientX; CV.held=false;
+    clearTimeout(CV.holdT);
+    CV.holdT=setTimeout(()=>{ CV.held=true; cvPause(true) },200);
+  });
+  const up=e=>{
+    if(CV.downX==null)return;
+    clearTimeout(CV.holdT);
+    const x=CV.downX; CV.downX=null;
+    if(CV.held){ CV.held=false; cvPause(false); return }
+    if(e.type!=="pointerup")return;
+    if(CV.needTap){ cvTapForSound(); return }
+    const r=stage.getBoundingClientRect();
+    if(x-r.left<r.width*0.3)cvPrev(); else cvNext();
+  };
+  stage.addEventListener("pointerup",up);
+  stage.addEventListener("pointercancel",up);
+  stage.addEventListener("contextmenu",e=>e.preventDefault());
+  o.querySelector("#cv-x").onclick=()=>cvClose();
+  o.querySelector("#cv-mute").onclick=()=>{
+    S.cardMuted=!S.cardMuted; save();
+    cvAudio().muted=!!S.cardMuted; cvMuteIcon();
+    if(CV.needTap)cvTapForSound();
+  };
+  o.querySelector("#cv-hint").onclick=()=>cvTapForSound();
+  o.querySelector("#cv-share").onclick=()=>{ const c=cvCard(); if(c){ cvPause(true); openCardShare(c,{after:()=>cvPause(false)}) } };
+  o.querySelector("#cv-new").onclick=()=>{ cvClose(); openCardMaker() };
+  o.querySelector("#cv-del").onclick=()=>{ const c=cvCard(); if(c&&c.own){ cvPause(true); confirmDeleteCard(c) } };
+  /*  Leaving the app pauses the story; coming back carries on, the
+      way it does everywhere else stories exist. */
+  document.addEventListener("visibilitychange",()=>{
+    if(!CV.on)return;
+    if(document.hidden){ if(!CV.paused){ CV.awayPause=true; cvPause(true) } }
+    else if(CV.awayPause&&!$("#cardshare.on")){ CV.awayPause=false; cvPause(false) }
+  });
+  return o;
+}
+
+function cvKey(e){
+  if(!CV.on||$("#cardshare.on"))return;
+  if(e.key==="Escape"){ e.preventDefault(); cvClose() }
+  else if(e.key==="ArrowRight"){ e.preventDefault(); cvNext() }
+  else if(e.key==="ArrowLeft"){ e.preventDefault(); cvPrev() }
+  else if(e.key===" "){ e.preventDefault(); cvPause(!CV.paused) }
+}
+
+function openCards(groups,gi,ci){
+  if(!groups||!groups[gi]||!groups[gi].length)return;
+  const o=cvRoot();
+  CV.groups=groups; CV.gi=gi; CV.ci=ci==null?firstUnseen(groups[gi]):ci;
+  CV.prevFocus=document.activeElement;
+  CV.on=true;
+  if(typeof realAudio!=="undefined"&&realAudio)stopAudio();   /* one sound at a time */
+  o.classList.add("on");
+  document.body.classList.add("cv-open");
+  document.addEventListener("keydown",cvKey);
+  cvStartSound(cvCard());          /* inside the tap, before anything is awaited */
+  cvShow(true);
+  /*  Focus goes to the story itself, not its close button: a ring
+      drawn round the X the moment a story opens looks like a fault.
+      Tab still reaches every control. */
+  try{ o.focus({preventScroll:true}) }catch(e){ o.focus() }
+}
+
+function cvClose(){
+  if(!CV.on)return;
+  CV.on=false; CV.token++;
+  cancelAnimationFrame(CV.raf); clearTimeout(CV.holdT);
+  if(CV.audio){ CV.audio.pause() }
+  const o=$("#cardview"); if(o)o.classList.remove("on");
+  document.body.classList.remove("cv-open");
+  document.removeEventListener("keydown",cvKey);
+  renderStories();
+  if(CV.prevFocus&&CV.prevFocus.focus)try{CV.prevFocus.focus()}catch(e){}
+}
+
+function cvMuteIcon(){
+  const b=$("#cv-mute"); if(!b)return;
+  b.innerHTML=S.cardMuted?CV_MUTED:CV_SOUND;
+  b.setAttribute("aria-label",S.cardMuted?"Turn sound on":"Mute");
+}
+function cvHint(){
+  const h=$("#cv-hint"); if(!h)return;
+  h.hidden=!CV.needTap;
+}
+function cvTapForSound(){
+  const a=cvAudio(), card=cvCard();
+  if(!card||!card.audioUrl){ CV.needTap=false; cvHint(); return }
+  S.cardMuted=false; save(); a.muted=false; cvMuteIcon();
+  try{ a.currentTime=0 }catch(e){}
+  const p=a.play();
+  const okd=()=>{ CV.needTap=false; CV.timed=false; CV.paused=false; cvHint() };
+  if(p&&p.then)p.then(okd,()=>{}); else okd();
+}
+
+function cvPause(on){
+  if(!CV.on)return;
+  CV.paused=on;
+  const a=CV.audio;
+  if(a&&!CV.timed){ if(on)a.pause(); else { const p=a.play(); if(p&&p.catch)p.catch(()=>{}) } }
+  const st=$("#cv-stage"); if(st)st.classList.toggle("paused",on);
+}
+
+function cvNext(){
+  const g=CV.groups[CV.gi];
+  if(CV.ci<g.length-1){ CV.ci++ }
+  else if(CV.gi<CV.groups.length-1){ CV.gi++; CV.ci=firstUnseen(CV.groups[CV.gi]) }
+  else return cvClose();
+  cvStartSound(cvCard()); cvShow();
+}
+function cvPrev(){
+  if(CV.ci>0){ CV.ci-- }
+  else if(CV.gi>0){ CV.gi--; CV.ci=CV.groups[CV.gi].length-1 }
+  cvStartSound(cvCard()); cvShow();
+}
+
+/*  The drawn card, kept for the next few taps so going back is
+    instant. Drawn with every bar of the waveform as a ghost; the
+    overlay lights them as the sound plays. */
+async function cvRender(card){
+  if(CV.cache.has(card.id))return CV.cache.get(card.id);
+  const cv=await jamCardToCanvas(card,{progress:0});
+  cv.className="cv-card";
+  cv.setAttribute("aria-hidden","true");
+  CV.cache.set(card.id,cv);
+  if(CV.cache.size>8)CV.cache.delete(CV.cache.keys().next().value);
+  return cv;
+}
+
+async function cvShow(){
+  const tok=++CV.token, card=cvCard(), o=cvRoot();
+  if(!card)return cvClose();
+  cancelAnimationFrame(CV.raf);
+  CV.ready=false; CV.paused=false; CV.elapsed=0; CV.last=performance.now();
+  markCardSeen(card.id);
+
+  /* the header: one bar per card of this person's, then who and when */
+  const g=CV.groups[CV.gi];
+  o.querySelector("#cv-bars").innerHTML=g.map((c,i)=>
+    `<i><b style="width:${i<CV.ci?100:0}%"></b></i>`).join("");
+  o.querySelector("#cv-av").innerHTML=card.own?meAvatar():avatarOf({id:card.author,name:card.name,photo_path:card.avatarPath});
+  o.querySelector("#cv-name").textContent=card.own?"Your card":card.name;
+  o.querySelector("#cv-when").textContent=relTime(card.createdAt)+(card.visibility==="private"?" \u00B7 only you":"");
+  o.querySelector("#cv-new").hidden=!(card.own&&LIVE);
+  o.querySelector("#cv-del").hidden=!(card.own&&LIVE);
+  o.setAttribute("aria-label",`${card.title}, a jam card by ${card.name}`);
+  cvMuteIcon(); cvHint();
+
+  const stage=o.querySelector("#cv-stage");
+  stage.classList.add("loading"); stage.classList.remove("paused");
+  const cv=await cvRender(card);
+  if(tok!==CV.token||!CV.on)return;
+  stage.querySelectorAll("canvas").forEach(x=>x.remove());
+  stage.insertBefore(cv,stage.firstChild);
+  CV.overlay=jamWaveOverlay(cv.__wave||[]);
+  const w=CV.overlay.canvas, b=CARD_WAVE;
+  w.className="cv-wave";
+  w.style.cssText=`left:${b.x/CARD_W*100}%;top:${b.y/CARD_H*100}%;width:${b.w/CARD_W*100}%;height:${b.h/CARD_H*100}%`;
+  stage.insertBefore(w,cv.nextSibling);
+  stage.classList.remove("loading");
+  CV.ready=true; CV.last=performance.now();
+  cvTick();
+
+  /* draw the next one while this one plays */
+  const n=g[CV.ci+1]||(CV.groups[CV.gi+1]||[])[0];
+  if(n)setTimeout(()=>{ if(CV.on)cvRender(n) },300);
+}
+
+function cvProgress(){
+  const a=CV.audio;
+  if(!CV.timed&&a){
+    /*  Some recordings - a phone's own webm, a file streamed without
+        its size - do not know how long they are until they finish.
+        The length worked out when the card was made stands in. */
+    const c=cvCard();
+    const d=(a.duration&&isFinite(a.duration))?a.duration:((c&&c.clipS)||0);
+    return d?Math.min(1,a.currentTime/d):0;
+  }
+  return Math.min(1,CV.elapsed/(CARD_STORY_S*1000));
+}
+
+function cvTick(){
+  if(!CV.on)return;
+  const now=performance.now();
+  if(CV.ready&&CV.timed&&!CV.paused)CV.elapsed+=now-CV.last;
+  CV.last=now;
+  const p=cvProgress();
+  const bar=document.querySelectorAll("#cv-bars b")[CV.ci];
+  if(bar)bar.style.width=(p*100)+"%";
+  if(CV.overlay)CV.overlay.draw(p);
+  if(CV.timed&&p>=1&&!CV.needTap)return cvNext();
+  CV.raf=requestAnimationFrame(cvTick);
+}
+
+/*  Deleting asks first, inside the story rather than with confirm():
+    a card is a photo, a recording and the names of everyone who was
+    there, and one stray tap should not take all three. */
+function confirmDeleteCard(card){
+  openCardPanel(`<h2 class="cs-h">Delete this card?</h2>
+    <p class="cs-p">The photo, the recording and the card itself are removed for everyone. This can't be undone.</p>
+    <button class="btn" id="cd-yes" style="width:100%;background:var(--mag)">Delete card</button>
+    <button class="btn ghost" id="cd-no" style="width:100%;margin-top:9px">Keep it</button>`,
+    {after:()=>cvPause(false)});
+  $("#cd-no").onclick=()=>closeCardPanel();
+  $("#cd-yes").onclick=async()=>{
+    const b=$("#cd-yes"); b.disabled=true; b.textContent="Deleting\u2026";
+    const r=await DB.removeCard(card.id);
+    if(r&&r.error){ b.disabled=false; b.textContent="Delete card"; toast("Couldn't delete it \u2014 "+authMessage(r.error)); return }
+    CARDS=CARDS.filter(c=>c.id!==card.id);
+    CV.cache.delete(card.id);
+    closeCardPanel(true);
+    /*  Your last card gone: the story closes rather than rolling on
+        into somebody else's, which would feel like the delete had
+        sent you somewhere. */
+    const g=CV.groups[CV.gi]; g.splice(CV.ci,1);
+    toast("Card deleted");
+    if(!g.length)return cvClose();
+    if(CV.ci>=g.length)CV.ci=g.length-1;
+    cvStartSound(cvCard()); cvShow();
+  };
+}
+
+/* ---------- a panel over the story or the maker ---------- */
+function openCardPanel(html,opts){
+  let o=$("#cardshare");
+  if(!o){
+    o=el("div","",`<div class="cs-body" id="cs-body" role="dialog" aria-modal="true"></div>`);
+    o.id="cardshare";
+    o.addEventListener("click",e=>{ if(e.target===o)closeCardPanel() });
+    document.body.appendChild(o);
+  }
+  CV.panelAfter=(opts&&opts.after)||null;
+  CV.panelPrev=document.activeElement;
+  o.querySelector("#cs-body").innerHTML=`<div class="grabber"></div>`+html;
+  o.classList.add("on");
+  const f=o.querySelector("button"); if(f)f.focus();
+  CV.panelKey=e=>{ if(e.key==="Escape"){ e.stopPropagation(); closeCardPanel() } };
+  document.addEventListener("keydown",CV.panelKey,true);
+}
+function closeCardPanel(quiet){
+  const o=$("#cardshare"); if(!o||!o.classList.contains("on"))return;
+  o.classList.remove("on");
+  document.removeEventListener("keydown",CV.panelKey,true);
+  if(CV.shareUrl){ try{URL.revokeObjectURL(CV.shareUrl)}catch(e){} CV.shareUrl=null }
+  const after=CV.panelAfter; CV.panelAfter=null;
+  if(!quiet&&after)after();
+  if(CV.panelPrev&&CV.panelPrev.focus&&document.contains(CV.panelPrev))try{CV.panelPrev.focus()}catch(e){}
+}
+
+/* ---------- sharing ----------
+   Stella asked for download, camera roll, Messages, Gmail and
+   Instagram. A web app cannot open Instagram or Messages directly
+   with a picture attached - only the phone's own share menu can,
+   and every one of those apps lives in it. So the main button opens
+   that menu with the card already in it; "Save image" uses the same
+   menu on a phone (it has Save Image) and downloads on a computer. */
+function cardFileName(card){
+  return "Jammy - "+String(card.title||"jam card").replace(/[^\p{L}\p{N} _.-]/gu,"").trim().slice(0,60)+".png";
+}
+async function cardShareBlob(card){
+  const cv=await jamCardToCanvas(card,{});
+  return canvasBlob(cv,"image/png");
+}
+function canShareFiles(f){
+  try{ return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})) }catch(e){ return false }
+}
+function downloadBlob(blob,name){
+  const u=URL.createObjectURL(blob), a=document.createElement("a");
+  a.href=u; a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ a.remove(); URL.revokeObjectURL(u) },1500);
+}
+
+async function openCardShare(card,opts){
+  opts=opts||{};
+  openCardPanel(`<h2 class="cs-h">${esc(opts.title||"Share your jam card")}</h2>
+    ${opts.sub?`<p class="cs-p">${esc(opts.sub)}</p>`:""}
+    <div class="cs-prev" id="cs-prev"><div class="cv-load"></div></div>
+    <div id="cs-acts"><p class="cs-p" style="text-align:center">Getting the picture ready\u2026</p></div>`,opts);
+  let blob=null;
+  try{ blob=await cardShareBlob(card) }catch(e){ blob=null }
+  if(!$("#cardshare.on"))return;
+  if(!blob){
+    $("#cs-acts").innerHTML=`<p class="cs-p">This card's photo couldn't be read back, so there's no picture to share. Try again in a moment.</p>`;
+    return;
+  }
+  const name=cardFileName(card);
+  const file=new File([blob],name,{type:"image/png"});
+  CV.shareUrl=URL.createObjectURL(blob);
+  $("#cs-prev").innerHTML=`<img src="${CV.shareUrl}" alt="${esc(card.title)} jam card">`;
+  const native=canShareFiles(file);
+  const copyable=!!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write);
+  $("#cs-acts").innerHTML=
+    (native?`<button class="btn cs-main" id="cs-share">${CV_SHARE}<span>Share<small>Instagram, Messages, Gmail and more</small></span></button>
+      <button class="btn ghost cs-wide" id="cs-save">Save image</button>`
+    :`<button class="btn cs-main" id="cs-dl">Download image</button>
+      ${copyable?`<button class="btn ghost cs-wide" id="cs-copy">Copy image</button>`:""}`)+
+    (native?`<p class="cs-tip">For an Instagram story: choose Instagram, then Stories.</p>`
+           :`<p class="cs-tip">Then attach it to an email or a message, or add it to an Instagram story from your phone.</p>`);
+  const share=async()=>{
+    try{ await navigator.share({files:[file],title:card.title||"Jam card"}) }
+    catch(e){ if(e&&e.name!=="AbortError")downloadBlob(blob,name) }
+  };
+  if($("#cs-share"))$("#cs-share").onclick=share;
+  if($("#cs-save"))$("#cs-save").onclick=share;
+  if($("#cs-dl"))$("#cs-dl").onclick=()=>downloadBlob(blob,name);
+  if($("#cs-copy"))$("#cs-copy").onclick=async()=>{
+    try{ await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]); toast("Copied \u2014 paste it anywhere") }
+    catch(e){ toast("Your browser wouldn't copy it \u2014 use Download") }
+  };
+}
+
+/* ---------- making a card ---------- */
+const CM={photo:null,photoUrl:null,audio:null,audioUrl:null,wave:null,durS:null,
+  color:"berry",people:[],t:0,busy:false};
+
+/*  A phone photo is 3-12 MB and 4000 pixels tall. The card is 1920,
+    so anything past 2000 is weight nobody sees - shrunk here before
+    it goes anywhere, which also turns HEIC and PNG screenshots into
+    an ordinary JPEG every browser can draw. */
+async function cardShrinkPhoto(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await loadImg(url);
+    if(!img)return null;
+    const s=Math.min(1,2000/Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height));
+    const c=document.createElement("canvas");
+    c.width=Math.round((img.naturalWidth||img.width)*s); c.height=Math.round((img.naturalHeight||img.height)*s);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    return await canvasBlob(c,"image/jpeg",0.88);
+  }finally{ URL.revokeObjectURL(url) }
+}
+
+/*  The waveform, worked out once on this phone when the card is
+    made and saved with it, so nobody who views the story has to
+    download and decode the whole recording to draw 72 bars. Decoded
+    at a low sample rate on purpose: loudness needs nothing finer,
+    and a 20-minute recording decoded at full quality is more memory
+    than some phones will give a web page. */
+async function cardDecode(buf){
+  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  let ctx=null;
+  try{ if(OAC)ctx=new OAC(1,1,8000) }catch(e){ ctx=null }
+  if(!ctx){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return null; ctx=new AC() }
+  try{
+    return await new Promise((ok,no)=>{ const p=ctx.decodeAudioData(buf,ok,no); if(p&&p.then)p.then(ok,no) });
+  }finally{ try{ ctx.close&&ctx.close() }catch(e){} }
+}
+const CARD_AUDIO_MAX=25*1024*1024;
+const CM_PLAY=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>`;
+const CM_PAUSE=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z"/></svg>`;
+
+function cardLenText(s){
+  if(!s&&s!==0)return "";
+  s=Math.round(s);
+  const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60;
+  return h?`${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}`:`${m}:${String(x).padStart(2,"0")}`;
+}
+/*  "4:32", "1:12:00", "90", "90m", "1h 20m", "1h" - however somebody
+    types how long they played. A bare number is minutes. */
+function cardParseLen(t){
+  t=String(t||"").trim().toLowerCase();
+  if(!t)return null;
+  let m=t.match(/^(\d+):(\d{1,2}):(\d{1,2})$/); if(m)return +m[1]*3600+ +m[2]*60+ +m[3];
+  m=t.match(/^(\d+):(\d{1,2})$/); if(m)return +m[1]*60+ +m[2];
+  m=t.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*m(?:in(?:utes?|s)?)?)?$/);
+  if(m&&(m[1]||m[2]))return Math.round((+m[1]||0)*3600+(+m[2]||0)*60);
+  m=t.match(/^(\d+(?:\.\d+)?)$/); if(m)return Math.round(+m[1]*60);
+  return null;
+}
+
+function cmCard(){
+  const v=id=>{ const e=$("#"+id); return e?e.value.trim():"" };
+  const people=[...document.querySelectorAll("#cm-people .cm-person")].map(r=>{
+    const n=r.querySelector(".cm-pn").value.trim(), i=r.querySelector(".cm-pi").value.trim();
+    return n?(i?n+"|"+i:n):"";
+  }).filter(Boolean);
+  const lenTyped=cardParseLen(v("cm-len"));
+  return {
+    id:"draft", own:true, title:v("cm-title")||"Untitled jam", key:v("cm-key"),
+    bpm:Math.round(+v("cm-bpm"))||null,
+    lengthS:lenTyped!=null?lenTyped:(CM.durS?Math.round(CM.durS):null),
+    people, place:v("cm-place"), playedOn:v("cm-date")||isoDay(Date.now()),
+    color:CM.color, photoUrl:CM.photoUrl, audioUrl:null, wave:CM.wave, clipS:CM.durS||null,
+    handle:String(S.me.handle||"").replace(/^@/,""), name:S.me.name||"You",
+    visibility:$("#cm-private")&&$("#cm-private").checked?"private":"public",
+    createdAt:new Date().toISOString()
+  };
+}
+
+function cmPreview(){
+  clearTimeout(CM.t);
+  CM.t=setTimeout(async()=>{
+    const box=$("#cm-prev"); if(!box)return;
+    const tok=CM.tok=(CM.tok||0)+1;
+    const cv=await jamCardToCanvas(cmCard(),{});
+    if(tok!==CM.tok||!$("#cm-prev"))return;
+    cv.className="cm-canvas"; cv.setAttribute("aria-hidden","true");
+    box.querySelectorAll("canvas").forEach(x=>x.remove());
+    box.insertBefore(cv,box.firstChild);
+    box.classList.toggle("nophoto",!CM.photoUrl);
+  },180);
+}
+
+function cmPersonRow(name,inst){
+  const r=el("div","cm-person",
+    `<input class="cm-pn" maxlength="40" placeholder="Name" aria-label="Who played" value="${esc(name||"")}" autocomplete="off">
+     <input class="cm-pi" maxlength="24" placeholder="Instrument" aria-label="What they played" value="${esc(inst||"")}" autocomplete="off">
+     <button class="cm-rm" type="button" aria-label="Remove">${CV_X}</button>`);
+  r.querySelector(".cm-rm").onclick=()=>{ r.remove(); cmPreview(); cmCount() };
+  r.querySelectorAll("input").forEach(i=>i.oninput=cmPreview);
+  return r;
+}
+function cmCount(){
+  const n=document.querySelectorAll("#cm-people .cm-person").length;
+  const b=$("#cm-addp"); if(b)b.hidden=n>=12;
+}
+
+function openCardMaker(){
+  if(CV.on)cvClose();
+  let o=$("#cardmake");
+  if(!o){ o=el("div",""); o.id="cardmake"; o.setAttribute("role","dialog"); o.setAttribute("aria-modal","true");
+    o.setAttribute("aria-label","Make a jam card"); document.body.appendChild(o) }
+  Object.assign(CM,{photo:null,audio:null,wave:null,durS:null,color:S.cardColor==="orange"?"orange":"berry",busy:false});
+  if(CM.photoUrl){ URL.revokeObjectURL(CM.photoUrl); CM.photoUrl=null }
+  if(CM.audioUrl){ URL.revokeObjectURL(CM.audioUrl); CM.audioUrl=null }
+  const myInst=(S.me.instruments||[])[0]||"";
+  o.innerHTML=`
+    <div class="cm-head">
+      <button class="cm-hb" id="cm-cancel">Cancel</button>
+      <b>New jam card</b>
+      <button class="cm-hb cm-go" id="cm-post">${LIVE?"Post":"Make card"}</button>
+    </div>
+    <div class="cm-scroll"><div class="cm-inner">
+      <div class="cm-prevwrap">
+        <div class="cm-prev nophoto" id="cm-prev">
+          <button class="cm-addphoto" id="cm-photo-b" type="button">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="14" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8.5 5.5l1.5-2h4l1.5 2"/></svg>
+            <span id="cm-photo-l">Add a photo</span></button>
+        </div>
+        <input type="file" id="cm-photo" accept="image/*" class="vfile" tabindex="-1">
+      </div>
+
+      <div class="cm-sec">
+        <div class="cm-lab">Colour</div>
+        <div class="cm-colors" role="radiogroup" aria-label="Card colour">
+          <button class="cm-sw" data-c="berry" role="radio"><i style="background:linear-gradient(160deg,#E5285C,#B01344 55%,#4A1250)"></i>Berry</button>
+          <button class="cm-sw" data-c="orange" role="radio"><i style="background:linear-gradient(160deg,#F58220,#EC6A1E 55%,#A8390E)"></i>Orange</button>
+        </div>
+      </div>
+
+      <div class="cm-sec">
+        <div class="cm-lab">The recording</div>
+        <div class="cm-rec" id="cm-rec">
+          <button class="btn ghost cm-recb" id="cm-audio-b" type="button">Add the recording</button>
+          <p class="cm-note">It plays when somebody opens your card. Up to 25 MB, so a few minutes of the best part.</p>
+        </div>
+        <input type="file" id="cm-audio" accept="audio/*,.m4a,.mp3,.wav,.aac" class="vfile" tabindex="-1">
+      </div>
+
+      <div class="cm-sec">
+        <div class="field"><label for="cm-title">Song</label>
+          <input id="cm-title" maxlength="80" placeholder="What did you play?" autocomplete="off"></div>
+        <div class="cm-row3">
+          <div class="field"><label for="cm-key">Key</label>
+            <input id="cm-key" maxlength="20" placeholder="B\u266d minor" autocomplete="off"></div>
+          <div class="field"><label for="cm-bpm">Tempo</label>
+            <input id="cm-bpm" type="number" inputmode="numeric" min="20" max="400" placeholder="bpm"></div>
+          <div class="field"><label for="cm-len">Length</label>
+            <input id="cm-len" maxlength="10" placeholder="4:32" autocomplete="off"></div>
+        </div>
+      </div>
+
+      <div class="cm-sec">
+        <div class="cm-lab">Who played</div>
+        <div id="cm-people"></div>
+        <button class="cm-add" id="cm-addp" type="button">+ Add someone</button>
+      </div>
+
+      <div class="cm-sec">
+        <div class="cm-row2">
+          <div class="field"><label for="cm-place">Where</label>
+            <input id="cm-place" maxlength="60" placeholder="${esc(S.me.city||"Where you played")}" autocomplete="off"></div>
+          <div class="field"><label for="cm-date">When</label>
+            <input id="cm-date" type="date" value="${isoDay(Date.now())}" max="${isoDay(Date.now())}"></div>
+        </div>
+        ${LIVE?`<label class="cm-check"><input type="checkbox" id="cm-private"><span>Only me \u2014 keep this card off the rail</span></label>`:""}
+      </div>
+    </div></div>`;
+  o.classList.add("on");
+  document.body.classList.add("cv-open");
+
+  const people=$("#cm-people");
+  people.appendChild(cmPersonRow(S.me.name&&S.me.name!=="You"?S.me.name:"",myInst));
+  $("#cm-addp").onclick=()=>{ const r=cmPersonRow("",""); people.appendChild(r); cmCount(); r.querySelector(".cm-pn").focus() };
+
+  const paint=()=>o.querySelectorAll(".cm-sw").forEach(b=>{
+    const on=b.dataset.c===CM.color; b.classList.toggle("on",on); b.setAttribute("aria-checked",on?"true":"false") });
+  o.querySelectorAll(".cm-sw").forEach(b=>b.onclick=()=>{ CM.color=b.dataset.c; S.cardColor=CM.color; save(); paint(); cmPreview() });
+  paint();
+
+  ["cm-title","cm-key","cm-bpm","cm-len","cm-place","cm-date"].forEach(id=>{ const e=$("#"+id); if(e)e.oninput=cmPreview });
+
+  $("#cm-photo-b").onclick=()=>$("#cm-photo").click();
+  $("#cm-photo").onchange=async e=>{
+    const f=e.target.files&&e.target.files[0]; e.target.value="";
+    if(!f)return;
+    if(!/^image\//.test(f.type||"")&&!/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name||""))return toast("That isn't a photo");
+    $("#cm-photo-l").textContent="Loading\u2026";
+    const small=await cardShrinkPhoto(f);
+    if(!small){ $("#cm-photo-l").textContent="Add a photo"; return toast("Couldn't open that photo \u2014 try a JPEG or a screenshot") }
+    if(CM.photoUrl)URL.revokeObjectURL(CM.photoUrl);
+    CM.photo=small; CM.photoUrl=URL.createObjectURL(small);
+    $("#cm-photo-l").textContent="Change photo";
+    cmPreview();
+  };
+
+  $("#cm-audio-b").onclick=()=>$("#cm-audio").click();
+  $("#cm-audio").onchange=async e=>{
+    const f=e.target.files&&e.target.files[0]; e.target.value="";
+    if(!f)return;
+    if(f.size>CARD_AUDIO_MAX)return toast(`That recording is ${Math.round(f.size/1048576)} MB. Cards take up to 25 MB \u2014 trim it to the best few minutes first.`);
+    const rec=$("#cm-rec");
+    rec.innerHTML=`<p class="cm-note">Reading the recording\u2026</p>`;
+    let dec=null;
+    try{ dec=await cardDecode(await f.arrayBuffer()) }catch(err){ dec=null }
+    if(CM.audioUrl)URL.revokeObjectURL(CM.audioUrl);
+    CM.audio=f; CM.audioUrl=URL.createObjectURL(f);
+    CM.wave=dec?cardWaveFromBuffer(dec).map(v=>Math.round(v*1000)/1000):null;
+    CM.durS=dec?dec.duration:null;
+    if(!CM.durS){
+      /* the browser could play it but not decode it: ask the player for the length */
+      CM.durS=await new Promise(r=>{ const a=new Audio(); a.preload="metadata";
+        a.onloadedmetadata=()=>r(isFinite(a.duration)?a.duration:null); a.onerror=()=>r(null); a.src=CM.audioUrl;
+        setTimeout(()=>r(null),4000) });
+    }
+    const len=$("#cm-len"); if(len&&!len.value&&CM.durS)len.placeholder=cardLenText(CM.durS);
+    rec.innerHTML=`<div class="cm-recrow">
+        <button class="cm-play" id="cm-listen" type="button" aria-label="Listen">${CM_PLAY}</button>
+        <div class="cm-rect"><b>${esc(f.name||"Recording")}</b><span>${CM.durS?cardLenText(CM.durS):""}${CM.wave?"":" \u00B7 the waveform will be drawn for you"}</span></div>
+        <button class="cm-hb" id="cm-audio-c" type="button">Change</button>
+      </div>`;
+    $("#cm-audio-c").onclick=()=>$("#cm-audio").click();
+    const lis=$("#cm-listen"), a=cvAudio();
+    if(!CM.bound){
+      CM.bound=true;
+      const sync=()=>{ const b=$("#cm-listen"); if(!b)return;
+        const on=!a.paused&&a.getAttribute("src")===CM.audioUrl;
+        b.innerHTML=on?CM_PAUSE:CM_PLAY; b.setAttribute("aria-label",on?"Pause":"Listen") };
+      ["play","pause","ended"].forEach(ev=>a.addEventListener(ev,sync));
+    }
+    lis.onclick=()=>{
+      if(!a.paused&&a.getAttribute("src")===CM.audioUrl){ a.pause(); return }
+      if(a.getAttribute("src")!==CM.audioUrl)a.setAttribute("src",CM.audioUrl);
+      a.muted=false;
+      const p=a.play(); if(p&&p.catch)p.catch(()=>{});
+    };
+    cmPreview();
+  };
+
+  $("#cm-cancel").onclick=()=>closeCardMaker();
+  $("#cm-post").onclick=()=>postCard();
+  cmPreview();
+  setTimeout(()=>{ const t=$("#cm-title"); if(t)t.focus({preventScroll:true}) },60);
+}
+
+function closeCardMaker(){
+  const o=$("#cardmake"); if(!o)return;
+  if(CV.audio&&!CV.on)CV.audio.pause();
+  o.classList.remove("on"); o.innerHTML="";
+  if(!CV.on)document.body.classList.remove("cv-open");
+}
+
+async function postCard(){
+  if(CM.busy)return;
+  const card=cmCard();
+  if(!$("#cm-title").value.trim()){ $("#cm-title").focus(); return toast("Give it the name of the song") }
+  if(!LIVE){
+    /* the demo has nowhere to post to, but the card is still yours to share */
+    closeCardMaker();
+    openCardShare(card,{title:"Here's your card",sub:"Sign up to post cards to Jammy. You can still share this one."});
+    return;
+  }
+  CM.busy=true;
+  const b=$("#cm-post"); b.disabled=true; b.textContent="Posting\u2026";
+  const r=await DB.createCard(CM.photo,CM.audio,{
+    title:card.title, key:card.key, bpm:card.bpm, lengthS:card.lengthS, people:card.people,
+    place:card.place, playedOn:card.playedOn, visibility:card.visibility, tint:CM.color, wave:CM.wave,
+    clipS:CM.durS||null});
+  CM.busy=false;
+  if(r.error){ b.disabled=false; b.textContent="Post"; return toast("Couldn't post it \u2014 "+authMessage(r.error)) }
+  const saved=rowToCard(Object.assign({},r.data,{author:S.me.id}));
+  CARDS=[saved].concat(CARDS.filter(c=>c.id!==saved.id));
+  closeCardMaker();
+  renderStories();
+  openCardShare(saved,{title:"Posted. Share it?",sub:card.visibility==="private"?"Only you can see it on Jammy.":"It's at the top of everyone's feed for a week."});
 }
 
 /*  Four answers, because a time picker for "want to play tonight?"
@@ -10296,6 +11521,16 @@ const DB = {
   /*  band_media has had a reader since the first schema and the app
       never once called it, so every recording anyone "uploaded" lived
       on one device and nowhere else. */
+  /* ---- jam cards ----
+     Guarded: a phone that has the new page but an api.js still
+     cached from before cards existed gets an empty rail, not a
+     crash on every feed load. */
+  cardsRecent(n){ return JammyAPI.cards ? JammyAPI.cards.recent(n) : Promise.resolve({data:[],error:null}); },
+  createCard(photo,audio,meta){ return JammyAPI.cards ? JammyAPI.cards.create(photo,audio,meta)
+    : Promise.resolve({data:null,error:new Error("Jammy needs a refresh to post cards - reload the page")}); },
+  removeCard(id){ return JammyAPI.cards ? JammyAPI.cards.remove(id)
+    : Promise.resolve({data:null,error:new Error("Jammy needs a refresh - reload the page")}); },
+
   bandMediaSrv(id){ return JammyAPI.bands.media(id); },
   addBandMedia(id,blob,meta){ return JammyAPI.bands.addMedia(id,blob,meta); },
   removeBandMedia(id){ return JammyAPI.bands.removeMedia(id); },

@@ -28,9 +28,18 @@
 --
 --  WHAT A CARD IS
 --
---  A photo somebody took, tinted toward one of the brand colours,
---  with the facts of the jam over it and the audio behind it: the
---  song, the key, how long you played, who was there, where.
+--  A photo somebody took, untouched at the top, with one of two
+--  brand colours - berry (pink into purple) or orange - fading in
+--  under the facts of the jam: the song, the key, how long you
+--  played, who was there, where. The recording plays behind it,
+--  and its waveform runs along the bottom.
+--
+--  SAFE TO RUN TWICE
+--
+--  The first draft of this file had four tints (none, fuchsia,
+--  tangerine, plum) and no waveform column. Everything below is
+--  written so that running this file brings either state - nothing
+--  yet, or that first draft - to the same place.
 --
 --  The audio is the part no other app can copy. A running app has
 --  a map line. A study app has a timer. Only this one has the
@@ -55,15 +64,23 @@ create table if not exists jam_cards (
   id           uuid primary key default gen_random_uuid(),
   author       uuid not null references auth.users(id) on delete cascade,
 
-  -- the picture behind it, and how far it is pushed toward a brand colour
+  -- the picture behind it, and the colour that fades in under the words
   photo_path   text,
-  tint         text not null default 'none'
-               check (tint in ('none','fuchsia','tangerine','plum')),
-  tint_strength smallint not null default 55 check (tint_strength between 0 and 100),
+  tint         text not null default 'berry',
 
-  -- the sound of the jam itself
+  -- the sound of the jam itself, and its waveform: 8 to 128 loudness
+  -- values between 0 and 1, worked out on the phone that made the
+  -- card, so nobody who views it has to download the whole recording
+  -- to draw the bars
   audio_path   text,
   audio_mime   text,
+  wave         real[],
+  -- how long the recording itself runs, in seconds. Not length_s:
+  -- that is how long they PLAYED, which for a two-hour session with
+  -- a three-minute clip on the card is a different number. The story
+  -- needs this one, because some recordings (a phone's own webm, for
+  -- one) do not say how long they are until they have finished.
+  clip_s       real check (clip_s is null or clip_s between 0 and 7200),
 
   -- the facts on the front
   title        text not null default 'Untitled jam',
@@ -80,6 +97,30 @@ create table if not exists jam_cards (
                check (visibility in ('public','private')),
   created_at   timestamptz not null default now()
 );
+
+-- ------------------------------------------------------------
+--  BRINGING THE FIRST DRAFT FORWARD
+-- ------------------------------------------------------------
+alter table jam_cards add column if not exists wave real[];
+alter table jam_cards add column if not exists clip_s real;
+alter table jam_cards drop constraint if exists jam_cards_clip_s_check;
+alter table jam_cards add constraint jam_cards_clip_s_check
+  check (clip_s is null or clip_s between 0 and 7200);
+
+alter table jam_cards drop constraint if exists jam_cards_tint_check;
+update jam_cards
+   set tint = case when tint in ('tangerine','orange') then 'orange' else 'berry' end
+ where tint is null or tint not in ('berry','orange');
+alter table jam_cards alter column tint set default 'berry';
+alter table jam_cards add constraint jam_cards_tint_check
+  check (tint in ('berry','orange'));
+
+alter table jam_cards drop constraint if exists jam_cards_wave_check;
+alter table jam_cards add constraint jam_cards_wave_check
+  check (wave is null or array_length(wave, 1) between 8 and 128);
+
+-- How hard the old tint was pushed. There is no tint to push now.
+alter table jam_cards drop column if exists tint_strength;
 
 -- The rail asks for "the newest cards" on every feed load, so that
 -- is the index to have. Author-scoped lookups ride the same one.
@@ -119,10 +160,14 @@ create policy jam_cards_delete on jam_cards
 --  above is re-implemented in the where clause by hand. Getting
 --  this wrong would publish private cards, so it says so twice.
 -- ------------------------------------------------------------
-create or replace function jam_cards_recent(lim int default 30)
+-- Dropped first: its columns changed, and Postgres will not replace
+-- a function whose result has a different shape.
+drop function if exists jam_cards_recent(int);
+
+create function jam_cards_recent(lim int default 30)
 returns table (
   id uuid, author uuid, display_name text, handle text, photo_path text,
-  card_photo text, tint text, tint_strength smallint,
+  card_photo text, tint text, wave real[], clip_s real,
   audio_path text, audio_mime text, title text, song_key text, bpm smallint,
   length_s integer, people text[], place text, lat double precision,
   lng double precision, played_on date, visibility text, created_at timestamptz
@@ -132,7 +177,7 @@ security definer
 set search_path = public
 as $fn$
   select c.id, c.author, p.display_name, p.handle, p.photo_path,
-         c.photo_path, c.tint, c.tint_strength,
+         c.photo_path, c.tint, c.wave, c.clip_s,
          c.audio_path, c.audio_mime, c.title, c.song_key, c.bpm,
          c.length_s, c.people, c.place, c.lat, c.lng, c.played_on,
          c.visibility, c.created_at
@@ -177,6 +222,18 @@ begin
     raise exception 'jam_cards_recent lost its visibility check — it is SECURITY DEFINER, so RLS will not save you';
   end if;
   raise notice 'definer re-checks visibility by hand: correct';
+
+  -- the two colours, and only those
+  if exists (select 1 from jam_cards where tint not in ('berry','orange')) then
+    raise exception 'a card still has an old tint';
+  end if;
+  raise notice 'tints: berry or orange only';
+
+  if not exists (select 1 from information_schema.columns
+                  where table_name = 'jam_cards' and column_name = 'wave') then
+    raise exception 'jam_cards has no wave column';
+  end if;
+  raise notice 'waveform column: present';
 
   raise notice 'jam_cards installed.';
 end

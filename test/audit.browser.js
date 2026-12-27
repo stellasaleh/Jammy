@@ -186,6 +186,12 @@ window.__api = {
       brand-new person on an empty Jammy is the only one on the
       strip, and it still has to show and still has to ask. */
   free: { set: (u) => maybe("free", u), nearby: () => ok(POP ? freeRows : []) },
+  /*  Jam cards: the rail above the feed. Empty for a brand-new person. */
+  cards: { recent: () => ok([]), mine: () => ok([]),
+           create: (p, a, m) => maybe("cards.create", Object.assign({ id:"c-new", author:"me",
+             title:(m&&m.title)||"Untitled jam", tint:(m&&m.tint)||"berry", people:[],
+             created_at:new Date().toISOString() }, {})),
+           remove: (id) => maybe("cards.remove", null) },
   /*  The ad desk. A brand-new person is not staff, so none of this
       should ever be reachable for them — which is the case this
       file exists to look at. */

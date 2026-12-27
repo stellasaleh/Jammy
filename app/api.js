@@ -1331,11 +1331,13 @@
   /* ============================================================
      JAM CARDS — the thing people post somewhere else
 
-     A photo, tinted toward a brand colour, with the facts of the
-     jam over it and the audio of it behind. Its real home is
-     Instagram; the rail in the app is only where you find your own
-     again. See backend/43_jam_cards.sql.
+     A photo, with one of two brand colours fading in under the
+     facts of the jam, and the recording of it behind. It is the
+     only thing anybody posts as a story; its other home is
+     Instagram. See backend/43_jam_cards.sql.
      ============================================================ */
+  const CARD_AUDIO_LIMIT = 25 * 1024 * 1024;
+  const CARD_PHOTO_LIMIT = 15 * 1024 * 1024;
   const cards = {
     /*  The rail. A definer function, because it joins profiles, and
         profiles grants a fixed column list rather than the table. */
@@ -1360,6 +1362,15 @@
       const me = await uid();
       if (!me) return fail(new Error("not signed in"));
       meta = meta || {};
+      /*  A story plays its recording to everyone who opens it, so a
+          card takes a clip, not a whole two-hour session: 25 MB is
+          twenty-odd minutes of phone audio. Said here, in words,
+          before anything is uploaded. */
+      if (audio && audio.size > CARD_AUDIO_LIMIT)
+        return fail(new Error(`That recording is ${Math.round(audio.size / 1048576)}MB. ` +
+          `A jam card takes up to ${CARD_AUDIO_LIMIT / 1048576}MB - trim it to the best few minutes.`));
+      if (photo && photo.size > CARD_PHOTO_LIMIT)
+        return fail(new Error(`That photo is ${Math.round(photo.size / 1048576)}MB, over the ${CARD_PHOTO_LIMIT / 1048576}MB limit.`));
       const put = async (blob, kind) => {
         if (!blob) return null;
         const type = baseType(blob.type) || "application/octet-stream";
@@ -1393,10 +1404,19 @@
         photo_path: ph ? ph.path : null,
         audio_path: au ? au.path : null,
         audio_mime: au ? au.type : null,
-        tint: ["fuchsia","tangerine","plum"].includes(meta.tint) ? meta.tint : "none",
-        tint_strength: Math.min(100, Math.max(0, Math.round(meta.tintStrength ?? 55))),
+        /*  The colour that fades in under the words: berry (pink into
+            purple) or orange. Anything else becomes berry rather than
+            failing the database check after both files are up. */
+        tint: meta.tint === "orange" ? "orange" : "berry",
+        /*  The waveform, worked out on the phone that made the card,
+            so nobody who views it has to decode the recording. */
+        clip_s: typeof meta.clipS === "number" && isFinite(meta.clipS) && meta.clipS > 0
+          ? Math.min(7200, Math.round(meta.clipS * 10) / 10) : null,
+        wave: Array.isArray(meta.wave) && meta.wave.length >= 8
+          ? meta.wave.slice(0, 128).map(v => Math.round(Math.min(1, Math.max(0, +v || 0)) * 1000) / 1000)
+          : null,
         title: (meta.title || "Untitled jam").slice(0, 120),
-        song_key: meta.key || null,
+        song_key: meta.key ? String(meta.key).slice(0, 24) : null,
         /*  Clamped here as well as in the database: the check
             constraint rejects the row AFTER both files are already
             up, and then the whole card is lost over a typo. */
@@ -1404,7 +1424,7 @@
         length_s: meta.lengthS ? Math.min(86400, Math.max(0, Math.round(meta.lengthS))) : null,
         people: Array.isArray(meta.people)
           ? meta.people.map(x => String(x).slice(0, 60)).filter(Boolean).slice(0, 12) : [],
-        place: meta.place || null,
+        place: meta.place ? String(meta.place).slice(0, 80) : null,
         lat: typeof meta.lat === "number" ? meta.lat : null,
         lng: typeof meta.lng === "number" ? meta.lng : null,
         played_on: meta.playedOn || null,

@@ -193,6 +193,10 @@ window.JammyAPI = {
   /*  Free to jam — the strip above the feed. */
   free: { set:(u)=>{ window.__calls.push("free.set:"+u); return okr(u) },
           nearby: () => okr(rows.freeNearby) },
+  cards: { recent: () => okr(rows.cards||[]), mine: () => okr([]),
+           create: (p,a,m) => { window.__calls.push("cards.create"); return okr({ id:"c-new", author:"me",
+             title:(m&&m.title)||"Untitled jam", tint:(m&&m.tint)||"berry", people:[], created_at:new Date().toISOString() }) },
+           remove: (id) => { window.__calls.push("cards.remove:"+id); return okr(null) } },
   ads: { amStaff: () => okr(false), queue: () => okr([]), waiting: () => okr(0),
          markPaid: () => okr(null), unmarkPaid: () => okr(null),
          approve: () => okr(null), decline: () => okr(null), end: () => okr(null) },
@@ -590,6 +594,14 @@ const PRIME = `try { localStorage.setItem("jammy:v1", JSON.stringify({ onboarded
     return out;
   });
   ok(dead.length === 0, dead.length ? `pressing these changed nothing: ${dead.join(" | ")}` : "every button does something when pressed");
+  /*  One of those buttons is Your card, which opens the jam card
+      maker over everything - correctly - so put it away before the
+      next walk tries to press things underneath it. */
+  await page.evaluate(() => {
+    if (typeof closeCardMaker === "function") closeCardMaker();
+    if (typeof cvClose === "function") cvClose();
+    if (typeof closeCardPanel === "function") closeCardPanel(true);
+  });
 
 
   console.log("\n-- a wider walk: open every screen and press what is on it --");
@@ -610,7 +622,7 @@ const PRIME = `try { localStorage.setItem("jammy:v1", JSON.stringify({ onboarded
 
   for (const [name, open, marker] of screens) {
     await page.evaluate(() => {
-      ["#sheet", "#chat", "#call", "#bandview", "#bandlist"].forEach((s) => {
+      ["#sheet", "#chat", "#call", "#bandview", "#bandlist", "#cardmake", "#cardview", "#cardshare"].forEach((s) => {
         const e = document.querySelector(s); if (e) e.classList.remove("on");
       });
     });

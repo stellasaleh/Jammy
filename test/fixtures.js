@@ -108,6 +108,7 @@ window.JammyAPI = {
            answerInvite: (inv,yes) => { window.__calls.push("bands.answerInvite:"+inv+":"+yes); return okr(true); },
            withdrawInvite: (inv) => { window.__calls.push("bands.withdrawInvite:"+inv); return okr(true); } },
   feed: { posts: () => okr([]), comments: () => okr([]), comment: () => okr({}),
+          mediaUrl: (p) => p ? "/_m/" + p : null,
           deleteComment: () => okr({}), subscribeComments: () => ({}), unsubscribe: () => {},
           like: () => okr({}), likers: () => okr([]), post: () => okr({}) },
   clips: { send: () => okr({}), url: () => okr("") },
@@ -121,6 +122,21 @@ window.JammyAPI = {
   free: {
     set: (until) => { window.__calls.push("free.set:"+until); return okr(until); },
     nearby: () => okr(rows.freeNearby||[]),
+  },
+  /*  Jam cards - the only thing in the rail above the feed. */
+  cards: {
+    recent: () => okr(rows.cards||[]),
+    mine: () => okr((rows.cards||[]).filter(c => c.author === "me")),
+    create: (photo, audio, meta) => { window.__calls.push("cards.create:"+JSON.stringify(meta||{}));
+      const row = { id:"card-new", author:"me", photo_path: photo ? "me/cards/p.jpg" : null,
+        audio_path: audio ? "me/cards/a.m4a" : null, tint:(meta&&meta.tint)||"berry",
+        title:(meta&&meta.title)||"Untitled jam", song_key:meta&&meta.key, bpm:meta&&meta.bpm,
+        length_s:meta&&meta.lengthS, people:(meta&&meta.people)||[], place:meta&&meta.place,
+        played_on:meta&&meta.playedOn, visibility:(meta&&meta.visibility)||"public",
+        wave:meta&&meta.wave, created_at:new Date().toISOString() };
+      rows.cards = [row].concat(rows.cards||[]); return okr(row); },
+    remove: (id) => { window.__calls.push("cards.remove:"+id);
+      rows.cards = (rows.cards||[]).filter(c => c.id !== id); return okr(null); },
   },
   /*  The ad desk. amStaff answers false by default — a musician is
       not a moderator, and the row must not appear for one. */

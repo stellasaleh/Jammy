@@ -187,6 +187,17 @@ function makeAPI(opts = {}) {
       set: async (until) => { log.push("free.set:" + until); return { data: until, error: null }; },
       nearby: async () => ({ data: opts.freeNearby || [], error: null }),
     },
+    /*  Jam cards: the rail above the feed shows these and nothing else. */
+    cards: {
+      recent: async () => ({ data: opts.cards || [], error: null }),
+      mine: async () => ({ data: [], error: null }),
+      create: async (photo, audio, meta) => { log.push("cards.create:" + JSON.stringify(meta || {}));
+        return opts.cardCreateFails ? err(opts.cardCreateFails)
+          : { data: { id: "card-new", author: "me", tint: (meta && meta.tint) || "berry",
+                      title: (meta && meta.title) || "Untitled jam", people: (meta && meta.people) || [],
+                      wave: meta && meta.wave, created_at: new Date().toISOString() }, error: null }; },
+      remove: async (id) => { log.push("cards.remove:" + id); return { data: null, error: null }; },
+    },
     /*  The ad desk. amStaff answers false by default: a musician is
         not a moderator, and the row must never appear for one. */
     ads: {
@@ -2915,6 +2926,59 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
        "a clip with no file shows no play triangle",
        "the card draws a triangle unconditionally, which is what made "+
        "pressing it feel broken");
+  }
+
+  console.log("\n43. JAM CARDS read what musicians actually type");
+  {
+    /*  The card prints the key, the length and the people exactly as
+        somebody typed them into a phone, so the parsers get the
+        spellings people really use. And the rail is built from two
+        shapes of row that disagree about what photo_path means. */
+    const { w } = await boot(true, {});
+    const P = (x) => w.__peek(x);
+    const key = (t) => JSON.stringify(P(`cardKeyParts(${JSON.stringify(t)})`));
+    ok(key("Bb minor") === '[{"t":"B"},{"acc":"flat"},{"t":"min","u":1}]', "Bb minor is B, flat, minor", key("Bb minor"));
+    ok(key("B\u266d min") === key("Bb minor"), "and B\u266d min is the same key");
+    ok(key("F# m") === '[{"t":"F"},{"acc":"sharp"},{"t":"min","u":1}]', "F# m is F sharp minor", key("F# m"));
+    ok(key("C major") === '[{"t":"C"},{"t":"maj","u":1}]', "C major is C major", key("C major"));
+    ok(key("D dorian") === '[{"t":"D"},{"t":"dorian","u":1}]', "a mode keeps its whole name", key("D dorian"));
+    ok(key("B blues") === '[{"t":"B"},{"t":"blues","u":1}]', "and the b of blues is not a flat", key("B blues"));
+    ok(P(`cardKeyParts("")`) === null, "no key, nothing on the card");
+
+    const len = (t) => P(`cardParseLen(${JSON.stringify(t)})`);
+    ok(len("4:32") === 272 && len("1:12:00") === 4320, "lengths typed as clock times", `${len("4:32")} ${len("1:12:00")}`);
+    ok(len("90") === 5400 && len("90m") === 5400 && len("1h 20m") === 4800 && len("2h") === 7200,
+       "and as minutes or hours", `${len("90")} ${len("90m")} ${len("1h 20m")} ${len("2h")}`);
+    ok(len("a while") === null, "and nonsense is ignored rather than guessed at");
+
+    const stats = (c) => P(`cardStats(${JSON.stringify(c)}, ${JSON.stringify(c.people||[])}).map(s=>s.label).join()`);
+    ok(stats({ lengthS: 60, key: "C", bpm: 90 }) === "Length,Key,Tempo", "a full card shows length, key and tempo");
+    ok(stats({ people: ["a", "b"] }) === "Players", "a bare card with two people shows how many played");
+    ok(stats({ people: ["a"] }) === "", "and one person on their own is not a statistic");
+
+    /*  jam_cards_recent puts the author's face in photo_path and the
+        card's picture in card_photo; a row read straight from the
+        table has only photo_path, and it is the card's. */
+    P(`S.me.id="me1"`);
+    const rail = P(`JSON.stringify(rowToCard({id:"x",author:"o1",display_name:"Mina",handle:"mina",photo_path:"o1/face.jpg",card_photo:"o1/cards/p.jpg",tint:"orange",created_at:"2026-12-20T00:00:00Z"}))`);
+    const mine = P(`JSON.stringify(rowToCard({id:"y",author:"me1",photo_path:"me1/cards/p.jpg",tint:"plum",created_at:"2026-12-20T00:00:00Z"}))`);
+    const r = JSON.parse(rail), m = JSON.parse(mine);
+    ok(/o1\/cards\/p\.jpg/.test(r.photoUrl || "") && r.avatarPath === "o1/face.jpg" && r.color === "orange",
+       "a rail row: the card's picture is card_photo, the face is photo_path", rail);
+    ok(/me1\/cards\/p\.jpg/.test(m.photoUrl || "") && m.own && m.color === "berry",
+       "a row of your own: photo_path is the card's picture, and an old colour becomes berry", mine);
+
+    /*  The rail: yours first, then anyone with something new. */
+    P(`CARDS=[{id:"a",author:"o1",own:false,createdAt:"2026-12-26T10:00:00Z"},
+              {id:"b",author:"o2",own:false,createdAt:"2026-12-26T12:00:00Z"},
+              {id:"c",author:"me1",own:true,createdAt:"2026-12-20T10:00:00Z"}]; S.seenCards={b:1}`);
+    const order = P(`cardGroups().map(g=>g[0].author).join()`);
+    ok(order === "me1,o1,o2", "yours leads, then unseen, then seen - whatever is newest", order);
+
+    const src = fs.readFileSync(APP, "utf8");
+    ok(!/data-play[^>]*cv-|cv-play/.test(src), "the story has no play button: its sound starts by itself");
+    ok(/fonts\.googleapis\.com[^"]*JetBrains\+Mono/.test(src), "and the page loads JetBrains Mono, which the card's small labels are set in",
+       "without it every label on every card silently falls back to the phone's monospace");
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

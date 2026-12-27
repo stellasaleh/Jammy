@@ -189,20 +189,19 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
     "a flaky network must not rearrange the sign-in screen");
 
  console.log("\n8. THE STRIP AT THE TOP OF THE FEED");
- /*  Stella asked what belongs in that row of circles. Not stories:
-     those need a density eighteen testers do not have, and the rail
-     was dead code anyway — allStories() returns [] for anybody
-     signed in, so it has never shown a thing in the live app.
+ /*  Stella, 27 Dec: "When someone puts up a story it is the little
+     jam share card thing... I only want the jam card."
 
-     It is availability now. Yours first, always, because the strip
-     has to ask for the thing the app exists for even when nobody
-     else has answered yet. */
+     So the row of circles is jam cards and nothing else. Yours
+     first, always - it is the way in to making one - then one
+     circle per person who has posted a card this week. The
+     free-to-jam circles that lived here before are gone from it. */
  await p.evaluate(() => {
-   JammyAPI.free.nearby = async () => ({ data: [
-     { id:"f1", display_name:"Mira Vance", handle:"mira", city:"Boston",
-       instruments:["Bass"], photo_path:null, miles:1.2,
-       free_until:new Date(Date.now()+3*3600000).toISOString() }], error:null });
-   go("feed"); return loadFree();
+   JammyAPI.cards.recent = async () => ({ data: [
+     { id:"jc1", author:"f1", display_name:"Mira Vance", handle:"mira", photo_path:null, card_photo:null,
+       tint:"berry", audio_path:null, title:"Autumn Leaves", people:["Mira Vance|bass"], visibility:"public",
+       created_at:new Date(Date.now()-3600e3).toISOString() }], error:null });
+   go("feed"); return loadCards();
  });
  await p.waitForTimeout(500);
  const strip = await p.evaluate(() => {
@@ -215,19 +214,17 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
             other: rail ? [...rail.querySelectorAll(".story")]
               .map(x => x.textContent.trim()).join(" / ") : "" };
  });
- ok(!strip.hidden, "the strip shows", "it is hidden, so nobody can say they are free");
+ ok(!strip.hidden, "the strip shows");
  ok(strip.mineFirst, "and yours is first");
- ok(/free/i.test(strip.minePrompt), "asking you whether you are free",
-    "yours says: " + strip.minePrompt);
- ok(/Mira/.test(strip.other), "with the people near you who said yes",
+ ok(/your card/i.test(strip.minePrompt), "saying Your card", "yours says: " + strip.minePrompt);
+ ok(/Mira/.test(strip.other) && !/free/i.test(strip.other), "with the people who posted a jam card, and nothing about being free",
     "strip reads: " + strip.other);
 
- /*  And alone. A stories rail with one item looks broken; an
-     availability rail with one item is an invitation, so this is
-     the case that must NOT be hidden. */
+ /*  And alone. Yours stays even when nobody else has posted, because
+     it is the only way in to making a card. */
  const alone = await p.evaluate(async () => {
-   JammyAPI.free.nearby = async () => ({ data: [], error: null });
-   await loadFree();
+   JammyAPI.cards.recent = async () => ({ data: [], error: null });
+   await loadCards();
    const rail = document.querySelector("#stories");
    return { hidden: rail.hidden, count: rail.querySelectorAll(".story").length };
  });
@@ -235,23 +232,17 @@ const ok=(c,msg,why)=>{ if(c){pass++;console.log("  ✓ "+msg)} else {fail++;con
     "and it still shows when you are the only one on it",
     "hidden=" + alone.hidden + " count=" + alone.count);
 
- /*  Saying yes has to reach the server. Keeping it on the phone is
-     the bug that has bitten this app three times — the profile
-     edit, the ad queue, the post edit. */
- const said = await p.evaluate(async () => {
-   let sent = null;
-   JammyAPI.free.set = async (u) => { sent = u; return { data: u, error: null } };
-   openFreeSheet();
-   const b = [...document.querySelectorAll("#fr-opts button")][0];
-   b.click();
-   await new Promise(r => setTimeout(r, 300));
-   return { sent, mine: S.me.freeUntil };
+ /*  A thumb can get from there to making a card. */
+ await p.click("#stories .story.me");
+ await p.waitForTimeout(600);
+ const maker = await p.evaluate(() => {
+   const o = document.querySelector("#cardmake");
+   return { on: !!(o && o.classList.contains("on")),
+            post: o ? (o.querySelector("#cm-post") || {}).textContent : "" };
  });
- ok(!!said.sent, "choosing a time tells the server",
-    "nothing was sent — this would live on one phone and nowhere else");
- ok(!!said.mine, "and the app remembers it for the strip");
- ok(new Date(said.sent).getTime() > Date.now(),
-    "and the time it sends is in the future", "sent: " + said.sent);
+ ok(maker.on && /post/i.test(maker.post), "tapping yours opens the jam card maker", JSON.stringify(maker));
+ await p.evaluate(() => closeCardMaker());
+ await p.waitForTimeout(200);
 
  console.log("\n8b. COMING BACK FROM GOOGLE");
  /*  Tapping Continue with Google leaves Jammy, and the browser comes
