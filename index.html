@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jammy — find someone to play with</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/app/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/app/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/app/icons/icon-180.png">
 <meta name="description" content="Jammy helps musicians find people to play with nearby, run their band, share jam cards, put tracks on Jammy Radio and find live gigs. Free. Built in Boston.">
 <meta property="og:title" content="Jammy — find someone to play with">
 <meta property="og:description" content="Musicians near you, sorted by what you need and how far away they are. Free.">
@@ -141,22 +144,8 @@ h2{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:clamp(
 
 /* jam card */
 .cardwrap{display:flex;flex-direction:column;align-items:center}
-.jamcard{position:relative;width:100%;max-width:300px;aspect-ratio:9/14;border-radius:26px;overflow:hidden;
-  box-shadow:0 30px 70px -30px rgba(0,0,0,.8);background:#2a1a20;color:#fff}
-.jcphoto{position:absolute;inset:0 0 38% 0;background:linear-gradient(160deg,#3b2a33,#1b1216);overflow:hidden}
-.jcphoto i{position:absolute;border-radius:50%;filter:blur(2px)}
-.jcphoto .s1{width:46%;aspect-ratio:1;left:8%;top:18%;background:radial-gradient(circle at 40% 35%,#d9a27c,#6b3f2c 70%)}
-.jcphoto .s2{width:38%;aspect-ratio:1;right:10%;top:30%;background:radial-gradient(circle at 45% 35%,#c98d6a,#4d2c22 72%)}
-.jcphoto .s3{width:70%;height:22%;left:15%;bottom:-6%;border-radius:40% 40% 0 0;background:linear-gradient(90deg,#8a5a2b,#c2843f 50%,#6a431f)}
-.jcfade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(176,19,68,.82) 58%,#B01344 70%,#D24E16 100%)}
-.jcbody{position:absolute;left:0;right:0;bottom:0;padding:20px 20px 18px;display:flex;flex-direction:column;gap:3px}
-.jctag{font-family:"JetBrains Mono",monospace;font-size:9.5px;letter-spacing:.12em;opacity:.85}
-.jcsong{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:30px;letter-spacing:-.035em;line-height:1.02;margin-top:4px}
-.jcmeta{font-size:13px;font-weight:600;opacity:.92}
-.jcwho{font-size:13px;opacity:.85}
-.jcwhere{font-size:12px;opacity:.75}
-.jcwave{display:flex;align-items:flex-end;gap:3px;height:34px;margin-top:10px}
-.jcwave i{flex:1;background:rgba(255,255,255,.85);border-radius:2px;min-height:3px}
+.jamcard{display:block;width:100%;max-width:300px;height:auto;aspect-ratio:9/16;border-radius:22px;
+  box-shadow:0 30px 70px -30px rgba(0,0,0,.8);background:#2a1420}
 
 /* radio */
 .radio .rhead{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
@@ -303,18 +292,8 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
         </ul>
       </div>
       <div class="cardwrap">
-        <div class="jamcard" role="img" aria-label="An example jam card: a session photo with the song, key, length, players and place over it">
-          <div class="jcphoto"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>
-          <div class="jcfade"></div>
-          <div class="jcbody">
-            <span class="jctag">JAMMY · JAM CARD</span>
-            <b class="jcsong">Cissy Strut</b>
-            <span class="jcmeta">C major · 42 min · Tuesday</span>
-            <span class="jcwho">Kai · Marcus · Ana</span>
-            <span class="jcwhere">Sound Museum, Allston</span>
-            <div class="jcwave" aria-hidden="true"><i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:80%"></i><i style="height:62%"></i><i style="height:95%"></i><i style="height:48%"></i><i style="height:70%"></i><i style="height:36%"></i><i style="height:88%"></i><i style="height:58%"></i><i style="height:74%"></i><i style="height:42%"></i><i style="height:66%"></i><i style="height:90%"></i><i style="height:52%"></i><i style="height:34%"></i><i style="height:60%"></i><i style="height:78%"></i><i style="height:46%"></i><i style="height:28%"></i><i style="height:64%"></i><i style="height:84%"></i><i style="height:50%"></i><i style="height:38%"></i><i style="height:72%"></i><i style="height:56%"></i><i style="height:44%"></i></div>
-          </div>
-        </div>
+        <img class="jamcard" src="img/jam-card-example.jpg" width="600" height="1067" loading="lazy"
+             alt="An example jam card: a blurred photo of stage lights, then the date and place, the song Cissy Strut, its length, key and tempo, the three players and their instruments, and the recording's waveform.">
         <p class="mocknote">Example card</p>
       </div>
     </div>
@@ -341,7 +320,7 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
         </ul>
       </div>
       <div class="panel">
-        <h3>The Flaming Weirdos</h3>
+        <h3>Juniper Street</h3>
         <p style="margin:0 0 16px;color:var(--dim);font-size:14.5px">Jamaica Plain · funk, afrobeat · 4 members</p>
         <div class="evrow">
           <div class="evwhen"><b>Tue 9</b><span>8:00 PM</span></div>
@@ -369,8 +348,8 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
       <div class="panel radio">
         <div class="rhead"><h3>Top this week</h3><span>Jammy Radio</span></div>
         <div class="rrow"><span class="rn">1</span><span class="rart a1"></span><span class="rt"><b>Basement Waltz</b><span>Hasan Oro · D minor</span></span><span class="rplay" aria-hidden="true"></span></div>
-        <div class="rrow"><span class="rn">2</span><span class="rart a2"></span><span class="rt"><b>Porch Song</b><span>The Flamingos · G</span></span><span class="rplay" aria-hidden="true"></span></div>
-        <div class="rrow"><span class="rn">3</span><span class="rart a3"></span><span class="rt"><b>Night Bus</b><span>Ragtime Kid · F</span></span><span class="rplay" aria-hidden="true"></span></div>
+        <div class="rrow"><span class="rn">2</span><span class="rart a2"></span><span class="rt"><b>Porch Song</b><span>Low Tide Club · G</span></span><span class="rplay" aria-hidden="true"></span></div>
+        <div class="rrow"><span class="rn">3</span><span class="rart a3"></span><span class="rt"><b>Night Bus</b><span>Juno Hale · F</span></span><span class="rplay" aria-hidden="true"></span></div>
         <div class="rnow">
           <div class="rnowt"><b>Basement Waltz</b><span>Hasan Oro</span></div>
           <div class="rbar"><span>1:42</span><i><em></em></i><span>5:58</span></div>

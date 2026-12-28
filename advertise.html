@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Advertise on Jammy — reach local musicians</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/app/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/app/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/app/icons/icon-180.png">
 <meta name="description" content="Advertise to local musicians on Jammy: venues, studios, shops and brands, in front of people actively looking for gigs, gear and rooms. Reviewed placements from $40 a week.">
 <meta name="theme-color" content="#120A0D" media="(prefers-color-scheme:dark)">
 <meta name="theme-color" content="#F7F0E4" media="(prefers-color-scheme:light)">
@@ -55,6 +58,9 @@ h1 em{font-style:normal;background:linear-gradient(96deg,var(--mag),#F2553F 55%,
 .hero p{font-size:19px;color:var(--dim);margin:0 0 16px;max-width:52ch}
 .hero p strong{color:var(--text);font-weight:600}
 .herobtns{display:flex;gap:11px;flex-wrap:wrap;margin-top:28px}
+.sel{user-select:all;-webkit-user-select:all;font-weight:600;color:var(--text);overflow-wrap:anywhere}
+.donebtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:14px 0 6px}
+.donebtns .bigbtn{font-size:15px;padding:12px 20px;cursor:pointer;font-family:inherit;border:0;text-decoration:none}
 .bigbtn{font-size:16px;font-weight:600;padding:14px 26px;border-radius:14px;background:var(--mag);color:#fff;
   box-shadow:0 10px 30px -12px var(--mag)}
 .bigbtn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);box-shadow:none}
@@ -259,7 +265,7 @@ footer a{color:var(--mag);text-decoration:none}
 
   <section id="form">
     <h2>Request a placement</h2>
-    <p class="lead">Takes about two minutes. <strong>Nothing is charged now</strong> — we review the request, reply within two working days, and invoice only once it's approved and scheduled.</p>
+    <p class="lead">Takes about two minutes. <strong>Nothing is charged now.</strong> Your request comes straight to our inbox, a person reads it and replies by email, and you're only invoiced once a placement is agreed and scheduled.</p>
 
     <div class="formwrap">
       <div id="formbody">
@@ -302,14 +308,18 @@ footer a{color:var(--mag);text-decoration:none}
 
         <button class="submit" id="f-send">Send request</button>
         <div class="err" id="f-err"></div>
-        <p class="finep">We'll reply to your email within two working days. Nothing is charged until a placement is approved and scheduled, and you can cancel before it runs at no cost.</p>
+        <p class="finep">Pressing send opens your email with everything filled in, addressed to <span class="sel">contact@jammy.social</span>. A person reads every request and replies by email. Nothing is charged until a placement is agreed and scheduled.</p>
       </div>
 
       <div class="done" id="done">
         <div class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></div>
-        <h3>Request sent</h3>
-        <p id="done-msg">Thanks — we'll come back to you within two working days at the address you gave us.</p>
-        <p style="font-size:14px">Nothing has been charged. If the placement is approved we'll confirm the dates and send an invoice then.</p>
+        <h3>Last step: press send</h3>
+        <p id="done-msg">Your email app should have opened with everything filled in. Press send and it comes straight to us. A person reads it and replies by email.</p>
+        <div class="donebtns">
+          <a class="bigbtn" id="done-mail" href="mailto:contact@jammy.social">Open the email again</a>
+          <button type="button" class="bigbtn ghost" id="done-copy">Copy the details</button>
+        </div>
+        <p style="font-size:14px">Email didn't open? Paste the details into an email from any account and send it to <span class="sel">contact@jammy.social</span>. Nothing has been charged.</p>
       </div>
     </div>
   </section>
@@ -449,78 +459,50 @@ $("f-send").onclick = async function(){
   if (!payload.headline)      return fail("Please add a headline — it's the line people read first.");
   if (payload.body.length < 20) return fail("Please add a little more detail so musicians know what you're offering.");
 
+  /*  Stella, 28 Dec: "emails from venues should be coming directly
+      to me ... I should be handling that and do not want to
+      guarantee a time." So the request goes as an email from the
+      advertiser to contact@jammy.social, and she replies herself.
+
+      A copy is also saved to the ad desk in the app (when the
+      database is reachable), so a request is never lost if the
+      email is never sent, and an approved one can go straight
+      into the feed from there. That copy is best effort: it never
+      holds the email up for more than a moment, and a refusal
+      never stops the email. */
   $("f-send").disabled = true;
-  $("f-send").textContent = "Sending…";
+  $("f-send").textContent = "Opening your email…";
 
   if (LIVE) {
-    /*  submit_ad_request() is an ordinary database function and
-        works the moment 40_ad_desk.sql has been run.
-
-        This used to call an edge function named "ad-request". Its
-        source is in backend/functions/ad-request, and an edge
-        function only exists once it has been DEPLOYED with the
-        Supabase CLI — a login, an install and a command. Until
-        that happens the call fails, and every venue filling in this
-        form was told "something went wrong, please email us
-        instead". A form that needs a deploy nobody has done is a
-        form that does not work.
-
-        The edge function is still tried if the RPC is not there,
-        so a database that has not had migration 40 run on it keeps
-        whatever behaviour it had. */
-    try {
-      var r = await sb.rpc("submit_ad_request", {
-        p_business: payload.business,
-        p_contact_email: payload.contact_email,
-        p_contact_name: payload.contact_name || null,
-        p_kind: payload.kind,
-        p_headline: payload.headline,
-        p_body: payload.body,
-        p_cta_label: payload.cta_label || "Learn more",
-        p_cta_url: payload.cta_url || null,
-        p_plan: plan,
-        p_price_cents: Math.round((payload.price || 0) * 100),
-        p_target_city: payload.city || null,
-        p_target_genres: payload.genres || [],
-        p_target_instruments: payload.instruments || [],
-        p_note: payload.note || null
-      });
-      if (!r.error) {
-        $("formbody").style.display = "none";
-        $("done").classList.add("on");
-        return;
-      }
-      /*  A refusal the server wrote is for the person reading it —
-          a bad link, a body too short, too many tries in an hour.
-          Those are not "something went wrong", they are an answer. */
-      var m = String((r.error && r.error.message) || "");
-      if (m && !/function .*does not exist|schema cache/i.test(m)) {
-        $("f-send").disabled = false;
-        $("f-send").textContent = "Send request";
-        return fail(m);
-      }
-    } catch (e) { /* fall through to the edge function */ }
-
-    try {
-      var res = await sb.functions.invoke("ad-request", { body: payload });
-      if (res.error) throw res.error;
-      $("formbody").style.display = "none";
-      $("done").classList.add("on");
-      return;
-    } catch (err) {
-      $("f-send").disabled = false;
-      $("f-send").textContent = "Send request";
-      return fail("Something went wrong sending that. Please email " + OWNER_EMAIL + " instead.");
-    }
+    var save = (async function(){
+      try {
+        await sb.rpc("submit_ad_request", {
+          p_business: payload.business,
+          p_contact_email: payload.contact_email,
+          p_contact_name: null,
+          p_kind: payload.kind,
+          p_headline: payload.headline,
+          p_body: payload.body,
+          p_cta_label: payload.cta_label || "Learn more",
+          p_cta_url: payload.cta_url || null,
+          p_plan: plan,
+          p_price_cents: Math.round((payload.price || 0) * 100),
+          p_target_city: payload.city || null,
+          p_target_genres: [],
+          p_target_instruments: [],
+          p_note: payload.note || null
+        });
+      } catch (e) { /* the email is what matters */ }
+    })();
+    await Promise.race([save, new Promise(function(r){ setTimeout(r, 2000); })]);
   }
 
-  /* no backend yet — open a pre-filled email instead of failing silently */
   var lines = [
     "Business: " + payload.business,
-    "Contact: " + payload.contact_email,
-    "Type: " + payload.kind,
-    "City: " + payload.city,
-    "Placement: " + plan + " ($" + payload.price + ")",
+    "Reply to: " + payload.contact_email,
+    "Type: " + (payload.kind === "venue" ? "Venue or studio" : "Brand or shop"),
+    "City: " + (payload.city || "(not given)"),
+    "Placement: " + ((PLANS.filter(function(p){ return p.k === plan; })[0] || {}).label || plan) + " ($" + payload.price + ")",
     "",
     "Headline: " + payload.headline,
     "",
@@ -528,14 +510,26 @@ $("f-send").onclick = async function(){
     "",
     "Button: " + payload.cta_label + " -> " + (payload.cta_url || "(none given)"),
     "",
-    "Notes: " + (payload.note || "(none)")
+    "Anything else: " + (payload.note || "(nothing)")
   ].join("\n");
-  window.location.href = "mailto:" + OWNER_EMAIL +
-    "?subject=" + encodeURIComponent("Jammy placement request — " + payload.business) +
+  var mail = "mailto:" + OWNER_EMAIL +
+    "?subject=" + encodeURIComponent("Jammy advertising request: " + payload.business) +
     "&body=" + encodeURIComponent(lines);
+
+  $("done-mail").href = mail;
+  $("done-copy").onclick = async function(){
+    var t = "To: " + OWNER_EMAIL + "\nSubject: Jammy advertising request: " + payload.business + "\n\n" + lines;
+    try { await navigator.clipboard.writeText(t); $("done-copy").textContent = "Copied"; }
+    catch (e) {
+      var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta);
+      ta.select(); try { document.execCommand("copy"); $("done-copy").textContent = "Copied"; } catch (e2) {}
+      ta.remove();
+    }
+  };
   $("formbody").style.display = "none";
   $("done").classList.add("on");
-  $("done-msg").textContent = "Your email app should have opened with the details filled in — send it and we'll come back to you within two working days.";
+  try { $("done").scrollIntoView({ block: "center" }); } catch (e) {}
+  window.location.href = mail;
 };
 
 paintPlans();
