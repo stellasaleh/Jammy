@@ -60,6 +60,23 @@ const ok = (c, w, e) => { if (c) { pass++; console.log("  ✓ " + w) } else { fa
   ok(tiles.every(t => t.ringW >= 2 && t.ringIsMag), "each has a ring in Jammy magenta", JSON.stringify(tiles.map(t => [t.ringC, t.magRGB])));
   ok(tiles.every(t => t.centred && t.gap >= 4), "with the picture centred inside it and a little space between", JSON.stringify(tiles));
   ok(tiles.every(t => t.size === 72), "and the tiles are the same size as before, so nothing else moves", JSON.stringify(tiles.map(t => t.size)));
+  /*  "these are not on the same line" - a name that wraps to two lines
+      made its tile taller, and the button centred the shorter one. */
+  const line = await p.evaluate(async () => {
+    const names = { bt2: "Monacle's Men of the Long Name", bt1: "Flock" };
+    (LIVE ? LIVEBANDS : S.myBands).forEach(b => b.name = names[b.id]);
+    renderYou(); await new Promise(r => setTimeout(r, 400));
+    const t = [...document.querySelectorAll(".ybtile")];
+    const tops = t.map(x => Math.round(x.querySelector(".ybart").getBoundingClientRect().top));
+    const labels = t.map(x => Math.round(x.querySelector(":scope>span").getBoundingClientRect().top));
+    const lines = t.map(x => Math.round(x.querySelector(":scope>span").getBoundingClientRect().height));
+    (LIVE ? LIVEBANDS : S.myBands).forEach(b => b.name = b.id === "bt1" ? "The Flamingos" : "Monacle's Men");
+    renderYou(); await new Promise(r => setTimeout(r, 300));
+    return { tops, labels, lines };
+  });
+  ok(line.lines[0] > line.lines[1], "(one name wraps to two lines, the other fits on one)", JSON.stringify(line));
+  ok(line.tops[0] === line.tops[1], "every band's circle sits on the same line, however long its name", JSON.stringify(line));
+  ok(line.labels[0] === line.labels[1], "and the names start on the same line too", JSON.stringify(line));
   if (SHOTS) { const bx = await (await p.$(".ybtiles")).boundingBox(); await p.screenshot({ path: `${SHOTS}/${theme}-yourbands.png`, clip: { x: bx.x - 12, y: bx.y - 12, width: 260, height: bx.height + 24 } }); }
 
   /*  A band's post and a person's post, side by side. */

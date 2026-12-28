@@ -1610,9 +1610,13 @@ div.ptype+.fieldrow{margin-top:10px}
 .younext{font-size:14px;margin-bottom:16px;line-height:1.45}
 .younext .ey{display:block;color:var(--amber);margin-bottom:4px}
 .younext b{font-weight:600}
-.ybtiles{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.ybtiles{display:flex;align-items:flex-start;gap:14px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .ybtiles::-webkit-scrollbar{display:none}
-.ybtile{flex:none;width:76px;text-align:left}
+/*  Each tile is a button, and a button centres what's inside it
+    top-to-bottom. A band with a one-line name sat lower than one whose
+    name wraps to two lines ("Monacle's Men" next to "The Flamingos").
+    Stacked from the top, every circle sits on the same line. */
+.ybtile{flex:none;width:76px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:0}
 .ybart{width:72px;height:72px;border-radius:20px;overflow:hidden}
 .ybart svg{width:100%;height:100%;display:block}
 .ybtile>span{font-size:12px;line-height:1.3;margin-top:8px;color:var(--text);
@@ -2920,7 +2924,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27n";
+const BUILD="2026-12-28a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
