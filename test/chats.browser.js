@@ -174,6 +174,16 @@ const inDays = (d, h) => { const t = new Date(); t.setDate(t.getDate() + d); t.s
   ok(Array.isArray(saved) && saved.join("|") === "Indie|Jazz|Funk|Hip hop|Indie rock|R&B|Drum and bass",
      "and they're saved as separate genres, keeping the ones you had", JSON.stringify(saved));
 
+  console.log("\n5b. NO MORE 'LOOKING FOR'");
+  const lf = await p.evaluate(() => { openEdit(); const field = !!document.querySelector("#ed-want");
+    $("#sheet").classList.remove("on"); S.me.want = "Find session players"; renderYou();
+    const you = document.querySelector("#v-you") ? document.querySelector("#v-you").textContent : document.body.textContent;
+    obStep = 6; obGo(7); const fwd = STEPS[obStep].id; obGo(7); const back = STEPS[obStep].id;
+    return { field, shown: /Find session players/.test(you) || /Looking for\s*Find/.test(you), lfAt: (you.match(/.{0,40}Looking for.{0,40}/) || [""])[0], fwd, back }; });
+  ok(!lf.field && !lf.shown, "no 'looking for' field in Edit profile, and nothing about it on your profile", JSON.stringify(lf));
+  ok(lf.fwd === "notifications" && lf.back === "genres", "sign-up steps over 'What are you here for?' both ways", JSON.stringify(lf));
+  await p.evaluate(() => { $("#onb").classList.remove("on"); });
+
   console.log("\n6. SIGNED OUT WHILE THE APP WAS OPEN");
   await p.evaluate(() => { window.__noSession = true; window.__authCb(null, "SIGNED_OUT"); });
   await p.waitForTimeout(2000);

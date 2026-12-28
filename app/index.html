@@ -1655,9 +1655,8 @@ div.ptype+.fieldrow{margin-top:10px}
 .youmeta{margin-top:8px}
 .youbio{font-size:15px;line-height:1.5;margin:12px 0 0}
 .youtags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.oblisten{display:block;margin:16px auto 0;border:0;background:none;color:var(--dim);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:10px;cursor:pointer}
 /* what someone is looking for is a sentence, not a genre: plain text (Stella, 28 Dec: "I only want genre bubbles") */
-.youwant{margin:12px 0 0;font-size:14px;line-height:1.45;color:var(--text);overflow-wrap:anywhere}
-.youwant span{display:block;font-family:var(--mono,ui-monospace,monospace);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
 .youedit{width:100%;margin-top:18px}
 .youbands{padding:0 18px}
 .younext{font-size:14px;margin-bottom:16px;line-height:1.45}
@@ -3113,7 +3112,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28i";
+const BUILD="2026-12-28j";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -8283,7 +8282,8 @@ function showMatch(p,id){
   {
     $("#md-a").innerHTML=meAvatar();
     $("#md-b").innerHTML=avatarOf(p);
-    $("#md-sub").textContent=`${p.name} plays ${p.role.split(" ·")[0].toLowerCase()} in ${p.city} and is looking for ${p.want.toLowerCase()}.`;
+    const plays=String(p.role||"").split(" \u00B7")[0].toLowerCase();
+    $("#md-sub").textContent=plays&&p.city?`${p.name} plays ${plays} in ${p.city}.`:plays?`${p.name} plays ${plays}.`:`You and ${p.name} are connected.`;
     $("#modal").classList.add("on");pendingConn=id;
   }
 }
@@ -10861,7 +10861,9 @@ function factRows(p){
       "Free" (which reads as free of charge, not free on Thursday)
       say nothing on their own. They are the question the person
       answered, written out. */
-  const rows=[["Looking for",p.want],["Influences",p.infl],["Free to play",p.avail]]
+  /*  "Looking for" is gone: Stella, 28 Dec, "just remove the 'looking
+      for' option entirely". */
+  const rows=[["Influences",p.infl],["Free to play",p.avail]]
     .filter(([,v])=>String(v||"").trim())
     .map(([k,v])=>`<div><b style="color:var(--text)">${k}</b> · ${esc(v)}</div>`);
   return rows.length
@@ -11276,7 +11278,6 @@ function renderYou(){
     ${me.handle?`<div class="dimtext" style="font-size:13px;margin-top:3px">${esc(me.handle)}</div>`:""}
     ${me.bio?`<p class="youbio">${esc(me.bio)}</p>`:""}
     ${genres.length?`<div class="youtags">${genres.map(g=>`<span class="chip">${esc(g)}</span>`).join("")}</div>`:""}
-    ${me.want?`<p class="youwant"><span>Looking for</span>${esc(me.want)}</p>`:""}
     <button class="btn ghost youedit" id="me-edit">Edit profile</button>`;
   y.appendChild(head);
   /*  Tapping your own photo changes it, the way it does everywhere
@@ -11753,7 +11754,7 @@ async function removeMyPhoto(after){
 function openEdit(){
   const me=S.me,b=$("#sheetbody");
   const fields=[["name","Name","input"],["handle","Handle","input"],["city","City","input"],["role","What you play","input"],
-    ["genres","Genres","genres"],["want","What you're looking for","input"],["bio","Bio","textarea"]];
+    ["genres","Genres","genres"],["bio","Bio","textarea"]];
   b.innerHTML=`<div class="grabber"></div><h2 style="font-size:22px;margin-bottom:14px">Edit profile</h2>
     <!--  The photo itself is the button. It used to be a row that
           opened a second sheet, which opened the picker — and that
@@ -11848,7 +11849,6 @@ function openEdit(){
         city:(v.city||"").trim(),
         instruments:list(v.role),
         genres:genreList,
-        looking_for:(v.want||"").trim()||null,
         bio:(v.bio||"").trim()
       });
       btn.disabled=false;btn.textContent="Save";
@@ -15144,6 +15144,13 @@ function obSave(){
   }catch(e){}
 }
 function obGo(n){
+  /*  "What are you here for?" is no longer asked (Stella, 28 Dec: "just
+      remove the 'looking for' option entirely"). The step stays in the
+      list so every other step keeps its number; it is stepped over,
+      forwards or backwards. "Just here to listen" lives on the
+      instruments step now. */
+  const st=STEPS[Math.max(0,Math.min(STEPS.length-1,n))];
+  if(st&&st.id==="goal")n=n<obStep?n-1:n+1;
   obStep=Math.max(0,Math.min(STEPS.length-1,n));
   obSave();
   renderStep();
@@ -15381,7 +15388,9 @@ function renderStep(){
     const listener=isInst&&listensOnly(obGoals());
     body.innerHTML=`<h1>${isInst?(listener?"Do you play anything?":"What do you play?"):"What do you play it like?"}</h1>
       <p class="sub">${isInst?(listener?"You said you're here to listen, so this one is up to you. Skip it if you don't play.":"Pick everything you'd be comfortable playing in a room with strangers."):"Choose up to five. These decide who you see in Discover."}</p>
-      <div class="pickgrid">${list.map(x=>`<button class="pick${sel.includes(x)?" on":""}" data-p="${x}">${x}</button>`).join("")}</div>`;
+      <div class="pickgrid">${list.map(x=>`<button class="pick${sel.includes(x)?" on":""}" data-p="${x}">${x}</button>`).join("")}</div>
+      ${isInst?`<button type="button" class="oblisten" id="ob-listen">${listener?"Actually, I play":"I don't play \u2014 I'm just here to listen"}</button>`:""}`;
+    if(isInst)$("#ob-listen").onclick=()=>{ setObGoals(listener?[]:[LISTEN_ONLY]); obSave(); renderStep() };
     foot.innerHTML=`<button class="btn" id="ob-next" ${sel.length||listener?"":"disabled"}>${
       listener&&!sel.length?"Skip":"Continue"}${sel.length?" · "+sel.length:""}</button>`;
     body.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
