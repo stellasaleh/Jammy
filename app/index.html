@@ -2833,7 +2833,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27j";
+const BUILD="2026-12-27k";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -9108,12 +9108,9 @@ function chartData(){
     rows.push({artist:a,track:t,uid,plays:t.plays+(S.plays[uid]||0)*137,
       move:(hash(uid)%7)-3,isNew:hash(uid)%9===0});
   }));
-  ALLBANDS().forEach(b=>bandTracks(b).forEach(t=>{
-    if(mediaVis(t)!=="public")return;
-    const uid=b.id+":"+t.title;
-    rows.push({artist:{id:b.id,name:b.name,band:true},track:t,uid,
-      plays:(t.plays||0)+(S.plays[uid]||0)*137,move:(hash(uid)%5)-2,isNew:hash(uid)%7===0});
-  }));
+  /*  Band recordings are not here, public or not. The radio is only
+      what somebody chose to put on it - the live chart is built from
+      uploaded tracks alone - and the demo now says the same. */
   const mine=(S.me.tracks||[]).map(t=>({artist:S.me,track:t,uid:"me:"+t.title,
     plays:t.plays+(S.plays["me:"+t.title]||0)*137,move:2,isNew:true,me:true}));
   const all=[...rows,...mine].sort((x,y)=>y.plays-x.plays);

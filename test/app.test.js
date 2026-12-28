@@ -1470,6 +1470,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const { w } = await boot(false);
     await wait(180);
     ok(w.__peek("chartData().length") > 0, "the signed-out demo still has a chart");
+    ok(w.__peek(`(()=>{const b=ALLBANDS()[0];if(!b)return true;b.tracks=(b.tracks||[]).concat([{title:"ZZ Band Take",vis:"public",plays:9e9}]);
+      lbTab="all";return !chartData().some(r=>r.track.title==="ZZ Band Take")})()`) === true,
+       "and a public band recording is not on the radio - only tracks people put there");
   }
 
   /* ----------------------------------------------------------
