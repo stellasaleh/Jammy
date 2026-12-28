@@ -2521,8 +2521,16 @@ function setLoc(lat,lng,label,source,rename){
   if(renames&&label&&label!=="your area")S.me.city=label;
   save();
   if(LIVE&&window.JammyAPI){
-    JammyAPI.profile.setLocation(S.me.loc.lat,S.me.loc.lng,S.me.loc.label,renames)
-      .then(r=>{ if(!r.error){srvLoc=true;if(S.filters&&S.filters.view)refreshDiscover()} });
+    /*  This used to drop a failed save on the floor, so a town picked
+        on one load could be back to the old city on the next. Now it
+        tries once more, and says so if it still can't. */
+    const L={...S.me.loc};
+    (async()=>{
+      let r=await JammyAPI.profile.setLocation(L.lat,L.lng,L.label,renames);
+      if(r&&r.error){ await new Promise(z=>setTimeout(z,1500)); r=await JammyAPI.profile.setLocation(L.lat,L.lng,L.label,renames) }
+      if(r&&!r.error){srvLoc=true;if(S.filters&&S.filters.view)refreshDiscover()}
+      else if(renames)toast("Couldn't save "+(L.label||"your location")+" to your account \u2014 check your connection and set it again");
+    })();
   }
   return S.me.loc;
 }
@@ -3049,7 +3057,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28e";
+const BUILD="2026-12-28f";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
