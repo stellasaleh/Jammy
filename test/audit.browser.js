@@ -209,6 +209,7 @@ window.__api = {
   map: { nearby: () => ok([]), search: () => ok([]), reverse: () => ok({ name: "", place: "" }) },
   radio: { chart: () => ok(POP ? chart : []), logPlay: () => ok(null),
            upload: (b,m) => { log("uploadTrack"); return maybe("uploadTrack", { id:"t9" }); },
+           setCover: (id) => { log("setCover"); return ok({ id, cover_path: "u1/covers/x.jpg" }); },
            url: p => p ? "/_t/"+p : null,
            mine: () => ok(POP ? mytracks : []),
            /* somebody else's recordings. Empty is the honest default:

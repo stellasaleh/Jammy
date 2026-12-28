@@ -246,6 +246,7 @@ function makeAPI(opts = {}) {
          rather than inventing a track for them, which is exactly what
          it used to do. */
       of: async (who) => { log.push("tracksOf:" + who); return { data: opts.theirTracks || [], error: null }; },
+      setCover: async (id) => { log.push("setCover:" + id); return { data: { id, cover_path: "u1/covers/x.jpg" }, error: null }; },
       removeTrack: async (id) => { log.push("removeTrack:" + id); return opts.removeTrackFails ? err(opts.removeTrackFails) : { data: true, error: null }; },
     },
     account: {

@@ -162,13 +162,15 @@ const inDays = (d, h) => { const t = new Date(); t.setDate(t.getDate() + d); t.s
   ok(/Select at least one:/.test(filt) && !/Must play one of these/.test(filt), '"Select at least one:"');
   await p.evaluate(() => { $("#sheet").classList.remove("on"); bandDetailLoaded = {}; viewingBand = null; openBand("b1"); });
   await p.waitForTimeout(800);
-  const when = await p.evaluate(() => { const w = document.querySelector("#bandview .evrow .when"); return w ? w.innerText.replace(/\s+/g, " ") : ""; });
+  const when = await p.evaluate(() => { const w = document.querySelector("#bandview .evrow .evdate"); return w ? w.textContent : ""; });
   const d = new Date(); d.setDate(d.getDate() + 4);
-  const want = d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-  ok(when.includes(want) && /^[A-Z][a-z]{2} /.test(when), "an upcoming gig shows the weekday and the full date with the year", when + " / want " + want);
+  const want = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  ok(when.startsWith(want) && /PM|AM/.test(when), "an upcoming gig shows the weekday and the full date with the year, then the time", when + " / want " + want);
+  const align = await p.evaluate(() => { const w = document.querySelector("#bandview .evrow .evdate"); return { a: w ? getComputedStyle(w).textAlign : "", col: !!document.querySelector("#bandview .evrow .when") }; });
+  ok(!/center/.test(align.a) && !align.col, "on one line, read left to right, not a centred column", JSON.stringify(align));
   if (process.env.SHOTS) { await p.evaluate(() => document.querySelector("#bandview .evrow").scrollIntoView({block:"center"})); await p.waitForTimeout(150); await p.screenshot({ path: process.env.SHOTS + "/band-dates.png" }); }
-  const wrap = await p.evaluate(() => { const s = document.querySelector("#bandview .evrow .when .wdate"); return s ? s.scrollWidth <= s.clientWidth + 1 : false; });
-  ok(wrap, "and the date fits its column");
+  const wrap = await p.evaluate(() => { const s = document.querySelector("#bandview .evrow .evdate"); return s ? s.scrollWidth <= s.clientWidth + 1 : false; });
+  ok(wrap, "and the whole date fits on the row");
 
   console.log("\n5. GENRES WITHOUT COMMAS");
   await p.evaluate(() => { $("#sheet").classList.remove("on"); go("you"); openEdit(); });
@@ -194,6 +196,37 @@ const inDays = (d, h) => { const t = new Date(); t.setDate(t.getDate() + d); t.s
   ok(!lf.field && !lf.shown, "no 'looking for' field in Edit profile, and nothing about it on your profile", JSON.stringify(lf));
   ok(lf.fwd === "notifications" && lf.back === "genres", "sign-up steps over 'What are you here for?' both ways", JSON.stringify(lf));
   await p.evaluate(() => { $("#onb").classList.remove("on"); });
+
+  console.log("\n5c. A COVER PICTURE FOR A TRACK");
+  await p.evaluate(() => { $("#sheet").classList.remove("on"); window.hasAudioTrack = async () => true;
+    window.__api.radio.upload = (b, m) => { window.__upMeta = m; return Promise.resolve({ data: { id: "tNew" }, error: null }) };
+    openUpload(); });
+  await p.waitForTimeout(250);
+  const [chooser] = await Promise.all([p.waitForEvent("filechooser"), p.click("#up-cov")]);
+  await chooser.setFiles(require("path").join(__dirname, "fixtures", "cover.jpg"));
+  await p.waitForSelector(".cropwrap.square", { timeout: 5000 }).catch(() => {});
+  const sq = await p.evaluate(() => !!document.querySelector(".cropwrap.square") && /in the square is the cover/.test(document.querySelector(".cropwrap").textContent));
+  ok(sq, "choosing a picture opens the framer, square this time - a cover is square");
+  await p.evaluate(() => document.querySelector('.cropwrap [data-c="use"]').click());
+  await p.waitForTimeout(600);
+  const prev = await p.evaluate(() => ({ img: !!document.querySelector("#up-cov img"), rm: !document.querySelector("#up-covrm").hidden }));
+  ok(prev.img && prev.rm, "the sheet shows the cover, with Remove", JSON.stringify(prev));
+  await p.evaluate(() => { upBlob = new Blob([new Uint8Array(2000)], { type: "audio/mpeg" }); upDuration = 30000; document.querySelector("#up-t").value = "Porch Song"; document.querySelector("#up-go").click(); });
+  await p.waitForTimeout(800);
+  const meta = await p.evaluate(() => window.__upMeta ? { title: window.__upMeta.title, type: window.__upMeta.cover && window.__upMeta.cover.type, size: window.__upMeta.cover && window.__upMeta.cover.size } : null);
+  ok(meta && meta.title === "Porch Song" && meta.type === "image/jpeg" && meta.size > 500, "and publishing sends the cover with the track", JSON.stringify(meta));
+  const shown = await p.evaluate(() => {
+    LIVECHART = [{ uid: "t:x1", track: { id: "x1", title: "Porch Song", key: "G", bpm: 90, path: "a/t.m4a", cover: "u1/covers/c.jpg" },
+      artist: { id: "u1", name: "Stella Saleh" }, plays: 3, listeners: 1, move: 0, isNew: false, me: true }];
+    renderRadio();
+    const r = document.querySelector("#radio .podrow .cov img");
+    S.me.tracks = [{ id: "x1", title: "Porch Song", key: "G", bpm: 90, path: "a/t.m4a", plays: 3, cover: "u1/covers/c.jpg" }];
+    renderYou();
+    const y = document.querySelector("#v-you .trow .covpick img");
+    return { radio: r && r.getAttribute("src"), you: y && y.getAttribute("src"), cam: !!document.querySelector("#v-you .trow .covpick .covcam") };
+  });
+  ok(/covers\/c\.jpg/.test(shown.radio || ""), "Jammy Radio shows the cover instead of the colour swatch", JSON.stringify(shown));
+  ok(/covers\/c\.jpg/.test(shown.you || "") && shown.cam, "and so does your list of tracks, where tapping it changes it", JSON.stringify(shown));
 
   console.log("\n6. SIGNED OUT WHILE THE APP WAS OPEN");
   await p.evaluate(() => { window.__noSession = true; window.__authCb(null, "SIGNED_OUT"); });

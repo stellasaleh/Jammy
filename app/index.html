@@ -651,9 +651,8 @@ button.bavbig,button.avbig{cursor:pointer}
    centres its text by default, which reads as a layout bug. */
 .evrow{display:flex;gap:12px;align-items:flex-start;padding:11px 16px;border-bottom:1px solid var(--line);
   width:100%;text-align:left;background:none;border-left:0;border-right:0;border-top:0;color:inherit;font:inherit}
-.evrow .when{width:84px;flex:none;text-align:center}
-.evrow .when span{display:block}
-.evrow .when .wdate{color:var(--text);opacity:.85;white-space:nowrap;text-transform:none!important;letter-spacing:0!important;font-size:10.5px!important}
+.evrow .evdate{display:block;font-size:12.5px;font-weight:600;color:var(--mag-ink,var(--mag));margin:2px 0 1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .evrow .when b{display:block;font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:15px;line-height:1.1}
 .evrow .when span{font-size:10px;color:var(--dim);font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace}
 .evrow .what{flex:1;min-width:0}
@@ -1109,6 +1108,10 @@ button.bavbig,button.avbig{cursor:pointer}
 .nowplaying{margin:14px 16px 0;border-radius:22px;overflow:hidden;position:relative;background:var(--surface);border:1px solid var(--line)}
 .nowplaying .art{position:relative;aspect-ratio:1.5;}
 .nowplaying .art svg{position:absolute;inset:0;width:100%;height:100%}
+.nowplaying .art.hascover{overflow:hidden}
+.nowplaying .art .npbg{position:absolute;inset:-12%;width:124%;height:124%;object-fit:cover;filter:blur(26px) saturate(1.2) brightness(.85)}
+.nowplaying .art .npcov{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);height:66%;aspect-ratio:1;object-fit:cover;
+  border-radius:16px;box-shadow:0 18px 40px -14px rgba(0,0,0,.6)}
 .nowplaying .lbl{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:6px;
   background:rgba(10,3,10,.55);backdrop-filter:blur(8px);padding:5px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.06em;color:#fff}
 .nowplaying .lbl .live{width:7px;height:7px;border-radius:50%;background:var(--mag);box-shadow:0 0 0 0 rgba(229,40,92,.7);animation:pulse 2s infinite}
@@ -1367,6 +1370,17 @@ button.bavbig,button.avbig{cursor:pointer}
 .tracklist{padding:0 16px}
 .trow{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)}
 .trow .cov{width:44px;height:44px;border-radius:11px;overflow:hidden;flex:none}
+.field label .hint{font-weight:400;opacity:.7;text-transform:none;letter-spacing:0;font-family:inherit}
+.cov.covpick{position:relative;padding:0;border:0;cursor:pointer;display:block}
+.covcam{position:absolute;right:2px;bottom:2px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center}
+.covcam svg{width:11px;height:11px;stroke:#fff;fill:none}
+.cropwrap.square .cropmask{-webkit-mask:none;mask:none;box-shadow:none}
+.upcover{display:flex;align-items:center;gap:12px}
+.upcov{width:84px;height:84px;border-radius:16px;border:1.5px dashed var(--line2,var(--line));background:var(--surface);padding:0;overflow:hidden;cursor:pointer;flex:none}
+.upcov img{width:100%;height:100%;object-fit:cover;display:block}
+.upcovph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:100%;color:var(--dim);font-size:11.5px}
+.upcovph i{font-style:normal}
+.upcovph svg{width:20px;height:20px;stroke:currentColor;fill:none}
 .trow .t{flex:1;min-width:0}
 .trow .t b{display:block;font-size:14.5px}
 .trow .t span{font-size:12px;color:var(--dim)}
@@ -2080,8 +2094,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-28n"></script>
-<script src="api.js?v=2026-12-28n"></script>
+<script src="config.js?v=2026-12-28p"></script>
+<script src="api.js?v=2026-12-28p"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3116,7 +3130,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28n";
+const BUILD="2026-12-28p";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3365,14 +3379,17 @@ function dayTime(ymd,h,min){
     a dot hanging in front of their town (Stella, 28 Dec). */
 function dj(...xs){return xs.flat().filter(x=>x!=null&&String(x).trim()!=="").join(" \u00B7 ")}
 
-/*  A date in full, for the calendar: "Fri" over "Jan 1, 2027".
+/*  A date in full, on one line under the name: "Fri, Jan 1, 2027 · 9 PM".
     Stella: "it only tells you the day of the week and the number like
     'fri 1'. instead it should show the day of the week but also the
-    date with year included." */
+    date with year included" - and then, of the centred column that
+    first did it, "looks clunky ... center justified is probably not
+    the right move". So it reads left to right, like the rest. */
 function whenCell(iso){
-  const d=new Date(iso);
-  if(isNaN(d))return `<b>TBA</b><span>&nbsp;</span>`;
-  return `<b>${DOW[d.getDay()].slice(0,3)}</b><span class="wdate">${d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</span><span>${clock(iso)}</span>`;
+  const d=iso?new Date(iso):null;
+  if(!d||isNaN(d))return `<span class="evdate">Date to be announced</span>`;
+  const day=d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"});
+  return `<span class="evdate">${esc(day)} \u00B7 ${esc(clock(iso))}</span>`;
 }
 function niceDay(v){
   const t=String(v||"").trim();
@@ -3636,7 +3653,7 @@ function trackRows(p){
        was actually given rather than printing "null · 0 bpm" */
     const bits=[t.key,t.bpm?t.bpm+" bpm":"",
                 nfmt((t.plays||0)+(S.plays[uid]||0))+" plays"].filter(Boolean);
-    return `<div class="trow"><div class="cov">${art(hash(uid),"",{k:"t"})}</div>
+    return `<div class="trow"><div class="cov">${trackArt(t,uid,{k:"t"})}</div>
       <div class="t"><b>${esc(t.title)}</b><span>${esc(bits.join(" · "))}</span></div>
       <button class="pbtn" data-play="${esc(uid)}" data-ptrack="${esc(p.id)}|${i}">${
         nowPlaying===uid?ICON_PAUSE:ICON_PLAY}</button></div>`;
@@ -3664,7 +3681,7 @@ async function loadTracksFor(p){
   if(!r.error&&Array.isArray(r.data)){
     p.tracks=r.data.map(t=>({
       id:t.id, title:t.title, key:t.key||"", bpm:t.bpm||0,
-      plays:Number(t.plays)||0, path:t.audio_path||null,
+      plays:Number(t.plays)||0, path:t.audio_path||null, cover:t.cover_path||null,
     }));
   }
   /* the sheet may have been closed, or moved on to somebody else */
@@ -3672,6 +3689,21 @@ async function loadTracksFor(p){
   if(box&&box.dataset.for===p.id){box.innerHTML=trackRows(p);bindTrackRows(box)}
 }
 
+/*  A track's picture: its cover, if it has one, over the generated
+    artwork (which shows through if the picture can't load). Stella,
+    28 Dec: covers "appear instead of the generic color gradient icon
+    thing on jammy radio and their uploaded tracks page". */
+function trackCoverSrc(t){
+  if(!t)return null;
+  if(t.coverUrl)return t.coverUrl;
+  if(t.cover&&LIVE&&DB.trackUrl)return DB.trackUrl(t.cover);
+  return null;
+}
+function trackArt(t,uid,o){
+  const base=art(hash(uid),o&&o.initials||"",o||{k:"t"});
+  const src=trackCoverSrc(t);
+  return src?photoOver(src,base):base;
+}
 function trackUid(track,artist){
   return (track&&track.id)?("t:"+track.id):((artist&&artist.id||"me")+":"+(track&&track.title||""));
 }
@@ -3701,7 +3733,7 @@ function playReal(track,artist,uid){
 
   nowPlaying=uid;realTrackId=track.id;
   $("#mini").classList.add("on");
-  $("#mp-cov").innerHTML=art(hash(uid),initials(artist.name),{size:170,k:"m"});
+  $("#mp-cov").innerHTML=trackArt(track,uid,{size:170,k:"m",initials:initials(artist.name)});
   $("#mp-title").textContent=track.title;
   $("#mp-by").textContent=[artist.name,track.key,track.bpm?track.bpm+" bpm":""].filter(Boolean).join(" · ");
   $("#mp-btn").innerHTML=ICON_PAUSE;
@@ -3835,7 +3867,7 @@ function play(track,artist){
   S.plays[uid]=(S.plays[uid]||0)+1;save();
   $("#mini").classList.add("on");$("#mini").classList.remove("paused");
   $("#mp-seekrow").hidden=true;
-  $("#mp-cov").innerHTML=art(hash(uid),initials(artist.name),{size:170,k:"m"});
+  $("#mp-cov").innerHTML=trackArt(track,uid,{size:170,k:"m",initials:initials(artist.name)});
   $("#mp-title").textContent=track.title;
   $("#mp-by").textContent=artist.name+" · "+track.key+" · "+track.bpm+" bpm";
   $("#mp-btn").innerHTML=ICON_PAUSE;
@@ -9264,8 +9296,8 @@ function renderGigs(err){
     const where=[g.place,g.city].filter(Boolean).join(", ");
     const dest=(g.lat!=null&&g.lng!=null)||where;
     const who=()=>g.bandId?openBand(g.bandId):openProfile(g.authorId);
-    const inner=`<div class="when">${whenHTML}</div>
-      <div class="what"><b>${esc(g.band)}</b>
+    const inner=`<div class="what"><b>${esc(g.band)}</b>
+        ${whenHTML}
         <span>${esc(g.place||"Venue to be announced")}${g.city&&g.place!==g.city?" \u00B7 "+esc(g.city):""}${g.miles!=null?" \u00B7 "+distLabel(g.miles):""}</span>
         ${g.price?`<span style="opacity:.75">${esc(g.price)}</span>`:""}</div>`;
     if(!dest){
@@ -9292,7 +9324,7 @@ function renderGigs(err){
   LIVEGIGS.forEach(g=>{
     if(g.undated){
       if(lastDay!=="SOON"){lastDay="SOON";host.appendChild(el("div","bgroup","DATE TO BE ANNOUNCED"))}
-      host.appendChild(gigRow(g,`<b>TBA</b><span>&nbsp;</span>`));
+      host.appendChild(gigRow(g,whenCell(null)));
       return;
     }
     const d=new Date(g.at), day=dayPhrase(g.at);
@@ -9800,7 +9832,7 @@ async function loadChart(){
   if(c.error){LIVECHART=[];renderRadio();return}
   LIVECHART=(c.data||[]).map(r=>({
     uid:"t:"+r.track_id,
-    track:{id:r.track_id,title:r.title,key:r.key||"",bpm:r.bpm||0,path:r.audio_path},
+    track:{id:r.track_id,title:r.title,key:r.key||"",bpm:r.bpm||0,path:r.audio_path,cover:r.cover_path||null},
     artist:{id:r.owner_id,name:r.artist_name||r.artist_handle||"Someone",photo_path:r.artist_photo},
     plays:Number(r.plays||0), listeners:r.listeners||0,
     move:r.move||0, isNew:!!r.is_new, me:!!r.mine
@@ -9869,7 +9901,12 @@ function renderRadio(){
   const listening=LIVE
     ? (LIVELISTENERS===1?"1 LISTENING":LIVELISTENERS+" LISTENING")
     : "2,140 LISTENING";
-  np.innerHTML=`<div class="art">${art(hash(top.uid),"",{k:"np"})}
+  const topCover=trackCoverSrc(top.track);
+  /*  With a cover, the picture itself, on a soft blur of its own
+      colours so a square picture fills the wide frame without being
+      cut to a strip. */
+  np.innerHTML=`<div class="art${topCover?" hascover":""}">${art(hash(top.uid),"",{k:"np"})}
+      ${topCover?`<img class="npbg" src="${esc(topCover)}" alt="" onerror="this.parentNode.classList.remove('hascover');this.remove()"><img class="npcov" src="${esc(topCover)}" alt="Cover of ${esc(top.track.title)}" onerror="this.remove()">`:""}
       <div class="lbl"><span class="live"></span>JAMMY RADIO · ${esc(listening)}</div></div>
     <div class="bot"><div class="t"><h3>${esc(top.track.title)}</h3><span>${esc(top.artist.name)} · ${esc(top.track.key)} · ${top.track.bpm} bpm</span></div>
       <button class="pbtn" style="width:46px;height:46px" data-play="${esc(top.uid)}" data-rplay="0">${nowPlaying===top.uid?ICON_PAUSE:ICON_PLAY}</button></div>`;
@@ -9893,7 +9930,7 @@ function renderRadio(){
       It belongs here permanently. The radio is where you come when
       you are thinking about the radio. */
   if(LIVE){
-    const add=el("button","btn ghost","Put a recording on the radio");
+    const add=el("button","btn ghost","Upload a track");
     add.style.cssText="width:calc(100% - 32px);margin:2px 16px 10px";
     add.onclick=()=>openUpload();
     r.appendChild(add);
@@ -9916,7 +9953,7 @@ function renderRadio(){
   podium.forEach((row,i)=>{
     const b=el("button","podrow p"+(i+1)+(row.me?" me":""));
     b.innerHTML=`<span class="place">${PLACE[i]}</span>
-      <div class="cov">${art(hash(row.uid),"",{k:"lb"})}</div>
+      <div class="cov">${trackArt(row.track,row.uid,{k:"lb"})}</div>
       <div class="t"><b>${esc(row.track.title)}</b>
         <span>${esc(row.artist.name)}</span>
         <span class="n">${nfmt(row.plays)} ${row.plays===1?"play":"plays"}${row.listeners?" · "+nfmt(row.listeners)+(row.listeners===1?" listener":" listeners"):""}</span></div>
@@ -9932,7 +9969,7 @@ function renderRadio(){
     const list=el("div");
     rest.forEach((row,i)=>{
       const b=el("button","lbrow"+(row.me?" me":""));
-      b.innerHTML=`<span class="rank">${i+4}</span><div class="cov">${art(hash(row.uid),"",{k:"lb"})}</div>
+      b.innerHTML=`<span class="rank">${i+4}</span><div class="cov">${trackArt(row.track,row.uid,{k:"lb"})}</div>
         <div class="t"><b>${esc(row.track.title)}</b><span>${esc(row.artist.name)} · ${nfmt(row.plays)} ${plural(row.plays,"play")}</span></div>`;
       b.onclick=()=>play(row.track,row.artist);
       list.appendChild(b);
@@ -11475,11 +11512,14 @@ function renderYou(){
        changes to pause. */
     const uid=trackUid(t,me);
     const plays=LIVE?t.plays:(t.plays+(S.plays[uid]||0)*137);
-    const row=el("div","trow",`<div class="cov">${art(hash(uid),"",{k:"t"})}</div>
+    const canCover=LIVE&&!!t.id;
+    const row=el("div","trow",`${canCover?`<button type="button" class="cov covpick" aria-label="${t.cover?"Change":"Add"} the cover for ${esc(t.title)}">${trackArt(t,uid,{k:"t"})}<span class="covcam">${ICON_CAM}</span></button>`:`<div class="cov">${trackArt(t,uid,{k:"t"})}</div>`}
       <div class="t"><b>${esc(t.title)}</b><span>${[esc(t.key),t.bpm?t.bpm+" bpm":"",nfmt(plays)+" "+(plays===1?"play":"plays")].filter(Boolean).join(" · ")}</span></div>
       ${LIVE&&t.id?`<button class="iconbtn trash" data-rmtrack="${esc(t.id)}" aria-label="Remove ${esc(t.title)}">${ICON_TRASH}</button>`:""}
       <button class="pbtn" data-play="${esc(uid)}">${nowPlaying===uid?ICON_PAUSE:ICON_PLAY}</button>`);
     row.querySelector("[data-play]").onclick=()=>play(t,me);
+    const cp=row.querySelector(".covpick");
+    if(cp)cp.onclick=()=>changeTrackCover(t);
     const rm=row.querySelector("[data-rmtrack]");
     if(rm)rm.onclick=ev=>{ev.preventDefault();ev.stopPropagation();confirmRemoveTrack(t,row)};
     tl.appendChild(row);
@@ -11967,11 +12007,14 @@ function openUpload(){
       "A minor" and "104", and every track whose owner did not notice
       went on the radio claiming both. */
   b.innerHTML=`<div class="grabber"></div><h2 style="font-size:22px;margin-bottom:6px">Upload a track</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 16px">Goes on your profile and into Jammy Radio's rotation.</p>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 16px">One upload, two places: it goes on your profile and on Jammy Radio.</p>
     <div class="cm-sec">
       <div class="cm-lab">The recording</div>
       <div id="up-rp"></div>
     </div>
+    <div class="field"><label>Cover <span class="hint">optional \u2014 a picture, shown on the radio and your profile</span></label>
+      <div class="upcover"><button type="button" class="upcov" id="up-cov" aria-label="Add a cover picture"><span class="upcovph">${ICON_CAM}<i>Add cover</i></span></button>
+        <button type="button" class="minibtn" id="up-covrm" hidden>Remove</button></div></div>
     <div class="field"><label for="up-t">Title</label><input id="up-t" maxlength="120" placeholder="What is it called?" autocomplete="off"></div>
     <div class="split" style="display:flex;gap:10px">
       <div class="field" style="flex:1"><label for="up-k">Key</label><input id="up-k" maxlength="20" placeholder="A minor" autocomplete="off"></div>
@@ -11994,6 +12037,14 @@ function openUpload(){
       if(st.file&&t&&!t.value.trim()&&!st.recorded)t.value=titleFromFile(st.source&&st.source.name);
     }});
   UP_RP=rp;
+  let upCover=null;
+  const paintCover=()=>{
+    $("#up-cov").innerHTML=upCover?`<img src="${esc(upCover.url)}" alt="">`:`<span class="upcovph">${ICON_CAM}<i>Add cover</i></span>`;
+    $("#up-cov").setAttribute("aria-label",upCover?"Change the cover picture":"Add a cover picture");
+    $("#up-covrm").hidden=!upCover;
+  };
+  $("#up-cov").onclick=async()=>{ const out=await pickCoverImage(); if(out){upCover=out;paintCover()} };
+  $("#up-covrm").onclick=()=>{ upCover=null; paintCover() };
 
   $("#up-go").onclick=async()=>{
     const t=$("#up-t").value.trim()||"Untitled";
@@ -12020,18 +12071,19 @@ function openUpload(){
       /*  prepareClip already read the length from the file itself, so
           it does not need measuring a second time. */
       const dur=upDuration||await audioDuration(file);
-      const r=await DB.uploadTrack(file,{title:t,key:k,bpm,durationMs:dur});
+      const r=await DB.uploadTrack(file,{title:t,key:k,bpm,durationMs:dur,cover:upCover?upCover.blob:null});
       go.disabled=false;go.textContent="Publish to Jammy Radio";
       if(r.error)return toast(authMessage(r.error));
       $("#sheet").classList.remove("on");
       await loadMyTracks();
       renderYou();loadChart();
-      toast("Published — it's on your profile and in the rotation");
+      toast(r.data&&r.data.coverFailed?"Published \u2014 but the cover didn't upload. Tap the track's picture on your profile to add it again."
+                                       :"Published \u2014 it's on your profile and on Jammy Radio");
       return;
     }
 
     S.me.tracks=S.me.tracks||[];
-    S.me.tracks.unshift({title:t,key:k||"A minor",bpm:bpm||100,plays:0});
+    S.me.tracks.unshift({title:t,key:k||"A minor",bpm:bpm||100,plays:0,coverUrl:upCover?upCover.url:null});
     save();$("#sheet").classList.remove("on");renderYou();renderRadio();toast("Published — you're in the rotation");
   };
 }
@@ -12108,6 +12160,32 @@ function audioDuration(file){
   });
 }
 
+/*  Picking a cover: a picture, framed square, 800px. */
+function pickCoverImage(){
+  return new Promise(resolve=>{
+    const inp=document.createElement("input");
+    inp.type="file"; inp.accept="image/*";
+    inp.onchange=async()=>{
+      const f=inp.files&&inp.files[0]; if(!f)return resolve(null);
+      if(!/^image\//.test(f.type||"")&&!/\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name||""))
+        {toast("A cover is a picture \u2014 choose a photo or an image");return resolve(null)}
+      try{ resolve(await cropImage(f,800,0.86,{square:true})) }
+      catch(e){ toast(String(e&&e.message)==="decode"?"That picture couldn't be opened \u2014 try a JPEG or PNG":"Couldn't read that picture"); resolve(null) }
+    };
+    inp.click();
+  });
+}
+async function changeTrackCover(t){
+  const out=await pickCoverImage(); if(!out)return;
+  const before=t.cover, beforeUrl=t.coverUrl;
+  t.coverUrl=out.url; renderYou();
+  const r=await DB.setTrackCover(t.id,out.blob);
+  if(r.error){ t.cover=before; t.coverUrl=beforeUrl; renderYou(); return toast("Couldn't save that cover \u2014 "+authMessage(r.error)) }
+  t.cover=r.data&&r.data.cover_path||null; delete t.coverUrl;
+  save(); await loadMyTracks(); renderYou(); loadChart();
+  toast("Cover saved \u2014 it shows on your profile and on Jammy Radio");
+}
+
 /* Your own recordings, from the server. */
 async function loadMyTracks(){
   if(!LIVE)return;
@@ -12115,7 +12193,7 @@ async function loadMyTracks(){
   if(r.error)return;
   S.me.tracks=(r.data||[]).map(t=>({
     id:t.id, title:t.title, key:t.key||"", bpm:t.bpm||0,
-    path:t.audio_path, plays:Number(t.plays||0)
+    path:t.audio_path, plays:Number(t.plays||0), cover:t.cover_path||null
   }));
   save();
   /* a post of yours that was waiting for one of these may find it now */
@@ -12588,7 +12666,8 @@ const MAX_IMG=10*1024*1024, MAX_VID=60*1024*1024;
     so every caller downstream is unchanged. Resolves with null if the
     person backs out, which is not an error and must not toast like
     one. */
-function cropImage(file,outSize,quality){
+function cropImage(file,outSize,quality,opts){
+  opts=opts||{};
   return new Promise((resolve,reject)=>{
     const rd=new FileReader();
     rd.onerror=()=>reject(new Error("read"));
@@ -12605,7 +12684,7 @@ function cropImage(file,outSize,quality){
         let VIEW=264;
         let base=1,zoom=1,tx=0,ty=0;
 
-        const wrap=el("div","cropwrap");
+        const wrap=el("div","cropwrap"+(opts.square?" square":""));
         wrap.innerHTML=`
           <div class="cropbox" role="application" aria-label="Move and zoom your photo">
             <img alt="" draggable="false">
@@ -12616,7 +12695,7 @@ function cropImage(file,outSize,quality){
             <input type="range" min="100" max="400" value="100" aria-label="Zoom">
           </label>
           <p class="dimtext" style="font-size:12px;text-align:center;margin:0">
-            Drag the photo to move it. Everything inside the circle is what people see.</p>
+            ${opts.square?"Drag the picture to move it. Everything in the square is the cover.":"Drag the photo to move it. Everything inside the circle is what people see."}</p>
           <div class="croprow">
             <button class="btn ghost" data-c="cancel" style="flex:1">Cancel</button>
             <button class="btn" data-c="use" style="flex:1">Use photo</button>
@@ -13325,7 +13404,7 @@ function openBand(id){
       <div class="visrow">${visBadge(ne)}</div>
       <div class="in">
         <h3>${dayPhrase(ne.at)} at ${clock(ne.at)}</h3>
-        <div class="w">${esc(ne.place||"")}</div>
+        <div class="w">${esc([new Date(ne.at).toLocaleDateString(undefined,{month:"long",day:"numeric",year:"numeric"}),ne.place].filter(Boolean).join(" \u00B7 "))}</div>
         ${ne.note?`<div class="note">${esc(ne.note)}</div>`:""}
         ${ne.myJob?`<div class="yourjob"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg>
           <div><b>YOUR JOB</b><span>${esc(ne.myJob)}</span></div></div>`:""}
@@ -13361,9 +13440,9 @@ function openBand(id){
     const row=member?el("button","evrow statbtn"):dir?el("a","evrow"):el("div","evrow");
     if(dir){row.href=dir;row.target="_blank";row.rel="noopener noreferrer";
       row.setAttribute("aria-label","Directions to "+(e.place||"the gig"))}
-    row.innerHTML=`<div class="when">${whenCell(e.at)}</div>
-       <div class="what"><b>${esc(e.place||EV_LABEL[e.type])}</b>
-         <span>${dayPhrase(e.at)} · ${countdown(e.at)}${e.myJob?" · you: "+esc(e.myJob.toLowerCase()):""}</span>
+    row.innerHTML=`<div class="what"><b>${esc(e.place||EV_LABEL[e.type])}</b>
+         ${whenCell(e.at)}
+         <span>${countdown(e.at)}${e.myJob?" · you: "+esc(e.myJob.toLowerCase()):""}</span>
          ${visBadge(e)}</div>
        ${dir?`<span class="gigdir">${ICON_PIN}<i>Directions</i></span>`:`<span class="evtype ${e.type}">${EV_LABEL[e.type].toUpperCase()}</span>`}`;
     if(member){row.type="button";row.setAttribute("aria-label",EV_LABEL[e.type]+", "+dayPhrase(e.at)+" — open to edit or delete");
@@ -14733,6 +14812,7 @@ const DB = {
 
   /* ---- recordings ---- */
   uploadTrack(blob,meta){ return JammyAPI.radio.upload(blob,meta); },
+  setTrackCover(id,blob){ return JammyAPI.radio.setCover(id,blob); },
   trackUrl(path){ return JammyAPI.radio.url(path); },
   myTracks(){ return JammyAPI.radio.mine(); },
   tracksOf(id){ return JammyAPI.radio.of(id); },

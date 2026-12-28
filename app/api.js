@@ -1326,7 +1326,7 @@
        tempo and throw the audio file away, then say "Published — you're in
        the rotation". The file goes to storage now and the row points at it,
        so pressing play opens the actual recording. */
-    async upload(blob, { title, key, bpm, durationMs } = {}) {
+    async upload(blob, { title, key, bpm, durationMs, cover } = {}) {
       const me = await uid();
       if (!me) return fail(new Error("not signed in"));
       if (!blob || !blob.size) return fail(new Error("Pick an audio file first."));
@@ -1353,7 +1353,18 @@
       );
       if (up.error) return up;
 
-      return call(() =>
+      /*  The cover picture, if there is one. A cover that fails to
+          upload does not cost anybody their track: it goes up without
+          one, and coverFailed says so. */
+      let cover_path = null, coverFailed = false;
+      if (cover && cover.size) {
+        const cp = `${me}/covers/${crypto.randomUUID()}.jpg`;
+        const cu = await call(() =>
+          sb.storage.from("jammy-media").upload(cp, cover, { contentType: "image/jpeg", cacheControl: "3600" }));
+        if (cu.error) coverFailed = true; else cover_path = cp;
+      }
+
+      const r = await call(() =>
         sb.from("tracks").insert({
           owner_id: me,
           title: (title || "Untitled").slice(0, 120),
@@ -1361,8 +1372,33 @@
           key: key || null,
           bpm: bpm || null,
           duration_ms: durationMs || null,
+          cover_path,
         }).select().single()
       );
+      if (!r.error && coverFailed && r.data) r.data.coverFailed = true;
+      return r;
+    },
+
+    /*  Change (or, with null, remove) a track's cover picture. The new
+        picture is in place before the old one is deleted, so a failure
+        part-way leaves the track with a cover rather than a hole. */
+    async setCover(trackId, blob) {
+      const me = await uid();
+      if (!me) return fail(new Error("not signed in"));
+      const old = await call(() => sb.from("tracks").select("cover_path").eq("id", trackId).single());
+      if (old.error) return old;
+      let cp = null;
+      if (blob) {
+        cp = `${me}/covers/${crypto.randomUUID()}.jpg`;
+        const cu = await call(() =>
+          sb.storage.from("jammy-media").upload(cp, blob, { contentType: "image/jpeg", cacheControl: "3600" }));
+        if (cu.error) return cu;
+      }
+      const r = await call(() => sb.from("tracks").update({ cover_path: cp }).eq("id", trackId).select("id, cover_path").single());
+      if (r.error) { if (cp) await call(() => sb.storage.from("jammy-media").remove([cp])); return r; }
+      const was = old.data && old.data.cover_path;
+      if (was && was !== cp) await call(() => sb.storage.from("jammy-media").remove([was]));
+      return r;
     },
 
     /* The bucket is public to read, so this needs no round trip. */
