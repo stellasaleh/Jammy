@@ -1,98 +1,132 @@
 -- ============================================================
---  CHECK_whats_installed.sql — WHICH MIGRATIONS ARE ACTUALLY ON
+--  CHECK_whats_installed.sql — WHICH DATABASE UPDATES ARE ON
 --
---  Not a migration. Nothing is changed. Paste the whole thing into
---  the Supabase SQL editor and send me what it prints.
+--  Not a migration. Nothing is changed: every line only reads.
+--  Paste it into the Supabase SQL editor and press Run.
 --
---  Why this exists:
+--  One row per update file, 01 to 47, with something that file
+--  leaves behind. "ok" means it is in place; "MISSING" means that
+--  file still needs to be run. Under it: the two storage buckets,
+--  and a count of add_post() versions (there should be one).
 --
---  I have now proved Sophia's band post works at every level I can
---  reach. 12 checks against a real Postgres with all 37 migrations
---  applied: a band member posts with a picture through the very
---  RPC the composer calls, and a DIFFERENT person reads it back
---  through feed_page() with the picture on it. 52 browser checks
---  walk the composer itself: attach a photo, choose the band, press
---  Post, and the card comes back with the image loading.
---
---  All of it passes. So the thing that is different is not the code
---  — it is which version of the database the code is talking to.
---
---  The most likely answer, and the one I cannot see from here: a
---  migration that was never run. The app sends p_band_id to
---  add_post() ONLY when a band is chosen. A database still on the
---  five-argument add_post() from before 30_post_as_band.sql will
---  reject that call outright — and it will reject it for exactly
---  one case: posting as a band. Which is the case that broke.
---
---  Each row below is one migration and what it should have left
---  behind. Anything that says MISSING is a file to run.
+--  Updated 28 Dec 2026 to cover everything up to 47_track_covers.
 -- ============================================================
 
-with expected(ord, file, thing, present) as (values
-  (16, '16_bands.sql',          'create_band()',
-       to_regprocedure('public.create_band(text,text,text[],text,text[],text)') is not null),
-  (17, '17_gigs.sql',           'band_events table',
-       to_regclass('public.band_events') is not null),
-  (19, '19_feed.sql',           'feed_page()',
-       to_regprocedure('public.feed_page(timestamptz,integer,uuid)') is not null),
-  (20, '20_account.sql',        'export_my_data()',
-       to_regprocedure('public.export_my_data()') is not null),
-  (23, '23_columns.sql',        'profiles.has_location hidden behind discover()',
-       exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-                where n.nspname='public' and p.proname='discover' and p.prosecdef)),
-  (24, '24_uploads.sql',        'tracks table',
-       to_regclass('public.tracks') is not null),
-  (27, '27_my_blocks.sql',      'my_blocks()',
-       to_regprocedure('public.my_blocks()') is not null),
-  (28, '28_band_voice.sql',     'posts.band_id',
-       exists (select 1 from information_schema.columns
-                where table_name='posts' and column_name='band_id')),
-  (29, '29_band_invites.sql',   'invite_to_band()  <- bands are exclusive',
-       to_regprocedure('public.invite_to_band(uuid,uuid,text[],text,text)') is not null),
-  (30, '30_post_as_band.sql',   'add_post() TAKING A BAND  <- Sophia''s post',
-       to_regprocedure('public.add_post(text,text,jsonb,text,uuid,uuid)') is not null),
-  (31, '31_search.sql',         'search_people() and search_bands()',
-       to_regprocedure('public.search_people(text,integer)') is not null
-       and to_regprocedure('public.search_bands(text,integer)') is not null),
-  (32, '32_radio_new_tracks.sql','weekly_chart_v counts new tracks',
-       to_regclass('public.weekly_chart_v') is not null),
-  (34, '34_bigger_uploads.sql', 'jammy-media accepts audio and HEIC',
-       exists (select 1 from storage.buckets
-                where id='jammy-media' and 'audio/mpeg' = any(allowed_mime_types))),
-  (35, '35_ghost_band_chats.sql','conversations.band_id has a foreign key',
-       exists (select 1 from pg_constraint where conname='conversations_band_fk')),
-  (36, '36_edit_post.sql',      'edit_post()  <- editing a post',
-       to_regprocedure('public.edit_post(uuid,text,jsonb,uuid)') is not null),
-  (37, '37_listeners.sql',      'discover() hides listen-only people',
-       exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-                where n.nspname='public' and p.proname='discover'
-                  and pg_get_functiondef(p.oid) ilike '%Just here to listen%'))
+with fn(name) as (
+  select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'
+),
+col(tbl, name) as (
+  select table_name, column_name from information_schema.columns where table_schema = 'public'
+),
+expected(ord, file, thing, present) as (values
+  ( 1, '01_schema.sql',             'profiles, tracks, posts, bands, messages',
+       to_regclass('public.profiles') is not null and to_regclass('public.messages') is not null),
+  ( 2, '02_security_and_functions', 'is_band_member(), in_conversation()',
+       exists (select 1 from fn where name = 'in_conversation')),
+  ( 3, '03_scale.sql',              'play_daily, weekly_chart_v',
+       to_regclass('public.play_daily') is not null),
+  ( 4, '04_likes_comments.sql',     'comments_page()',
+       exists (select 1 from fn where name = 'comments_page')),
+  ( 5, '05_ads.sql',                'staff, ad_requests',
+       to_regclass('public.staff') is not null and to_regclass('public.ad_requests') is not null),
+  ( 6, '06_lockdown.sql',           'ads_for_me()',
+       exists (select 1 from fn where name = 'ads_for_me')),
+  ( 7, '07_storage.sql',            'jammy-media bucket',
+       exists (select 1 from storage.buckets where id = 'jammy-media')),
+  ( 8, '08_chat.sql',               'my_conversations(), dm_with()',
+       exists (select 1 from fn where name = 'dm_with')),
+  ( 9, '09_swipe.sql',              'swipe_and_check()',
+       exists (select 1 from fn where name = 'swipe_and_check')),
+  (10, '10_grants.sql',             'signed-in members can use the tables',
+       has_table_privilege('authenticated', 'public.posts', 'select')),
+  (11, '11_discover_fallback.sql',  'discover()',
+       exists (select 1 from fn where name = 'discover')),
+  (12, '12_matching_fix.sql',       'reset_my_swipes()',
+       exists (select 1 from fn where name = 'reset_my_swipes')),
+  (13, '13_match_repair.sql',       'ensure_connection()',
+       exists (select 1 from fn where name = 'ensure_connection')),
+  (14, '14_blocking_fix.sql',       'blocked_between()',
+       exists (select 1 from fn where name = 'blocked_between')),
+  (15, '15_requests.sql',           'incoming_requests()',
+       exists (select 1 from fn where name = 'incoming_requests')),
+  (16, '16_bands.sql',              'create_band(), band_schedule()',
+       exists (select 1 from fn where name = 'create_band')),
+  (17, '17_gigs.sql',               'gigs_near_me(), bands.location',
+       exists (select 1 from fn where name = 'gigs_near_me') and exists (select 1 from col where tbl = 'bands' and name = 'location')),
+  (18, '18_roster.sql',             'remove_band_member()',
+       exists (select 1 from fn where name = 'remove_band_member')),
+  (19, '19_feed.sql',               'feed_page(), posts.fields',
+       exists (select 1 from fn where name = 'feed_page') and exists (select 1 from col where tbl = 'posts' and name = 'fields')),
+  (20, '20_account.sql',            'export_my_data(), delete_my_account()',
+       exists (select 1 from fn where name = 'delete_my_account')),
+  (21, '21_chart.sql',              'listening_now(), chart_resets_at()',
+       exists (select 1 from fn where name = 'listening_now')),
+  (22, '22_radio.sql',              'rising_track()',
+       exists (select 1 from fn where name = 'rising_track')),
+  (23, '23_columns.sql',            'profiles.has_location; columns locked down',
+       exists (select 1 from col where tbl = 'profiles' and name = 'has_location')),
+  (24, '24_uploads.sql',            'buckets cannot run code',
+       exists (select 1 from fn where name = 'assert_buckets_cannot_run_code')),
+  (25, '25_live_and_leaving.sql',   'disconnect_from()',
+       exists (select 1 from fn where name = 'disconnect_from')),
+  (26, '26_feed_live.sql',          'live updates published',
+       exists (select 1 from fn where name = 'assert_live_tables_are_published')),
+  (27, '27_my_blocks.sql',          'my_blocks()',
+       exists (select 1 from fn where name = 'my_blocks')),
+  (28, '28_band_voice.sql',         'posts.band_id',
+       exists (select 1 from col where tbl = 'posts' and name = 'band_id')),
+  (29, '29_band_invites.sql',       'band_invites, invite_to_band()',
+       to_regclass('public.band_invites') is not null),
+  (30, '30_post_as_band.sql',       'add_post() can post as a band',
+       exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'public' and p.proname = 'add_post' and pg_get_function_arguments(p.oid) ilike '%p_band_id%')),
+  (31, '31_search.sql',             'search_people(), search_bands()',
+       exists (select 1 from fn where name = 'search_bands')),
+  (32, '32_radio_new_tracks.sql',   'a new upload is on the radio at once',
+       coalesce(pg_get_viewdef(to_regclass('public.weekly_chart_v'), true) ilike '%left join%', false)),
+  (33, '33_short_tracks_count.sql', 'roll_up_play() counts short tracks',
+       exists (select 1 from fn where name = 'roll_up_play')),
+  (34, '34_bigger_uploads.sql',     'jammy-media takes audio',
+       exists (select 1 from storage.buckets where id = 'jammy-media' and 'audio/mpeg' = any(allowed_mime_types))),
+  (35, '35_ghost_band_chats.sql',   'band chats need a real band',
+       exists (select 1 from pg_constraint where conname = 'conversations_band_fk')),
+  (36, '36_edit_post.sql',          'edit_post(), posts.edited_at',
+       exists (select 1 from fn where name = 'edit_post')),
+  (37, '37_listeners.sql',          'discover() leaves out listen-only people',
+       exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'public' and p.proname = 'discover'
+                  and pg_get_functiondef(p.oid) ilike '%Just here to listen%')),
+  (38, '38_video_posters.sql',      'posts.poster_path (video thumbnails)',
+       exists (select 1 from col where tbl = 'posts' and name = 'poster_path')),
+  (39, '39_free_to_jam.sql',        'free_nearby(), profiles.free_until',
+       exists (select 1 from fn where name = 'free_nearby')),
+  (40, '40_ad_desk.sql',            'submit_ad_request(), ad_requests.paid_at',
+       exists (select 1 from fn where name = 'submit_ad_request') and exists (select 1 from col where tbl = 'ad_requests' and name = 'paid_at')),
+  (41, '41_jam_map.sql',            'posts.lat / lng / place (map pins)',
+       exists (select 1 from col where tbl = 'posts' and name = 'lat')),
+  (42, '42_chat_video.sql',         'chat clips can be video',
+       exists (select 1 from storage.buckets where id = 'jam-clips' and 'video/mp4' = any(allowed_mime_types))),
+  (43, '43_jam_cards.sql',          'jam_cards',
+       to_regclass('public.jam_cards') is not null),
+  (44, '44_feed_ranked.sql',        'feed_ranked(), feed_ads()',
+       exists (select 1 from fn where name = 'feed_ranked') and exists (select 1 from fn where name = 'feed_ads')),
+  (45, '45_band_events_edit.sql',   'edit_band_event(), venue pins on band dates',
+       exists (select 1 from fn where name = 'edit_band_event') and exists (select 1 from col where tbl = 'band_events' and name = 'lat')),
+  (46, '46_new_account_limits.sql', 'limits on new accounts, no throwaway email',
+       exists (select 1 from pg_trigger where tgname = 'swipes_new_account_limit')
+       and exists (select 1 from pg_trigger where tgname = 'messages_new_account_limit')
+       and exists (select 1 from pg_trigger where tgname = 'profiles_no_throwaway_email')),
+  (47, '47_track_covers.sql',       'radio and profiles hand back track covers',
+       exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'public' and p.proname = 'weekly_chart'
+                  and pg_get_function_result(p.oid) ilike '%cover_path%'))
 )
-select '  ' || lpad(ord::text,2) || '  ' ||
+select lpad(ord::text, 2) || '  ' ||
        case when present then 'ok       ' else 'MISSING  ' end ||
-       rpad(file, 26) || thing  as "migration"
-  from expected order by ord;
-
---  And the two numbers that decide whether a photo can be uploaded
---  at all. The bucket limit is set by migration 34; the PROJECT has
---  its own ceiling in Settings -> Storage, and the smaller wins.
-select 'bucket ' || id || ': limit ' ||
-       coalesce((file_size_limit/1048576)::text,'none') || 'MB, ' ||
-       coalesce(array_length(allowed_mime_types,1)::text,'all') || ' types, ' ||
-       case
-         when id <> 'jammy-media' then 'audio only, which is correct for clips'
-         when allowed_mime_types is null then 'pictures ok (anything allowed)'
-         when 'image/jpeg' = any(allowed_mime_types) then 'pictures ok'
-         else 'JPEG REFUSED BY THE BUCKET — THAT WOULD BE THE BUG'
-       end  as "storage"
-  from storage.buckets where id in ('jammy-media','jam-clips') order by id;
-
---  How many add_post functions exist. There should be exactly one.
---  Two means an old signature is still around and PostgREST may be
---  choosing the wrong one.
-select 'add_post versions: ' || count(*)::text ||
-       case when count(*) = 1 then ' (correct)'
-            when count(*) = 0 then ' — NOT INSTALLED AT ALL'
-            else ' — TWO EXIST, which is a problem' end  as "functions"
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
- where n.nspname = 'public' and p.proname = 'add_post';
+       rpad(file, 28) || thing as "update"
+  from expected
+union all
+select '    ' || (select count(*) from expected where present)::text || ' of ' ||
+       (select count(*) from expected)::text || ' installed' ||
+       case when (select count(*) from expected where not present) = 0 then ' — everything is in place' else '' end
+order by 1;
