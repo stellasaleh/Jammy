@@ -142,7 +142,7 @@ function makeAPI(opts = {}) {
     feed: {
       upload: async (blob, kind) => { log.push("upload:" + kind); return opts.uploadFails ? err(opts.uploadFails) : { data: "u1/posts/x.jpg", error: null }; },
       mediaUrl: (p) => p ? "https://files.example/" + p : null,
-      remove: async (id) => { log.push("deletePost:" + id); return opts.deletePostFails ? err(opts.deletePostFails) : { data: null, error: null }; }, posts: async (before, n, beforeId) => { log.push("feedPage:" + (before ? "more" : "first")); return { data: opts.feed || [], error: null }; }, comments: async () => ({ data: [], error: null }), comment: async () => ({ data: {}, error: null }), deleteComment: async () => ({ data: {}, error: null }), subscribeComments: () => ({}), unsubscribe: () => {}, like: async () => ({ data: {}, error: null }), likers: async () => ({ data: [], error: null }), post: async () => ({ data: {}, error: null }),
+      remove: async (id) => { log.push("deletePost:" + id); return opts.deletePostFails ? err(opts.deletePostFails) : { data: null, error: null }; }, posts: async (before, n, beforeId) => { log.push("feedPage:" + (before ? "more" : "first")); return { data: opts.feed || [], error: null }; }, ranked: async (asOf, score, id, n, miles) => { log.push("feedRanked:" + (score != null ? "more" : "first")); if (!opts.ranked) return { data: null, error: { code: "PGRST202", message: "Could not find the function public.feed_ranked" } }; return { data: opts.ranked, error: null }; }, comments: async () => ({ data: [], error: null }), comment: async () => ({ data: {}, error: null }), deleteComment: async () => ({ data: {}, error: null }), subscribeComments: () => ({}), unsubscribe: () => {}, like: async () => ({ data: {}, error: null }), likers: async () => ({ data: [], error: null }), post: async () => ({ data: {}, error: null }),
       /* the real one writes, so this one records what it was asked to write */
       edit: async (id, patch) => { log.push("editPost:" + id + ":" + (patch && patch.body)); return opts.editPostFails ? err(opts.editPostFails) : { data: true, error: null }; },
       /* every post of yours, for the You page; and a gig's pin moved */
@@ -212,6 +212,8 @@ function makeAPI(opts = {}) {
       approve: async (req, weeks, unpaid) => { log.push("ads.approve:" + req + ":" + weeks + ":" + unpaid); return { data: "ad1", error: null }; },
       decline: async (req) => { log.push("ads.decline:" + req); return { data: null, error: null }; },
       end: async (req) => { log.push("ads.end:" + req); return { data: null, error: null }; },
+      forFeed: async () => ({ data: opts.feedAds || [], error: null }),
+      log: async (id, kind) => { log.push("ads.log:" + kind + ":" + id); return { data: true, error: null }; },
     },
     /*  Where the jam is. 41_jam_map.sql explains why none of this
         touches the Google Maps API. */

@@ -923,6 +923,17 @@
         before: before, page_size: pageSize, before_id: beforeId,
       })),
 
+    /*  The ranked feed (44_feed_ranked.sql): nearby posts and gigs
+        float up, fresh still wins overall. asOf comes back on every
+        row of the first page and is passed back unchanged for the
+        rest, so the order cannot shift under somebody scrolling.
+        The cursor is the last row's score and id. */
+    ranked: (asOf = null, afterScore = null, afterId = null, pageSize = 20, nearMiles = 25) =>
+      call(() => sb.rpc("feed_ranked", {
+        p_as_of: asOf, p_after_score: afterScore, p_after_id: afterId,
+        page_size: pageSize, near_miles: nearMiles,
+      })),
+
     /*  Everything you have posted, newest first, for your You page.
 
         Read straight from the table - the "read posts" policy already
@@ -1221,6 +1232,13 @@
         make, which is why the function validates everything itself
         and rate-limits. */
     submit: (fields) => call(() => sb.rpc("submit_ad_request", fields)),
+    /*  The paid promotions this person may be shown, least-shown
+        first. The server decides WHICH; the app decides WHERE. */
+    forFeed: (max = 4) => call(() => sb.rpc("feed_ads", { max_ads: max })),
+    /*  "impression" when one is actually on screen, "click" on its
+        button. The server counts a repeat view within half an hour
+        as one, so an advertiser's numbers stay honest. */
+    log: (adId, kind) => call(() => sb.rpc("log_ad_event", { p_ad: adId, p_kind: kind })),
   };
 
   const account = {

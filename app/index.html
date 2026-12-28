@@ -558,6 +558,8 @@ body.tr-open{overflow:hidden}
 .adlabel{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--amber);margin-bottom:9px}
 .adlabel .sq{width:5px;height:5px;background:var(--amber);border-radius:1px}
 .ad .btn{margin-top:11px;width:100%}
+.adhide{margin-left:auto;border:0;background:none;color:var(--dim);font:inherit;font-size:11px;font-weight:600;
+  letter-spacing:0;padding:6px 4px;min-height:32px;cursor:pointer}
 .ad.venue{border-left-color:var(--mint)}
 .ad.venue .adlabel{color:var(--mint)}
 .ad.venue .adlabel .sq{background:var(--mint)}
@@ -2924,7 +2926,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28a";
+const BUILD="2026-12-28b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3774,6 +3776,19 @@ function connected(id){return S.connections.includes(id)}
    in the same second share a timestamp, and on a tie a time-only cursor
    skips every post on the boundary, silently, with no gap to see. */
 let feedCursor=null, feedCursorId=null, feedEnd=false, feedLoading=false, feedFailed=false;
+/*  The ranked feed (44_feed_ranked.sql) pages by score, not time,
+    and fixes "now" on the first page so the order cannot shift under
+    somebody scrolling. feedRankedOK goes false, for this visit, the
+    first time the server says the function is not there - a database
+    that has not had migration 44 run yet - and the feed carries on
+    newest-first exactly as before. */
+let feedScore=null, feedAsOf=null, feedRankedOK=true;
+const noSuchFunction=e=>!!e&&(/PGRST202|42883/.test(String(e.code||""))||
+  /could not find the function|does not exist/i.test(String(e.message||"")));
+/*  "Near" for the feed is the same ring Discover and Gigs use, so
+    "within 10 miles" means one thing everywhere. Anywhere (0) or
+    unset means 25 miles here - the boost needs some idea of near. */
+function feedNearMiles(){const r=S.filters&&S.filters.radius;return (r&&r>0)?r:25}
 
 /* A row from feed_page() in the shape the screen already draws. The author
    is remembered the same way Discover remembers people, so their name and
@@ -3802,6 +3817,9 @@ function dbRowToPost(r){
     /*  Where it is, if it said. Absent on a database that has not
         had 41_jam_map.sql run on it, which simply means no pin. */
     pin:(r.lat!=null&&r.lng!=null)?{lat:r.lat,lng:r.lng,place:r.place||""}:null,
+    /*  How far away it is, from the ranked feed. Null from feed_page,
+        or when either end has no location. */
+    miles:(r.miles==null||r.miles==="")?null:Number(r.miles),
     mine:!!r.mine,
     /*  A post changed after people have read it says so. edited_at
         arrives from 36_edit_post.sql; a database that has not had
@@ -3851,10 +3869,16 @@ async function loadFeed(more){
       their own timer: they are the strip directly above the posts,
       and the two should never disagree about how fresh they are.
       Not awaited - a slow answer must not hold up the feed. */
-  if(!more){loadCards();loadMyPosts()}
+  if(!more){loadCards();loadMyPosts();loadAds()}
   if(more&&feedEnd)return;
   feedLoading=true;
-  const r=await DB.feedPage(more?feedCursor:null,20,more?feedCursorId:null);
+  let r=null, ranked=false;
+  if(feedRankedOK){
+    r=await DB.feedRanked(more?feedAsOf:null,more?feedScore:null,more?feedCursorId:null,20,feedNearMiles());
+    if(r.error&&noSuchFunction(r.error)){feedRankedOK=false;r=null}
+    else ranked=true;
+  }
+  if(!r)r=await DB.feedPage(more?feedCursor:null,20,more?feedCursorId:null);
   feedLoading=false;
   if(r.error){
     /* "No posts yet" and "we couldn't reach the server" are different
@@ -3866,13 +3890,18 @@ async function loadFeed(more){
     return;
   }
   feedFailed=false;
-  const rows=(r.data||[]).map(dbRowToPost);
+  const raw=r.data||[];
+  const rows=raw.map(dbRowToPost);
   LIVEPOSTS=more?LIVEPOSTS.concat(rows):rows;
   feedEnd=rows.length<20;
   if(rows.length){
     const last=rows[rows.length-1];
     feedCursor=last.at;feedCursorId=last.id;
-  }else if(!more){feedCursor=null;feedCursorId=null}
+    if(ranked){
+      feedScore=raw[raw.length-1].score;
+      if(!more)feedAsOf=raw[0].as_of||null;
+    }
+  }else if(!more){feedCursor=null;feedCursorId=null;feedScore=null;feedAsOf=null}
   renderFeed();
 }
 /*  ============================================================
@@ -7435,7 +7464,88 @@ function logImpression(id){
     ADS is empty and has been since the fake ones came out. When
     real placements arrive they will come from ads_for_me() on the
     server, which only serves rows that staff have approved. */
-function liveAds(){ return ADS.slice(); }
+let LIVEADS=[], adsLoading=false;
+function liveAds(){
+  const hidden=S.hiddenAds||{};
+  return (LIVE?LIVEADS:ADS).filter(a=>!hidden[a.id]);
+}
+/*  Only http(s) links leave the app from an ad. Anything else - a
+    javascript: link typed into the advertise form - is dropped, and
+    the ad shows without a button rather than with a dangerous one. */
+function safeAdUrl(u){
+  try{const x=new URL(String(u||"").trim());return /^https?:$/.test(x.protocol)?x.href:null}
+  catch(e){return null}
+}
+async function loadAds(){
+  if(!LIVE||adsLoading)return;
+  adsLoading=true;
+  const r=await DB.feedAds(4);
+  adsLoading=false;
+  /*  No ads is a perfectly good answer, and a failed ad request is
+      never worth an error on screen - the feed is the point. */
+  if(r.error)return;
+  const had=LIVEADS.length;
+  LIVEADS=(r.data||[]).map(a=>({
+    id:a.id, sponsor:a.sponsor||"Sponsor", kind:a.kind==="venue"?"venue":"brand",
+    headline:a.headline||"", body:a.body||"", cta:a.cta_label||"Learn more",
+    url:safeAdUrl(a.cta_url),
+    image:a.image_path?(/^https:\/\//.test(a.image_path)?a.image_path:DB.mediaUrl(a.image_path)):null,
+    avatarSeed:a.sponsor||a.id
+  }));
+  if(had||LIVEADS.length)renderFeed();
+}
+
+/*  WHERE PAID PROMOTIONS GO.
+
+    Stella: "paid promotion advertisements which will take some form
+    of priority without ruining or dominating the feed".
+
+    The priority: a paid promotion is guaranteed a place high up -
+    right after the third post - and comes round again regularly.
+    The limits that stop it taking over:
+      - never at the very top, never the last thing on screen, and
+        never two in a row: there is always a real post after one
+      - one per eight posts at most, so ads are never more than about
+        one item in nine
+      - the same ad does not come back within sixteen posts; several
+        advertisers take turns, least-shown first (the server orders
+        them)
+      - only in All, not in the Gigs, Looking for or Gear filters
+      - each one says Sponsored or Venue · Promoted, and has Hide
+    The server decides which ads a person may see; this decides only
+    where they go. */
+const AD_FIRST_AFTER=3, AD_EVERY=8, AD_REPEAT_GAP=16;
+function adPlan(nPosts,pool){
+  const plan=new Map();
+  if(!pool.length||nPosts<=AD_FIRST_AFTER)return plan;
+  const lastAt={};
+  let k=0;
+  for(let i=AD_FIRST_AFTER-1;i<nPosts-1;i+=AD_EVERY){
+    for(let t=0;t<pool.length;t++){
+      const a=pool[(k+t)%pool.length];
+      if(lastAt[a.id]==null||i-lastAt[a.id]>=AD_REPEAT_GAP){
+        plan.set(i,a);lastAt[a.id]=i;k=(k+t+1)%pool.length;break;
+      }
+    }
+  }
+  return plan;
+}
+/*  A view counts when at least half the ad is actually on screen,
+    once per ad per visit; the server also folds repeats within half
+    an hour into one. Being drawn somewhere below the fold is not
+    being seen. */
+const AD_SEEN=new Set();
+const AD_IO=("IntersectionObserver" in window)?new IntersectionObserver(es=>{
+  es.forEach(e=>{
+    if(!e.isIntersecting)return;
+    const id=e.target.dataset.adid;
+    AD_IO.unobserve(e.target);
+    if(!id||AD_SEEN.has(id))return;
+    AD_SEEN.add(id);
+    logImpression(id);
+    if(LIVE)DB.adLog(id,"impression");
+  });
+},{threshold:0.5}):null;
 
 /*  Advertising, pointed at the thing that actually works.
 
@@ -7494,15 +7604,24 @@ function openAdvertise(){
 function adEl(ad){
   const d=el("div","post card ad"+(ad.kind==="venue"?" venue":""));
   d.style.margin="12px 16px";d.style.borderRadius="var(--r)";d.style.borderBottom="1px solid var(--line)";
-  d.innerHTML=`<div class="adlabel"><span class="sq"></span>${ad.kind==="venue"?"VENUE · PROMOTED":"SPONSORED"}</div>
+  d.dataset.adid=ad.id;
+  const id=esc(ad.id), url=safeAdUrl(ad.url);
+  /*  The button is a real link when there is somewhere to go, so it
+      opens in a new tab the ordinary way. rel="sponsored" is how a
+      paid link is meant to be marked. */
+  const cta=url
+    ?`<a class="btn ${ad.kind==="venue"?"":"amber"}" data-ad="${id}" href="${esc(url)}" target="_blank" rel="noopener noreferrer sponsored">${esc(ad.cta)}</a>`
+    :"";
+  d.innerHTML=`<div class="adlabel"><span class="sq"></span>${ad.kind==="venue"?"VENUE · PROMOTED":"SPONSORED"}
+      <button class="adhide" data-adhide="${id}" aria-label="Hide this ad from ${esc(ad.sponsor)}">Hide</button></div>
     <div class="prow"><div class="av" style="width:42px;height:42px">${art(hash(ad.avatarSeed),initials(ad.sponsor),{k:"ad"})}</div>
-      <div class="pn"><b>${esc(ad.sponsor)}</b><span>${ad.kind==="venue"?"Booking · looking for players":"Paid partnership"}</span></div></div>
+      <div class="pn"><b>${esc(ad.sponsor)}</b><span>${ad.kind==="venue"?"Local venue · paid promotion":"Paid partnership"}</span></div></div>
     <p class="ptxt" style="font-weight:600">${esc(ad.headline)}</p>
     <p class="ptxt dimtext" style="font-size:14px">${esc(ad.body)}</p>
     ${ad.image?`<div class="admedia"><img src="${esc(ad.image)}" alt=""></div>`:""}
-    <button class="btn ${ad.kind==="venue"?"":"amber"}" data-ad="${ad.id}">${esc(ad.cta)}</button>
+    ${cta}
     <button class="advlink" data-advertise="1">Advertise on Jammy</button>`;
-  logImpression(ad.id);
+  if(AD_IO&&!AD_SEEN.has(ad.id))AD_IO.observe(d);
   return d;
 }
 const FEED_PAGE=12;
@@ -7558,11 +7677,12 @@ function renderFeed(){
       `<h3>${esc(EMPTY_FEED[feedTab]||"Nothing here yet")}</h3><p>Be the first — tap the + button.</p>`));
     renderStories();return;
   }
-  let adi=0;
-  posts.slice(0,feedShown).forEach((p,i)=>{
+  const shown=posts.slice(0,feedShown);
+  const plan=feedTab==="all"?adPlan(shown.length,liveAds()):new Map();
+  shown.forEach((p,i)=>{
     f.appendChild(postEl(p));
-    const pool=liveAds();
-    if((i+1)%3===0&&pool[adi])f.appendChild(adEl(pool[adi++]));
+    const ad=plan.get(i);
+    if(ad)f.appendChild(adEl(ad));
   });
   if(posts.length>feedShown){
     const more=el("button","loadmore","Show more posts");
@@ -7630,16 +7750,22 @@ $("#feed").addEventListener("click",e=>{
   if(rn){answerRequest(rn.dataset.reqNo,false);return}
   const adv=e.target.closest("[data-advertise]");
   if(adv){openAdvertise();return}
+  const hide=e.target.closest("[data-adhide]");
+  if(hide){
+    e.preventDefault();
+    S.hiddenAds=S.hiddenAds||{};S.hiddenAds[hide.dataset.adhide]=true;save();
+    renderFeed();
+    toast("Hidden \u2014 you won't see that one again");
+    return;
+  }
   const ad=e.target.closest("[data-ad]");
   if(ad){
+    /*  The link opens by itself (it is an <a>); this only counts the
+        tap. Nothing here waits on the count. */
     const id=ad.dataset.ad;
     S.adStats=S.adStats||{};
     const st=S.adStats[id]||{imp:0,clicks:0};st.clicks++;S.adStats[id]=st;save();
-    /*  S.adRequests is gone; a real placement carries its own url.
-        Looking the id up in a list of locally-approved ads was the
-        last reader of that array. */
-    const ad2=liveAds().find(a=>a.id===id);
-    toast(ad2&&ad2.url?"Opening "+ad2.url:"Click logged — this is how Jammy stays free");
+    if(LIVE)DB.adLog(id,"click");
     return;
   }
   const pm=e.target.closest("[data-media]");
@@ -8266,7 +8392,7 @@ function composerForm(kind,editing,carry){
           {txt:d.txt==="…"?"":d.txt,fields:d.fields,edited:true,pin:PIN?Object.assign({},PIN):null});
         $("#sheet").classList.remove("on");renderFeed();renderYou();
         toast("Post updated");
-        feedCursor=null;feedCursorId=null;feedEnd=false;
+        feedCursor=null;feedCursorId=null;feedScore=null;feedAsOf=null;feedEnd=false;
         loadFeed();
         return;
       }
@@ -8563,7 +8689,7 @@ function refreshFeed(force){
   const now=Date.now();
   if(!force&&now-lastFeedCheck<8000)return;
   lastFeedCheck=now;feedChecking=true;
-  feedCursor=null;feedCursorId=null;feedEnd=false;
+  feedCursor=null;feedCursorId=null;feedScore=null;feedAsOf=null;feedEnd=false;
   Promise.resolve(loadFeed()).finally(()=>{feedChecking=false});
 }
 
@@ -10941,7 +11067,7 @@ function clearThisDevice(quiet){
   LIVEPOSTS=[];LIVEBANDS=[];OTHERBANDS=[];BANDREQS=[];REQUESTS=[];
   /* the next person to sign in here must not see this one's posts */
   MYPOSTS=null;TRACKS_OF.clear();
-  feedCursor=null;feedCursorId=null;feedEnd=false;
+  feedCursor=null;feedCursorId=null;feedScore=null;feedAsOf=null;feedEnd=false;
   save();renderAll();signOut();
   /*  And land on the way back in.
 
@@ -13845,6 +13971,17 @@ const DB = {
 
   /* ---- the feed ---- */
   feedPage(before,n,beforeId){ return JammyAPI.feed.posts(before,n,beforeId); },
+  /*  An API object from before 44_feed_ranked.sql (and the test fakes)
+      has no ranked() or ads. Answer the way the server does when a
+      function is not installed, so the app falls back the same way
+      in both cases. */
+  feedRanked(asOf,score,id,n,miles){
+    if(!JammyAPI.feed||!JammyAPI.feed.ranked)
+      return Promise.resolve({data:null,error:{code:"PGRST202",message:"Could not find the function feed_ranked"}});
+    return JammyAPI.feed.ranked(asOf,score,id,n,miles);
+  },
+  feedAds(n){ return (JammyAPI.ads&&JammyAPI.ads.forFeed)?JammyAPI.ads.forFeed(n):Promise.resolve({data:[],error:null}); },
+  adLog(id,kind){ return (JammyAPI.ads&&JammyAPI.ads.log)?JammyAPI.ads.log(id,kind):Promise.resolve({data:false,error:null}); },
   myPosts(){ return JammyAPI.feed.mine?JammyAPI.feed.mine(60):Promise.resolve({data:[],error:null}); },
   watchPosts(fn){ return JammyAPI.chat.watchPosts(fn); },
   unwatch(ch){ return JammyAPI.chat.unsubscribe(ch); },

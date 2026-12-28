@@ -133,6 +133,10 @@ window.__api = {
           subscribe: () => ({}), unsubscribe: () => {}, watchPosts: () => ({}), markRead: () => ok({}),
           people: () => ok([]) },
   feed: { posts: () => maybe("feed", POP ? feed : []),
+          /*  44_feed_ranked.sql: the same rows, with the score and the
+              fixed "now" the ranked feed adds. Fails the same way the
+              plain feed does, so every failure check covers both. */
+          ranked: () => maybe("feed", POP ? feed.map((r, i) => Object.assign({ score: 2e9 - i * 1000, as_of: "2027-01-10T18:00:00Z" }, r)) : []),
           mine: () => ok([]), setPin: () => ok(null),
           comments: () => ok([]), comment: () => ok({}), deleteComment: () => ok({}),
           subscribeComments: () => ({}), unsubscribe: () => {},
@@ -198,7 +202,8 @@ window.__api = {
       file exists to look at. */
   ads: { amStaff: () => ok(false), queue: () => ok([]), waiting: () => ok(0),
          markPaid: () => ok(null), unmarkPaid: () => ok(null),
-         approve: () => ok(null), decline: () => ok(null), end: () => ok(null) },
+         approve: () => ok(null), decline: () => ok(null), end: () => ok(null),
+         forFeed: () => ok([]), log: () => ok(true) },
   map: { nearby: () => ok([]), search: () => ok([]), reverse: () => ok({ name: "", place: "" }) },
   radio: { chart: () => ok(POP ? chart : []), logPlay: () => ok(null),
            upload: (b,m) => { log("uploadTrack"); return maybe("uploadTrack", { id:"t9" }); },
