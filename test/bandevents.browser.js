@@ -240,6 +240,21 @@ const inDays = (d, h) => { const t = new Date(); t.setDate(t.getDate() + d); t.s
   ok(/localhost|Location to Allow|Location Services/.test(blocked.warn), "(for this browser)", blocked.warn);
   ok(blocked.loc === "Boston" && blocked.open, "and leaves your location alone instead of quietly resetting it", JSON.stringify(blocked));
 
+  /*  The site allowed, but the Mac (or phone) itself saying no:
+      a different fix, in a different place. */
+  console.log("\n7b. THE SITE IS ALLOWED BUT THE MAC SAYS NO");
+  await p.evaluate(() => {
+    navigator.permissions.query = () => Promise.resolve({ state: "granted" });
+    navigator.geolocation.getCurrentPosition = (okf, errf) => setTimeout(() => errf({ code: 1 }), 10);
+  });
+  await p.click("#lp-gps");
+  await p.waitForTimeout(500);
+  const dev = await p.evaluate(() => ((document.querySelector(".locwarn") || {}).innerText || ""));
+  ok(/Location Services/.test(dev) && !/Site settings/.test(dev), "it points at the device's own location setting, not the site's", dev);
+  const chromeTip = await p.evaluate(() => gpsFixText("denied"));
+  ok(/chrome:\/\/settings\/content\/siteDetails\?site=https:\/\//.test(chromeTip) || !/Chrome\//.test(navigator.userAgent),
+     "a blocked site in Chrome gets the exact settings address to paste", chromeTip);
+
   console.log("\n8. WHEN IT WORKS, ON BAINBRIDGE ISLAND");
   await p.evaluate(() => {
     window.__sent.loc = [];

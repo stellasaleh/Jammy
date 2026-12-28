@@ -1793,7 +1793,7 @@ div.ptype+.fieldrow{margin-top:10px}
 .locwarn{display:flex;flex-direction:column;gap:4px;margin:10px 0 12px;padding:12px 14px;border-radius:14px;
   background:color-mix(in srgb,var(--mag) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--mag) 35%,transparent)}
 .locwarn b{font-size:13.5px}
-.locwarn span{font-size:13px;line-height:1.5;color:var(--text)}
+.locwarn span{font-size:13px;line-height:1.5;color:var(--text);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .delconfirm{border-radius:16px;background:var(--surface);padding:14px}
 .delconfirm p{margin:0 0 12px;font-size:14px;line-height:1.45}
 .delacts{display:flex;gap:10px}.delacts .btn{flex:1;margin:0}
@@ -2542,17 +2542,21 @@ function gpsOnce(opts){
     if(!navigator.geolocation)return res({err:"unsupported"});
     let settled=false, timer=null;
     const done=v=>{if(!settled){settled=true;clearTimeout(timer);res(v)}};
+    /*  A refusal with the site itself allowed is the phone or the
+        Mac saying no (Location Services off for the browser), which
+        is fixed somewhere else entirely, so it gets its own answer. */
+    let siteState="";
     const go=(waitForPrompt)=>{
       timer=setTimeout(()=>done({err:"timeout"}),(waitForPrompt?45000:LOC_TIMEOUT)+500);
       navigator.geolocation.getCurrentPosition(
         pos=>done({lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy}),
-        e=>done({err:e&&e.code===1?"denied":e&&e.code===3?"timeout":"unavailable"}),
+        e=>done({err:e&&e.code===1?(siteState==="granted"?"device":"denied"):e&&e.code===3?"timeout":"unavailable"}),
         {enableHighAccuracy:!!opts.precise,timeout:waitForPrompt?40000:LOC_TIMEOUT,
          maximumAge:opts.fresh?0:10*60*1000});
     };
     if(navigator.permissions&&navigator.permissions.query){
       navigator.permissions.query({name:"geolocation"})
-        .then(st=>{if(st.state==="denied")done({err:"denied"});else go(st.state==="prompt")})
+        .then(st=>{siteState=st.state;if(st.state==="denied")done({err:"denied"});else go(st.state==="prompt")})
         .catch(()=>go(true));
     }else go(true);
   });
@@ -2661,8 +2665,14 @@ function gpsFixText(err){
   if(err==="denied"){
     if(ios)return "Location is turned off for websites. On your iPhone: Settings \u2192 Privacy & Security \u2192 Location Services \u2192 Safari Websites \u2192 While Using the App. Then try again.";
     if(android)return "Location is blocked for Jammy. Tap the icon to the left of the address, then Permissions \u2192 Location \u2192 Allow. Then try again.";
-    if(chrome)return "Chrome is blocking location for "+location.hostname+". Click the icon just left of the address bar, choose Site settings, set Location to Allow, then come back and try again.";
+    if(chrome)return "Chrome is blocking location for "+location.hostname+". Click the icon just left of the address bar and turn Location on (or Site settings \u2192 Location \u2192 Allow). Or paste chrome://settings/content/siteDetails?site=https://"+location.hostname+" into the address bar. Then reload Jammy and try again.";
     return "Your browser is blocking location for Jammy. Allow it in the browser's settings for this site, then try again.";
+  }
+  if(err==="device"){
+    if(ios)return "Your iPhone is keeping location from the browser. Settings \u2192 Privacy & Security \u2192 Location Services: turn it on, and set Safari Websites to While Using the App. Then try again.";
+    if(android)return "Your phone's location is off. Turn on Location in quick settings, then try again.";
+    if(mac)return "Your Mac is keeping location from the browser. System Settings \u2192 Privacy & Security \u2192 Location Services: turn it on and tick "+(chrome?"Google Chrome":"your browser")+". Then try again.";
+    return "Your device is keeping location from the browser. Turn Location Services on for it, then try again.";
   }
   if(err==="unavailable"){
     if(mac)return "Your Mac couldn't tell the browser where you are. Check System Settings \u2192 Privacy & Security \u2192 Location Services is on, with your browser ticked. Then try again.";
@@ -3039,7 +3049,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28c";
+const BUILD="2026-12-28d";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
