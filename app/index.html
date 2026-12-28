@@ -1273,6 +1273,24 @@ button.bavbig,button.avbig{cursor:pointer}
 .avstack>svg,.avstack>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 /* a round logo enlarged until its circle covers a rounded-square tile */
 .avstack>img.logofill{transform:scale(1.2)}
+/*  A BAND IS A CIRCLE IN A RING.
+
+    Bands used to be rounded squares and people circles. Now every
+    band picture - in a post, on its page, in your bands, in chats,
+    in search - is a circle inside a ring of Jammy magenta, with a
+    thin gap between. People stay plain circles, so a band and a
+    person never look alike. The gap is see-through, so the ring
+    sits cleanly on whatever is behind it: card, sheet or page.
+
+    Outer size is unchanged (the ring is drawn inside the box), so no
+    layout moves. */
+.bring{border-radius:50%!important;background:transparent!important;
+  border:2px solid var(--mag);padding:2px;position:relative}
+.bring>.avstack,.bring>svg{border-radius:50%;overflow:hidden;display:block;width:100%;height:100%}
+.bring>.ph{border-radius:50%;width:100%;height:100%}
+.bring.bavbig{border:3px solid var(--mag);padding:3px;background:var(--bg)!important}
+.bring.ybart{border-width:2.5px;padding:3px}
+.aschip .asav.bring{border-width:1.5px;padding:1.5px}
 /* "You are running an old copy" — the one message that must be
    readable over anything else on the screen. */
 .updbar{position:fixed;left:0;right:0;z-index:120;display:flex;align-items:center;gap:10px;
@@ -2902,7 +2920,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27m";
+const BUILD="2026-12-27n";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -7291,7 +7309,7 @@ function postEl(post){
   const bn=post.band&&post.band.id?post.band:null;
   const head=bn
     ?`<button class="pwho" data-band="${esc(bn.id)}" aria-label="See ${esc(bn.name||"the band")}">
-        <div class="av" style="width:42px;height:42px">${bandAvatarHTML(bn)}</div>
+        <div class="av bring" style="width:42px;height:42px">${bandAvatarHTML(bn)}</div>
         <div class="pn"><b>${esc(bn.name||"Band")}</b>
           <span>${esc(who.name||"Someone")}${who.city?" · "+esc(who.city):""} · <time datetime="${esc(post.at||"")}">${relTime(post.at)}</time>${post.edited?" · edited":""}</span></div>
       </button>`
@@ -8005,7 +8023,7 @@ function composerForm(kind,editing,carry){
       <div class="asrow">
         <button type="button" class="aschip on" data-as="">${meAvatar(22)}<span>${esc(S.me.name||"You")}</span></button>
         ${bands.map(b=>`<button type="button" class="aschip" data-as="${esc(b.id)}">
-          <span class="asav">${bandAvatarHTML(b)}</span><span>${esc(b.name)}</span></button>`).join("")}
+          <span class="asav bring">${bandAvatarHTML(b)}</span><span>${esc(b.name)}</span></button>`).join("")}
       </div></div>`;
     box.querySelectorAll("[data-as]").forEach(btn=>btn.onclick=()=>{
       postAs=btn.dataset.as||null;
@@ -9786,7 +9804,7 @@ function renderChats(){
             my_bands() always covers it, and that is one call rather
             than another migration. */
         const bb=BANDBY[r.band_id]||{id:r.band_id,name:r.band_name};
-        row.innerHTML=`<div class="av" style="width:52px;height:52px">${bandAvatarHTML(bb)}</div>
+        row.innerHTML=`<div class="av bring" style="width:52px;height:52px">${bandAvatarHTML(bb)}</div>
           <div class="t"><b>${esc(r.band_name)}</b><span>${esc(r.last_body||"No messages yet")}</span></div>
           <div class="r">${r.unread?'<span class="u">'+r.unread+'</span>':""}</div>`;
         row.onclick=()=>openChat(r.band_id,true);
@@ -9800,10 +9818,7 @@ function renderChats(){
     S.threads[b.id]=th;
     const last=th[th.length-1]||{f:"sys",t:"No messages yet"};
     const row=el("button","crow");
-    row.innerHTML=`<div class="stack">${(b.members||[]).slice(0,2).map(m=>{
-        const mp=m&&m.id?A(m.id):null;
-        return `<div class="av">${mp?avatarOf(mp):`<span class="ph">${esc(initials((m&&m.name)||b.name))}</span>`}</div>`;
-      }).join("")}</div>
+    row.innerHTML=`<div class="av bring" style="width:52px;height:52px">${bandAvatarHTML(b)}</div>
       <div class="t"><b>${esc(b.name)}</b><span>${esc(
         (last.f==="me"?"You: ":(A(last.f)?A(last.f).name.split(" ")[0]+": ":""))+
         (last.kind==="audio"?(last.video?"Video":"Jam clip")+" · "+mmss(last.dur):(last.t||"")))}</span></div>
@@ -9871,6 +9886,7 @@ function openChat(id,band){
       const known=BANDBY[id]||{};
       const bname=(r&&r.band_name)||known.name||"";
       $("#ch-av").innerHTML=bandAvatarHTML(Object.assign({id:id,name:bname||"?"},known));
+      $("#ch-av").classList.add("bring");
       $("#ch-name").textContent=bname||"This band";
       $("#ch-sub").textContent="Band chat";
       chatHeadLink("band",id,"See "+(bname||"the band")+"'s page");
@@ -9887,13 +9903,15 @@ function openChat(id,band){
      placeholder rather than throwing and leaving the tap dead. */
   if(band){
     const b=Bnd(id);
-    $("#ch-av").innerHTML=b?avatarOf(A(b.members[0])):`<span class="ph">${esc(initials("Band"))}</span>`;
+    $("#ch-av").innerHTML=b?bandAvatarHTML(b):`<span class="ph">${esc(initials("Band"))}</span>`;
+    $("#ch-av").classList.toggle("bring",!!b);
     $("#ch-name").textContent=b?b.name:"Band";
     $("#ch-sub").textContent=b?b.about:"Band chat";
     chatHeadLink(b?"band":"",id,"See "+(b?b.name:"the band")+"'s page");
   }else{
     const p=A(id);
     $("#ch-av").innerHTML=p?avatarOf(p):`<span class="ph">${esc(initials("?"))}</span>`;
+    $("#ch-av").classList.remove("bring");
     $("#ch-name").textContent=p?p.name:"Someone";
     $("#ch-sub").textContent=p?(p.role+" · "+p.city):"This person is no longer on Jammy";
     /*  The face at the top of a conversation opens their profile.
@@ -10342,7 +10360,7 @@ async function loadMyInvites(){
     const card=el("div","card");
     card.style.cssText="padding:14px;margin-bottom:10px";
     card.innerHTML=`<div style="display:flex;gap:11px;align-items:center;margin-bottom:10px">
-        <div class="av" style="width:46px;height:46px;flex:none">${bandAvatarHTML({id:iv.band_id,name:iv.band_name,avatar_path:iv.band_avatar})}</div>
+        <div class="av bring" style="width:46px;height:46px;flex:none">${bandAvatarHTML({id:iv.band_id,name:iv.band_name,avatar_path:iv.band_avatar})}</div>
         <div style="min-width:0">
           <b style="display:block">${esc(iv.band_name)}</b>
           <span class="dimtext" style="font-size:13px">${esc([iv.inviter_name?iv.inviter_name+" invited you":"You were invited",iv.band_city].filter(Boolean).join(" · "))}</span>
@@ -10684,7 +10702,7 @@ function renderYou(){
     bs.innerHTML=`${ne?`<div class="younext"><span class="ey">Next up</span><b>${esc(ne.b.name)}</b> ${EV_LABEL[ne.e.type].toLowerCase()} ${esc(dayPhrase(ne.e.at).toLowerCase())} at ${clock(ne.e.at)}</div>`:""}
       <div class="ybtiles">
         ${mine.map(b=>`<button data-bid="${b.id}" class="ybtile">
-          <div class="ybart">${bandArt(b)}</div>
+          <div class="ybart bring">${bandArt(b)}</div>
           <span>${esc(b.name)}</span></button>`).join("")}
       </div>`;
     const go2=e=>{
@@ -12490,7 +12508,7 @@ function openBandList(){
     arr.forEach(b=>{
       const ne=nextEvent(b);
       const row=el("button","brow");
-      row.innerHTML=`<div class="bart">${bandArt(b)}</div>
+      row.innerHTML=`<div class="bart bring">${bandArt(b)}</div>
         <div class="t"><b>${esc(b.name)}</b>
           <span>${esc(b.myRole||"Member")} · ${bandMembers(b).length+1} ${plural(bandMembers(b).length+1,"member")} · ${esc(b.city||"")}</span>
           <span class="up">${ne?EV_LABEL[ne.type]+" "+dayPhrase(ne.at).toLowerCase()+" at "+clock(ne.at):"Nothing scheduled"}</span></div>
@@ -12554,8 +12572,8 @@ function openBand(id){
       Not a button, then, unless it does something. */
   const canEdit=isBandMember(b);
   const avwrap=el("div","bavwrap",canEdit
-    ? `<span class="avpick"><button class="av bavbig" id="bv-av" aria-label="Change the band's picture">${bandAvatarHTML(b)}</button><span class="avbadge">${ICON_CAM}</span></span>`
-    : `<div class="av bavbig" role="img" aria-label="${esc(b.name||"Band")}">${bandAvatarHTML(b)}</div>`);
+    ? `<span class="avpick"><button class="av bavbig bring" id="bv-av" aria-label="Change the band's picture">${bandAvatarHTML(b)}</button><span class="avbadge">${ICON_CAM}</span></span>`
+    : `<div class="av bavbig bring" role="img" aria-label="${esc(b.name||"Band")}">${bandAvatarHTML(b)}</div>`);
   h.appendChild(avwrap);
   if(canEdit)avwrap.querySelector("#bv-av").onclick=()=>pickBandPhoto(b);
 
@@ -13551,7 +13569,7 @@ function openSearch(){
         host.appendChild(el("div","sechead",`<h2>Bands</h2><span class="more">${bands.length}</span>`));
         bands.forEach(b=>{
           const row=el("button","rrow");
-          row.innerHTML=`<div class="av" style="border-radius:13px">${bandArt(b)}</div>
+          row.innerHTML=`<div class="av bring">${bandArt(b)}</div>
             <div class="t"><b>${esc(b.name)}</b><span>${(b.genres||[]).join(" · ")} · ${esc(b.city||"")}</span></div>
             <div class="d">${isBandMember(b)?"<b>Yours</b>":"<b>View</b>"}</div>`;
           row.onclick=()=>{$("#sheet").classList.remove("on");openBand(b.id)};
