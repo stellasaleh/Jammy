@@ -819,16 +819,6 @@ button.bavbig,button.avbig{cursor:pointer}
 .pinrow .pt{flex:1;min-width:0;font-size:13.5px;font-weight:600;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pinrow .pd{flex:none;font-size:12px;font-weight:700;color:var(--mag-ink)}
-/*  The composer's pin button, once something is in it. */
-/*  The map fills what is left between the bars and the tab bar.
-    A fixed height would leave a gap on a tall phone and overflow a
-    short one. */
-.jammap{flex:1;min-height:320px;position:relative;z-index:0}
-.jammap .leaflet-container{width:100%;height:100%;background:var(--surface2)}
-.mapnote{position:absolute;left:12px;right:12px;bottom:26px;z-index:500;
-  background:var(--surface);border:1px solid var(--line);border-radius:11px;
-  padding:9px 12px;font-size:12.5px;color:var(--dim);text-align:center;
-  box-shadow:0 4px 16px rgba(0,0,0,.18);pointer-events:none}
 /*  A video in a message. Capped in height so one clip cannot take
     over the thread, and the width of a bubble rather than the
     screen. */
@@ -1775,20 +1765,9 @@ div.ptype+.fieldrow{margin-top:10px}
 .pst svg circle{fill:var(--surface);stroke:none}
 .pst b{display:block;font-size:14.5px;font-weight:650}
 .pst span{display:block;font-size:12px;color:var(--dim);margin-top:2px}
-.placemap{height:130px;background:var(--surface2);position:relative;z-index:0}
-.placemap.big{height:240px;border-radius:18px;overflow:hidden}
 .placeacts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:6px 12px 8px}
 .placeacts .quiet{margin:0;padding:10px 2px}
 .placeacts .btn{margin:0}
-.placedrop{position:relative}
-.dropcross{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);pointer-events:none;z-index:500}
-.dropcross svg{width:38px;height:38px;fill:var(--mag);stroke:#fff;stroke-width:1.4;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
-.dropcross svg circle{fill:#fff;stroke:none}
-/* Jammy's own pin on every map */
-.jampin{background:none;border:0}
-.jampin svg{width:34px;height:34px;fill:var(--mag);stroke:#fff;stroke-width:1.4;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-.jampin svg circle{fill:#fff;stroke:none}
-.jampin.gig svg{fill:#F58220}
 
 /* Discover's empty deck: your connections, a tap from their profiles */
 .matelist{display:flex;flex-direction:column;margin:16px -24px 0;width:calc(100% + 48px);border-radius:18px;background:var(--surface);overflow:hidden;text-align:left}
@@ -1804,6 +1783,18 @@ div.ptype+.fieldrow{margin-top:10px}
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 
 .empty .matelist{max-width:none}
+
+/* a gig row is a link to directions */
+a.evrow{text-decoration:none;color:inherit}
+.evrow.hasdir{padding:0;align-items:stretch;gap:0}
+.gigmain{flex:1;min-width:0;display:flex;gap:12px;align-items:flex-start;padding:14px 12px 14px 18px;text-decoration:none;color:inherit}
+.gigwho{flex:none;width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border:0;border-left:1px solid var(--line);background:none;color:var(--dim);cursor:pointer;padding:0;font:inherit}
+.gigwho svg{width:20px;height:20px}
+.gigwho i{font-style:normal;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase}
+.gigdir{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--mag-ink);align-self:center}
+.gigdir svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+.gigdir i{font-style:normal;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase}
 
 </style>
 </head>
@@ -1836,10 +1827,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
             Discover stacked People/Gigs, then the filter and
             Deck/Rings, then (for gigs) List/Map - three bars before a
             single musician. Now: what you are looking at on the left,
-            how you are looking at it on the right, as icons. The
-            gigs mode gets a map, because "where is it" is the question
-            a gig listing raises; Leaflet loads only when somebody
-            opens it. -->
+            how you are looking at it on the right, as icons. Gigs are
+            a list, each a tap from directions in Google Maps. -->
       <div class="fbar dbar" id="mode-bar">
         <div class="vswitch" id="mode-seg">
           <button id="m-people" class="on">People</button>
@@ -1852,15 +1841,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
             <button id="v-radar" aria-label="Rings" title="Rings"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2"/></svg></button>
           </div>
         </div>
-        <div class="dtools" id="gigs-bar" style="display:none">
-          <div class="vswitch icons">
-            <button id="g-list" class="on" aria-label="List" title="List"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
-            <button id="g-map" aria-label="Map" title="Map"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></button>
-          </div>
-        </div>
       </div>
       <div class="scroll" id="gigs" style="display:none"></div>
-      <div class="jammap" id="jammap" style="display:none"></div>
       <div class="deck" id="deck"></div>
       <div class="radar" id="radar"></div>
       <div class="dacts">
@@ -2847,7 +2829,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27h";
+const BUILD="2026-12-27i";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3755,8 +3737,11 @@ async function loadFeed(more){
 
       - directions open the maps app the person already uses,
         already signed in, through a plain link
-      - the map is OpenStreetMap tiles through Leaflet
       - finding an address is Nominatim, OpenStreetMap's geocoder
+      - (there was a map too - Leaflet, then OpenFreeMap - until
+        27 December, when a plain list won: Stella, "maybe we can
+        just list the locations and when you click on them it opens
+        up google maps navigation to that place")
 
     No key to leak, no billing account, no line item on a
     thousand-dollar budget.
@@ -3785,64 +3770,29 @@ function samePin(a,b){
   if(!a||!b)return false;
   return Math.abs(a.lat-b.lat)<1e-6&&Math.abs(a.lng-b.lng)<1e-6&&(a.place||"")===(b.place||"");
 }
-/*  A small map that only shows a pin. Leaflet is loaded the first time
-    it is needed (loadLeaflet), and a static view needs no handlers. */
-/*  Every small map still alive. A vector map holds a WebGL context,
-    and a browser keeps only so many (about sixteen) - so each time a
-    new one is made, the ones whose box has left the screen are taken
-    down properly first. */
-const PREVIEW_MAPS=[];
-function prunePreviewMaps(){
-  for(let i=PREVIEW_MAPS.length-1;i>=0;i--){
-    const m=PREVIEW_MAPS[i];
-    if(!document.body.contains(m.getContainer())){ try{m.remove()}catch(e){} PREVIEW_MAPS.splice(i,1) }
-  }
-}
-async function pinPreview(host,pin,opts){
-  opts=opts||{};
-  let L; try{ L=await loadLeaflet() }catch(e){ host.innerHTML=""; return null }
-  if(!document.body.contains(host))return null;
-  prunePreviewMaps();
-  host.innerHTML="";
-  const m=L.map(host,{zoomControl:!!opts.interactive,attributionControl:true,
-    dragging:!!opts.interactive,scrollWheelZoom:!!opts.interactive,doubleClickZoom:!!opts.interactive,
-    touchZoom:!!opts.interactive,boxZoom:false,keyboard:!!opts.interactive})
-    .setView([pin.lat,pin.lng],opts.zoom||16);
-  mapBase(L).addTo(m);
-  if(!opts.noMarker)L.marker([pin.lat,pin.lng],{icon:jamIcon(L)}).addTo(m);
-  PREVIEW_MAPS.push(m);
-  /*  Measured once it has its size - unless the box was replaced in
-      the meantime, when Leaflet would trip over the missing pane. */
-  setTimeout(()=>{ if(document.body.contains(m.getContainer()))try{m.invalidateSize()}catch(e){} },60);
-  return m;
-}
-/*  Jammy's own pin instead of Leaflet's blue one. */
-function jamIcon(L,kind){
-  return L.divIcon({className:"jampin"+(kind?" "+kind:""),html:ICON_PIN,iconSize:[34,34],iconAnchor:[17,32],popupAnchor:[0,-28]});
-}
+/*  NO MAP IN HERE ANY MORE.  (Stella, 27 Dec: "maybe instead of
+    having the moving map thing, maybe we can just list the locations
+    and when you click on them it opens up google maps navigation to
+    that place?")
 
+    Picking the venue from the list of matches still matters: it is
+    what gives directions the exact spot. "The Lilypad" as words can
+    send Google Maps to the wrong Lilypad; a point cannot. What went
+    is the little map under it and dropping a pin by hand. */
 function placeBox(kind,repaint){
   const key=PLACE_FIELD[kind];
   const input=$("#cf-"+key), panel=$("#cp-place"), findBtn=$("#cp-find");
   if(!input||!panel)return null;
-  let mode="idle", hits=[], dropMap=null, shownMap=null, busy=false, lastQ="";
+  let mode="idle", hits=[], busy=false, lastQ="";
   const near=()=>{const l=myLoc();return (l&&typeof l.lat==="number")?{lat:l.lat,lng:l.lng}:null};
 
   function paint(){
-    /* the maps drawn last time go before their boxes do */
-    if(dropMap){ try{dropMap.remove()}catch(e){} dropMap=null }
-    if(shownMap){ try{shownMap.remove()}catch(e){} shownMap=null }
-    if(mode==="drop")return paintDrop();
     if(PIN){
       panel.innerHTML=`<div class="placeset">
-          <div class="pst">${ICON_PIN}<div><b>${esc(PIN.place||"Dropped pin")}</b><span>On the map \u00B7 anyone who sees the post can get directions</span></div></div>
-          <div class="placemap" id="cp-placemap"></div>
+          <div class="pst">${ICON_PIN}<div><b>${esc(PIN.place||"Your location")}</b><span>Anyone who sees the post can tap this for directions</span></div></div>
           <div class="placeacts"><button type="button" class="quiet" id="cp-pchange">Change</button>
-            <button type="button" class="quiet" id="cp-pdrop">Move the pin</button>
-            <button type="button" class="quiet danger" id="cp-poff">Take it off the map</button></div></div>`;
-      pinPreview($("#cp-placemap"),PIN).then(m=>{ shownMap=m });
+            <button type="button" class="quiet danger" id="cp-poff">Remove</button></div></div>`;
       $("#cp-pchange").onclick=()=>{ mode="idle"; hits=[]; PIN=null; paint(); repaint(); input.focus() };
-      $("#cp-pdrop").onclick=()=>{ mode="drop"; paint() };
       $("#cp-poff").onclick=()=>{ PIN=null; mode="idle"; paint(); repaint() };
       return;
     }
@@ -3851,8 +3801,8 @@ function placeBox(kind,repaint){
       panel.innerHTML=hits.length
         ?`<div class="placehits">${hits.map((h,i)=>`<button type="button" class="placehit" data-i="${i}">${ICON_PIN}
             <span><b>${esc(h.name||h.place)}</b><span>${esc(String(h.full||"").split(",").slice(1,4).join(",").trim())}</span></span></button>`).join("")}</div>
-          <p class="placenote">Not there? <button type="button" class="linkish" id="cp-pdrop">Drop a pin on the map</button></p>`
-        :`<p class="placenote">Nothing found for \u201C${esc(lastQ)}\u201D. Try adding the town \u2014 or <button type="button" class="linkish" id="cp-pdrop">drop a pin on the map</button>.</p>`;
+          <p class="placenote">Not there? Add the town to what you typed and press Find again.</p>`
+        :`<p class="placenote">Nothing found for \u201C${esc(lastQ)}\u201D. Try adding the town \u2014 or <button type="button" class="linkish" id="cp-phere">use where you are</button>.</p>`;
       panel.querySelectorAll(".placehit").forEach(b=>b.onclick=()=>{
         const h=hits[+b.dataset.i]; if(!h)return;
         PIN={lat:h.lat,lng:h.lng,place:h.place||h.name};
@@ -3860,37 +3810,12 @@ function placeBox(kind,repaint){
         if(h.name)input.value=h.name;
         mode="idle"; hits=[]; paint(); repaint();
       });
-      const dp=$("#cp-pdrop"); if(dp)dp.onclick=()=>{ mode="drop"; paint() };
+      const hb=$("#cp-phere"); if(hb)hb.onclick=useHere;
       return;
     }
-    panel.innerHTML=`<p class="placenote">Type the ${kind==="space"?"place":"venue"}, then <b>Find</b> puts it on the map.
-      <span class="placeor"><button type="button" class="linkish" id="cp-phere">Use where I am</button> \u00B7
-      <button type="button" class="linkish" id="cp-pdrop">Drop a pin</button></span></p>`;
-    $("#cp-pdrop").onclick=()=>{ mode="drop"; paint() };
+    panel.innerHTML=`<p class="placenote">Type the ${kind==="space"?"place":"venue"}, then <b>Find</b>, so people can get directions.
+      <span class="placeor"><button type="button" class="linkish" id="cp-phere">Use where I am</button></span></p>`;
     $("#cp-phere").onclick=useHere;
-  }
-
-  /*  Drop a pin: the map moves under a pin fixed in the middle, which
-      is far easier with a thumb than tapping one exact spot. */
-  async function paintDrop(){
-    const start=PIN||near()||{lat:42.3601,lng:-71.0589};
-    panel.innerHTML=`<div class="placedrop"><div class="placemap big" id="cp-dropmap"></div>
-        <div class="dropcross" aria-hidden="true">${ICON_PIN}</div></div>
-      <p class="placenote">Move the map until the pin sits on the spot.</p>
-      <div class="placeacts"><button type="button" class="btn" id="cp-dropok">Put the pin here</button>
-        <button type="button" class="quiet" id="cp-dropno">Cancel</button></div>`;
-    $("#cp-dropno").onclick=()=>{ mode="idle"; paint() };
-    dropMap=await pinPreview($("#cp-dropmap"),start,{interactive:true,noMarker:true,zoom:PIN?17:14});
-    $("#cp-dropok").onclick=async()=>{
-      if(!dropMap)return;
-      const c=dropMap.getCenter();
-      const typed=input.value.trim();
-      const okb=$("#cp-dropok"); okb.disabled=true; okb.textContent="Putting it there\u2026";
-      let place=typed;
-      if(!place){ const r=await DB.placeAt(c.lat,c.lng); place=(r&&r.data&&r.data.place)||"" }
-      PIN={lat:c.lat,lng:c.lng,place:place||"Dropped pin"};
-      mode="idle"; paint(); repaint();
-    };
   }
 
   function useHere(){
@@ -3900,7 +3825,7 @@ function placeBox(kind,repaint){
       const lat=pos.coords.latitude,lng=pos.coords.longitude;
       let place=input.value.trim();
       if(!place){ const r=await DB.placeAt(lat,lng); place=(r&&r.data&&r.data.place)||S.me.city||"" }
-      PIN={lat,lng,place:place||"Dropped pin"};
+      PIN={lat,lng,place:place||"Your location"};
       mode="idle"; paint(); repaint();
     },err=>{
       if(b){b.disabled=false;b.textContent="Use where I am"}
@@ -3934,156 +3859,12 @@ function placeBox(kind,repaint){
     on Android, Google Maps; on a laptop it opens the website. No
     API, no key, and it works while Jammy is closed. */
 function directionsUrl(lat,lng,place){
-  const q=encodeURIComponent(place||(lat+","+lng));
-  return "https://www.google.com/maps/dir/?api=1&destination="+
-         encodeURIComponent(lat+","+lng)+"&destination_place_id=&dir_action=navigate#"+q;
-}
-
-/*  THE MAP.
-
-    Leaflet and the OpenStreetMap tiles are fetched the first time
-    somebody opens it and never again. Loading a mapping library on
-    every start, for a screen most people will not open, is a cost
-    paid by everyone for the benefit of a few — and on a phone on
-    mobile data it is the difference between an app that opens and
-    one that hangs for a second first. */
-let MAPLIB=null, JMAP=null, JMAP_LAYER=null;
-
-function loadLeaflet(){
-  if(MAPLIB)return MAPLIB;
-  MAPLIB=new Promise((res,rej)=>{
-    if(window.L)return res(window.L);
-    /*  Served from Jammy's own site, not a CDN — the same choice
-        already made for supabase.js.
-
-        A CDN is one more thing that can be blocked, slow or down
-        for somebody, and when it is, the feature simply does not
-        exist for them with no way to find out why. It also tells a
-        third party which of Stella's users opened the map. The
-        file is 150 KB and it is fetched once, the first time
-        anybody taps Map, and never again. */
-    const css=document.createElement("link");
-    css.rel="stylesheet";css.href="leaflet.css";
-    document.head.appendChild(css);
-    const js=document.createElement("script");
-    js.src="leaflet.js";
-    js.onload=()=>res(window.L);
-    js.onerror=()=>rej(new Error("map"));
-    document.head.appendChild(js);
-  }).then(async L=>{
-    /*  The vector map that draws the streets (see mapBase). Optional:
-        if it cannot load or this phone cannot draw it, the map falls
-        back to plain OpenStreetMap pictures and still works. */
-    if(!L.maplibreGL&&canDrawVectorMaps()){
-      try{
-        const add=(tag,attrs)=>new Promise((ok,no)=>{
-          const e=document.createElement(tag); Object.assign(e,attrs);
-          e.onload=ok; e.onerror=()=>no(new Error("vector map")); document.head.appendChild(e) });
-        await add("link",{rel:"stylesheet",href:"maplibre-gl.css"});
-        if(!window.maplibregl)await add("script",{src:"maplibre-gl.js"});
-        await add("script",{src:"leaflet-maplibre-gl.js"});
-      }catch(e){ /* the plain map it is */ }
-    }
-    return L;
-  }).catch(e=>{MAPLIB=null;throw e});
-  return MAPLIB;
-}
-
-/*  WHAT THE MAP LOOKS LIKE.
-
-    Stella, 27 Dec: "Can we use a google maps api to get a better map
-    in its place there? is that scalable?"
-
-    The streets used to come from tile.openstreetmap.org - the busy,
-    colourful OpenStreetMap picture - and that server's own rules
-    forbid heavy use by an app people install without permission
-    first: it is volunteer-run and blocks apps that lean on it. Fine
-    for twelve testers, a wall at launch.
-
-    Now they come from OpenFreeMap: the same OpenStreetMap data, drawn
-    in the "Liberty" style - buildings, parks, transit stops, clear
-    street names, much like Google's - with no key, no account, no
-    card and no limit on map views. MapLibre draws it (vendored, like
-    Leaflet), underneath the Leaflet map, so pins, popups and dropping
-    a pin are exactly as they were.
-
-    A phone that cannot draw vector maps (no WebGL) gets the old
-    picture tiles instead, so nobody gets a blank box. */
-const MAP_STYLE="https://tiles.openfreemap.org/styles/liberty";
-const MAP_CREDIT='<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> '+
-  '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">&copy; OpenMapTiles</a> '+
-  'Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
-let VECTOR_OK=null;
-function canDrawVectorMaps(){
-  if(VECTOR_OK!==null)return VECTOR_OK;
-  try{ const c=document.createElement("canvas");
-       VECTOR_OK=!!(c.getContext("webgl2")||c.getContext("webgl")) }catch(e){ VECTOR_OK=false }
-  return VECTOR_OK;
-}
-function mapBase(L){
-  if(L.maplibreGL&&window.maplibregl&&canDrawVectorMaps()){
-    try{ return L.maplibreGL({style:MAP_STYLE,attribution:MAP_CREDIT}) }catch(e){}
-  }
-  return L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,
-    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
-}
-
-async function openJamMap(){
-  const host=$("#jammap");
-  if(!host)return;
-  const me=myLoc();
-  let L;
-  try{
-    if(!JMAP)host.innerHTML=`<div class="empty"><h3>Opening the map…</h3></div>`;
-    L=await loadLeaflet();
-  }catch(e){
-    /*  Offline, or the CDN is blocked. The list is still there and
-        still works, so say that rather than leaving a grey box. */
-    host.innerHTML=`<div class="empty"><h3>The map didn't load</h3>
-      <p style="font-size:13.5px">Check your connection and try again — the list view works without it.</p></div>`;
-    return;
-  }
-
-  if(!JMAP){
-    host.innerHTML="";
-    JMAP=L.map(host,{zoomControl:true,attributionControl:true})
-      .setView([me.lat,me.lng],12);
-    /*  The credit OpenStreetMap's licence requires rides along in
-        mapBase(), whichever picture is used. */
-    mapBase(L).addTo(JMAP);
-    JMAP_LAYER=L.layerGroup().addTo(JMAP);
-  }
-  /*  The container was display:none until a moment ago, so Leaflet
-      measured it as zero and drew one tile in the corner. */
-  setTimeout(()=>JMAP.invalidateSize(),60);
-
-  const r=await DB.jamsNearby(me.lat,me.lng,50,80);
-  JMAP_LAYER.clearLayers();
-  if(r.error)return toast(authMessage(r.error));
-  const rows=r.data||[];
-
-  L.circleMarker([me.lat,me.lng],{radius:7,weight:2,
-    color:"#E5285C",fillColor:"#E5285C",fillOpacity:1})
-    .addTo(JMAP_LAYER).bindPopup("You");
-
-  const pts=[[me.lat,me.lng]];
-  rows.forEach(j=>{
-    pts.push([j.lat,j.lng]);
-    const who=esc(j.band_name||j.author_name||"Someone");
-    const when=j.fields&&j.fields.when?esc(niceDay(j.fields.when)+(j.fields.time?" \u00B7 "+j.fields.time:"")):"";
-    L.marker([j.lat,j.lng],{icon:jamIcon(L,j.tag==="show"?"gig":"")}).addTo(JMAP_LAYER).bindPopup(
-      `<b>${esc(j.place||"Jam")}</b><br>${who}${when?" · "+when:""}` +
-      `<br>${esc(String(j.body||"").slice(0,90))}` +
-      `<br><a href="${esc(directionsUrl(j.lat,j.lng,j.place))}" target="_blank" rel="noopener noreferrer">Directions</a>`);
-  });
-  if(pts.length>1)JMAP.fitBounds(pts,{padding:[34,34],maxZoom:14});
-
-  const n=rows.length;
-  const note=$("#jammap-note")||el("div","mapnote");
-  note.id="jammap-note";
-  note.textContent=n?`${n} ${n===1?"jam":"jams"} with a location near you`
-                   :"Nothing with a location near you yet — add one when you post a gig";
-  host.appendChild(note);
+  /*  Google's documented directions link. The point is what it
+      navigates to - exact, whatever the place is called. With no
+      point (a band's gig typed as words), the name goes instead.
+      dir_action=navigate starts turn-by-turn on a phone. */
+  const dest=(lat!=null&&lng!=null&&isFinite(lat)&&isFinite(lng))?lat+","+lng:String(place||"");
+  return "https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&dir_action=navigate";
 }
 
 /*  ============================================================
@@ -8641,25 +8422,19 @@ function refreshDiscover(){
     ctx.textContent=gigMode?"Gigs":CTX.disc;
   $("#m-people").classList.toggle("on",!gigMode);
   $("#m-gigs").classList.toggle("on",gigMode);
-  if(!S.gigView)S.gigView="list";
   $("#people-bar").style.display=gigMode?"none":"";
-  $("#gigs-bar").style.display=gigMode?"":"none";
-  const mapOn=gigMode&&S.gigView==="map";
-  $("#gigs").style.display=(gigMode&&!mapOn)?"":"none";
-  $("#jammap").style.display=mapOn?"":"none";
+  /*  Gigs are a list, and nothing else: each one a tap from directions
+      in Google Maps. The map view went on 27 December. */
+  $("#gigs").style.display=gigMode?"":"none";
 
   if(gigMode){
     $("#deck").style.display="none";
     $("#radar").classList.remove("on");
     document.querySelector(".dacts").style.display="none";
-    $("#g-list").classList.toggle("on",!mapOn);
-    $("#g-map").classList.toggle("on",mapOn);
-    if(mapOn){openJamMap();return}
     renderGigs();
     if(LIVE)loadGigs();
     return;
   }
-  $("#jammap").style.display="none";
 
   /*  The chip says the distance in two or three words - there is room
       for no more beside People/Gigs - and carries the whole of who
@@ -8681,24 +8456,6 @@ $("#m-gigs").onclick  =()=>{S.discMode="gigs";  save();refreshDiscover()};
 /* ---------- gigs near you ---------- */
 let LIVEGIGS=null,gigsLoading=false;
 
-/*  An announced gig, opened from the Gigs list: where, when, who, the
-    map, and the way there. */
-function openGigPost(g){
-  const sb=$("#sheetbody");
-  const when=g.at?new Date(g.at).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"})+" \u00B7 "+clock(g.at)
-                 :"Date to be announced";
-  sb.innerHTML=`<div class="grabber"></div>
-    <div class="eyebrow" style="color:var(--amber)">Gig</div>
-    <h2 class="sheeth" style="margin-top:4px">${esc(g.place||"Venue to be announced")}</h2>
-    <p class="dimtext" style="margin:2px 0 12px;font-size:14px">${esc(g.band)} \u00B7 ${esc(when)}${g.price?" \u00B7 "+esc(g.price):""}${g.miles!=null?" \u00B7 "+distLabel(g.miles):""}</p>
-    ${g.body?`<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${esc(g.body)}</p>`:""}
-    ${g.lat!=null?`<div class="placemap big" id="gp-map" style="margin-bottom:12px"></div>`:""}
-    ${g.lat!=null?`<a class="btn" style="width:100%" href="${esc(directionsUrl(g.lat,g.lng,g.place))}" target="_blank" rel="noopener noreferrer">Get directions</a>`:""}
-    <button class="quiet" id="gp-who">${g.bandId?"See the band":"See who posted it"}</button>`;
-  $("#sheet").classList.add("on");
-  if(g.lat!=null)pinPreview($("#gp-map"),{lat:g.lat,lng:g.lng},{zoom:15});
-  $("#gp-who").onclick=()=>{ $("#sheet").classList.remove("on"); g.bandId?openBand(g.bandId):openProfile(g.authorId) };
-}
 /*  A gig post as a row in the Gigs list. Its date is the one the poster
     picked; one with no date counts as "soon" for two weeks after it was
     posted and then drops off, rather than sitting there for ever. */
@@ -8773,7 +8530,7 @@ function renderGigs(err){
   if(!LIVEGIGS.length){
     host.appendChild(el("div","empty",
       `<h3>No gigs coming up</h3>
-       <p>Nothing booked ${miles>0?"within "+miles+" miles":"anywhere"} in the next two months. When someone near you announces a gig and puts it on the map, it lands here.</p>`));
+       <p>Nothing booked ${miles>0?"within "+miles+" miles":"anywhere"} in the next two months. When someone near you announces a gig with its venue, it lands here.</p>`));
     const wider=el("button","btn ghost",miles>0?"Look anywhere":"Try again");
     wider.style.cssText="width:calc(100% - 32px);margin:0 16px";
     wider.onclick=()=>{
@@ -8787,28 +8544,50 @@ function renderGigs(err){
   host.appendChild(el("div","sechead",
     `<h2>Coming up</h2><span class="more">${LIVEGIGS.length} ${LIVEGIGS.length===1?"gig":"gigs"}</span>`));
 
+  /*  Each gig is a link straight to directions in Google Maps -
+      to its exact point when it has one, by name when a band typed
+      the venue as words. A small button at the end of the row opens
+      the band (or whoever posted it), so you can still see who is
+      playing and ask to join. A gig with no venue at all is one big
+      button to the band or the post's author, so no row is a dead end. */
+  const gigRow=(g,whenHTML)=>{
+    const where=[g.place,g.city].filter(Boolean).join(", ");
+    const dest=(g.lat!=null&&g.lng!=null)||where;
+    const who=()=>g.bandId?openBand(g.bandId):openProfile(g.authorId);
+    const inner=`<div class="when">${whenHTML}</div>
+      <div class="what"><b>${esc(g.band)}</b>
+        <span>${esc(g.place||"Venue to be announced")}${g.city&&g.place!==g.city?" \u00B7 "+esc(g.city):""}${g.miles!=null?" \u00B7 "+distLabel(g.miles):""}</span>
+        ${g.price?`<span style="opacity:.75">${esc(g.price)}</span>`:""}</div>`;
+    if(!dest){
+      const row=el("button","evrow statbtn gigrow");
+      row.onclick=who;
+      row.innerHTML=inner+`<span class="evtype gig">${g.mine?"YOURS":"GIG"}</span>`;
+      return row;
+    }
+    const row=el("div","evrow gigrow hasdir");
+    const go=el("a","gigmain statbtn");
+    go.href=directionsUrl(g.lat,g.lng,where);
+    go.target="_blank"; go.rel="noopener noreferrer";
+    go.setAttribute("aria-label","Directions to "+(g.place||"the gig")+" for "+g.band);
+    go.innerHTML=inner+`<span class="gigdir">${ICON_PIN}<i>Directions</i></span>`;
+    const band=el("button","gigwho statbtn");
+    band.type="button";
+    band.setAttribute("aria-label",(g.bandId?"See the band ":"See who posted it, ")+g.band);
+    band.innerHTML=`${ICON_PERSON}<i>${g.bandId?"Band":"Who"}</i>`;
+    band.onclick=who;
+    row.append(go,band);
+    return row;
+  };
   let lastDay="";
   LIVEGIGS.forEach(g=>{
     if(g.undated){
       if(lastDay!=="SOON"){lastDay="SOON";host.appendChild(el("div","bgroup","DATE TO BE ANNOUNCED"))}
-      const row=el("button","evrow statbtn");
-      row.innerHTML=`<div class="when"><b>TBA</b><span>&nbsp;</span></div>
-        <div class="what"><b>${esc(g.band)}</b><span>${esc(g.place||"Venue to be announced")}${g.miles!=null?" \u00B7 "+distLabel(g.miles):""}</span></div>
-        <span class="evtype gig">GIG</span>`;
-      row.onclick=()=>openGigPost(g);
-      host.appendChild(row);
+      host.appendChild(gigRow(g,`<b>TBA</b><span>&nbsp;</span>`));
       return;
     }
     const d=new Date(g.at), day=dayPhrase(g.at);
     if(day!==lastDay){lastDay=day;host.appendChild(el("div","bgroup",day.toUpperCase()))}
-    const row=el("button","evrow statbtn");
-    row.innerHTML=`<div class="when"><b>${DOW[d.getDay()].slice(0,3)} ${d.getDate()}</b><span>${clock(g.at)}</span></div>
-      <div class="what"><b>${esc(g.band)}</b>
-        <span>${esc(g.place||"Venue to be announced")}${g.city?" · "+esc(g.city):""}${g.miles!=null?" · "+distLabel(g.miles):""}</span>
-        ${g.genres.length?`<span style="opacity:.75">${esc(g.genres.join(" · "))}</span>`:""}</div>
-      <span class="evtype gig">${g.mine?"YOURS":"GIG"}</span>`;
-    row.onclick=()=>g.post?openGigPost(g):openBand(g.bandId);
-    host.appendChild(row);
+    host.appendChild(gigRow(g,`<b>${DOW[d.getDay()].slice(0,3)} ${d.getDate()}</b><span>${clock(g.at)}</span>`));
   });
 
   host.appendChild(el("div","privnote",
@@ -9289,8 +9068,6 @@ function openFilters(){
   paintRad();
 }
 $("#f-open").onclick=openFilters;
-$("#g-list").onclick=()=>{S.gigView="list";save();refreshDiscover()};
-$("#g-map").onclick=()=>{S.gigView="map";save();refreshDiscover()};
 $("#v-deck").onclick=()=>{S.filters.view="deck";save();refreshDiscover()};
 $("#v-radar").onclick=()=>{S.filters.view="radar";save();refreshDiscover()};
 

@@ -510,8 +510,8 @@ const PRIME = `try { localStorage.setItem("jammy:v1", JSON.stringify({ onboarded
   }
 
   clear();
-  if (await clickIt("#gigs .evrow", "a gig row can be pressed")) {
-    pass++; console.log("  ✓ a gig row can be pressed");
+  if (await clickIt("#gigs .gigwho", "a gig's Band button can be pressed")) {
+    pass++; console.log("  ✓ a gig's Band button can be pressed");
     await page.waitForTimeout(600);
     ok((await calls()).some((x) => x === "bands.page:band9"), "and it fetches that band");
     ok(await visible("#bandview"), "and opens the band page");

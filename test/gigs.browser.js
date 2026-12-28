@@ -243,7 +243,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
   }
 
   /* ================================================================ */
-  console.log("\n4. A GIG'S VENUE PUTS IT ON THE MAP");
+  console.log("\n4. A GIG GETS ITS VENUE");
   {
     await p.evaluate(() => { PIN = null; composerForm("show", null) });
     await p.waitForTimeout(300);
@@ -292,19 +292,15 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
     ok(await p.evaluate((b) => window.__sent.posts.length === b + 1 && window.__sent.posts.slice(-1)[0].p_lat == null, before),
        "and the second Post goes up without a pin");
 
-    console.log("   dropping a pin by hand");
+    console.log("   no map in the composer");
     await p.evaluate(() => { PIN = null; composerForm("show", null) });
     await p.waitForTimeout(250);
-    await p.click("#cp-pdrop");
-    await p.waitForSelector("#cp-dropmap.leaflet-container", { timeout: 8000 }).catch(() => {});
-    const dm = await p.evaluate(() => ({ map: !!document.querySelector("#cp-dropmap.leaflet-container"), cross: !!document.querySelector(".dropcross") }));
-    ok(dm.map && dm.cross, "Drop a pin opens a map with a pin in the middle", JSON.stringify(dm));
-    await shot("06-drop-pin");
-    await p.click("#cp-dropok");
-    await p.waitForTimeout(1500);
-    const dropped = await p.evaluate(() => ({ pin: PIN, rev: window.__sent.reverse || 0 }));
-    ok(dropped.pin && Math.abs(dropped.pin.lat - 42.37) < 0.01 && dropped.pin.place === "Hampshire St, Cambridge",
-       "Put the pin here pins it, named from the map", JSON.stringify(dropped));
+    const cm = await p.evaluate(() => ({
+      maps: document.querySelectorAll("#sheet .leaflet-container, #sheet .maplibregl-map, #cp-dropmap, .placemap").length,
+      drop: !!document.querySelector("#cp-pdrop"), find: !!document.querySelector("#cp-find"), here: !!document.querySelector("#cp-phere") }));
+    ok(cm.maps === 0 && !cm.drop, "posting a gig shows no map and no Drop a pin", JSON.stringify(cm));
+    ok(cm.find && cm.here, "but Find and Use where I am are still there", JSON.stringify(cm));
+    await shot("06-composer-no-map");
     await p.evaluate(() => document.querySelector("#sheet").classList.remove("on"));
   }
 
@@ -317,7 +313,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
         { id: "g1", author_id: "u7", author_name: "Ravi Menon", tag: "show", body: "Trio set, come early", fields: { venue: "The Lilypad", when: d5, time: "21:00", price: "$10" }, created_at: new Date().toISOString(), lat: 42.3732, lng: -71.1006, place: "The Lilypad, Cambridge", miles: 0.8 },
         { id: "g2", author_id: "u8", author_name: "Old News", tag: "show", body: "", fields: { when: "2020-01-01" }, created_at: new Date().toISOString(), lat: 42.36, lng: -71.1, place: "Gone", miles: 1 },
         { id: "j3", author_id: "u8", author_name: "Ana", tag: "space", body: "", fields: {}, created_at: new Date().toISOString(), lat: 42.36, lng: -71.1, place: "Room", miles: 1 }];
-      S.discMode = "gigs"; S.gigView = "list"; LIVEGIGS = null; go("disc"); refreshDiscover(); await loadGigs();
+      S.discMode = "gigs"; LIVEGIGS = null; go("disc"); refreshDiscover(); await loadGigs();
     }, inDays(5));
     await p.waitForTimeout(300);
     const g = await p.evaluate(() => ({ rows: [...document.querySelectorAll("#gigs .evrow")].map(r => r.textContent.replace(/\s+/g, " ").trim()) }));
@@ -325,14 +321,26 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
        "a gig announced in the feed sits with the band gigs, in date order", JSON.stringify(g.rows));
     ok(!g.rows.some(r => /Old News|Room/.test(r)), "past gigs and rooms are not in it");
     await shot("07-gigs-list");
-    await p.click("#gigs .evrow");
+    const links = await p.evaluate(() => [...document.querySelectorAll("#gigs .gigmain")].map(r => ({ tag: r.tagName, href: r.getAttribute("href") || "", target: r.getAttribute("target") || "", label: r.getAttribute("aria-label") || "" })));
+    ok(links.length === 2 && links.every(l => l.tag === "A" && l.target === "_blank"), "each gig is a link that opens in a new tab", JSON.stringify(links));
+    ok(links[0].href === "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent("42.3732,-71.1006") + "&dir_action=navigate",
+       "a pinned gig goes straight to Google Maps directions to its exact spot", links[0].href);
+    ok(/destination=Club%20Passim/.test(links[1].href) && /dir_action=navigate/.test(links[1].href),
+       "a band gig goes to directions by the venue's name", links[1].href);
+    ok(/Directions to/.test(links[0].label), "and says so to screen readers", links[0].label);
+    const nomap = await p.evaluate(() => ({ gm: !!document.querySelector("#g-map"), jm: !!document.querySelector("#jammap"), bar: !!document.querySelector("#gigs-bar"),
+      price: document.querySelector("#gigs .evrow").textContent.includes("$10") }));
+    ok(!nomap.gm && !nomap.jm && !nomap.bar, "there is no map and no List/Map switch", JSON.stringify(nomap));
+    ok(nomap.price, "the price shows on the row");
+    const opened = await p.evaluate(() => { const a = document.querySelector("#gigs .gigmain"); const stop = e => e.preventDefault();
+      document.addEventListener("click", stop, { once: true }); a.click(); return document.querySelector("#sheet").classList.contains("on") });
+    ok(!opened, "tapping a gig goes to directions - no extra sheet pops up first");
+    const who = await p.evaluate(() => [...document.querySelectorAll("#gigs .gigwho")].map(b => b.textContent.trim()));
+    ok(who.length === 2 && who[0] === "Who" && who[1] === "Band", "and each row has a small button to see who is playing", JSON.stringify(who));
+    await p.evaluate(() => [...document.querySelectorAll("#gigs .gigwho")][1].click());
     await p.waitForTimeout(500);
-    const sh = await p.evaluate(() => ({ text: document.querySelector("#sheetbody").textContent.replace(/\s+/g, " "),
-      dir: (document.querySelector("#sheetbody a.btn") || {}).href || "", map: !!document.querySelector("#gp-map") }));
-    ok(/The Lilypad, Cambridge/.test(sh.text) && /\$10/.test(sh.text) && /Trio set/.test(sh.text), "tapping it shows where, when and what", sh.text.slice(0, 160));
-    ok(/google\.com\/maps\/dir/.test(sh.dir) && sh.map, "with the map and Get directions", JSON.stringify(sh.dir));
-    await shot("08-gig-sheet");
-    await p.evaluate(() => document.querySelector("#sheet").classList.remove("on"));
+    ok(await p.evaluate(() => document.querySelector("#bandview").classList.contains("on")), "Band opens the band's page");
+    await p.evaluate(() => { document.querySelector("#bandview").classList.remove("on"); go("disc") });
   }
 
   /* ================================================================ */

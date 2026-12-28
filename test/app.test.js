@@ -1153,15 +1153,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     i_am_member: false, i_am_admin: false, my_request: null
   };
 
-  console.log("\n40. TAPPING A GIG opens that band, even though you're not in it");
+  console.log("\n40. A GIG'S BAND BUTTON opens that band, even though you're not in it");
   {
     const { w, api } = await boot(true, signedIn({ gigs: GIGS, bandPage: PAGE }));
     await wait(120);
     w.__peek('go("disc")'); await wait(40);
     w.document.querySelector("#m-gigs").click(); await wait(140);
 
-    const row = w.document.querySelector("#gigs .evrow");
-    ok(!!row, "the gig is a row you can press");
+    const dir = w.document.querySelector("#gigs .gigmain");
+    ok(dir && /google\.com\/maps\/dir/.test(dir.getAttribute("href")) && /Middle%20East/.test(dir.getAttribute("href")),
+       "the gig itself is a Google Maps directions link to its venue", dir && dir.getAttribute("href"));
+    const row = w.document.querySelector("#gigs .gigwho");
+    ok(!!row, "and has a Band button you can press");
     row.click(); await wait(220);
 
     ok(api._log.includes("bandPage:band9"), "pressing it fetches that band");
