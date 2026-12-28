@@ -101,6 +101,7 @@ input:-webkit-autofill,input:-webkit-autofill:focus{
 }
 /* date and time pickers render their own icon, dark-on-dark by default */
 input[type="date"],input[type="time"]{color-scheme:inherit}
+.needed{outline:2px solid var(--mag);outline-offset:1px}
 /*  Tap a profile picture to see it properly. Above the sheet, which
     is where the picture itself lives, so the profile stays put
     underneath instead of being replaced by its own photo. */
@@ -133,6 +134,7 @@ h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;letter-spa
 /* ---------- top bar ---------- */
 .top{flex:none;display:flex;align-items:center;gap:12px;padding:10px 16px 10px;border-bottom:1px solid var(--line);
   background:var(--bg);position:relative;z-index:5}
+button.word{border:0;background:none;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .word{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:24px;letter-spacing:-.045em;
   background:var(--ombre);-webkit-background-clip:text;background-clip:text;color:transparent}
 /*  And if a longer one ever lands here, it shortens with an
@@ -649,7 +651,9 @@ button.bavbig,button.avbig{cursor:pointer}
    centres its text by default, which reads as a layout bug. */
 .evrow{display:flex;gap:12px;align-items:flex-start;padding:11px 16px;border-bottom:1px solid var(--line);
   width:100%;text-align:left;background:none;border-left:0;border-right:0;border-top:0;color:inherit;font:inherit}
-.evrow .when{width:56px;flex:none;text-align:center}
+.evrow .when{width:84px;flex:none;text-align:center}
+.evrow .when span{display:block}
+.evrow .when .wdate{color:var(--text);opacity:.85;white-space:nowrap;text-transform:none!important;letter-spacing:0!important;font-size:10.5px!important}
 .evrow .when b{display:block;font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:15px;line-height:1.1}
 .evrow .when span{font-size:10px;color:var(--dim);font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace}
 .evrow .what{flex:1;min-width:0}
@@ -1204,6 +1208,40 @@ button.bavbig,button.avbig{cursor:pointer}
 .msg.them{align-self:flex-start;background:var(--surface2);border-bottom-left-radius:6px}
 .msg.me{align-self:flex-end;background:var(--mag);color:#fff;border-bottom-right-radius:6px}
 .msg .who{display:block;font-size:11px;font-weight:700;color:var(--mag);margin-bottom:2px}
+/* message text can be selected and copied - links especially */
+.msg .mtext{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+.msg .mlink{color:inherit;text-decoration:underline;text-underline-offset:2px;-webkit-user-select:text;user-select:text}
+.msg.them .mlink{color:var(--mag)}
+.msg.haslink{width:min(300px,80%)}
+.ltile{margin:8px -6px -3px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.22)}
+.msg.them .ltile{background:var(--surface)}
+.lface{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;background:#111;cursor:pointer;overflow:hidden}
+.lface.tall{aspect-ratio:9/14;max-height:440px}
+.lface img{width:100%;height:100%;object-fit:cover;display:block}
+.lglyph{position:absolute;inset:0;display:grid;place-items:center;font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:22px;color:#fff;
+  background:linear-gradient(135deg,#2a1420,#4A1250)}
+.ltile-spotify .lglyph{background:linear-gradient(135deg,#0f3d22,#1DB954)}
+.ltile-soundcloud .lglyph{background:linear-gradient(135deg,#7a2a00,#FF5500)}
+.ltile-spotify .lface,.ltile-soundcloud .lface{aspect-ratio:auto;height:88px}
+.lplay{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(0,0,0,.55);border:1.5px solid rgba(255,255,255,.85)}
+.lplay svg{width:20px;height:20px;fill:#fff;margin-left:2px}
+.ltile-spotify .lplay,.ltile-soundcloud .lplay{left:auto;right:14px;margin-left:0}
+.lplayer{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+.lplayer.tall{aspect-ratio:9/16;max-height:560px}
+.lplayer.music{aspect-ratio:auto;height:152px;background:transparent}
+.lplayer.musicbig{aspect-ratio:auto;height:352px;background:transparent}
+.lplayer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.lmeta{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 11px 8px;font-size:12px}
+.lmeta span{font-weight:700;opacity:.9}
+.lmeta .lopen{color:inherit;opacity:.8;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lweb{display:flex;align-items:center;gap:10px;padding:10px 12px;color:inherit;text-decoration:none}
+.lwico{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.14)}
+.msg.them .lwico{background:var(--surface2)}
+.lwico svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2}
+.lwt{min-width:0;display:flex;flex-direction:column}
+.lwt b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lwt i{font-style:normal;font-size:11.5px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msg.sending{opacity:.6}
 .msg.failed{border:1px solid var(--mag);cursor:pointer}
 .mstate{display:block;font-size:10.5px;opacity:.75;margin-top:3px;letter-spacing:.02em}
@@ -1407,6 +1445,15 @@ button.bavbig,button.avbig{cursor:pointer}
 .oberr code{display:block;margin-top:7px;font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
   font-size:11px;opacity:.75;word-break:break-word;white-space:pre-wrap}
 .pickgrid{display:flex;flex-wrap:wrap;gap:8px}
+.gfield{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;min-height:48px;border:1px solid var(--line2,var(--line));border-radius:14px;cursor:text}
+.gfield:focus-within{border-color:var(--mag)}
+.gfield input{flex:1 1 140px;min-width:120px;border:0!important;background:transparent!important;padding:6px 2px!important;outline:none}
+.gchips{display:contents}
+.gchip{display:inline-flex;align-items:center;gap:4px;padding:5px 6px 5px 11px;border-radius:999px;background:var(--surface2,var(--surface));
+  border:1px solid var(--line);font-size:13px;font-weight:600;line-height:1}
+.gchip button{border:0;background:none;color:var(--dim);font-size:17px;line-height:1;min-width:28px;min-height:28px;margin:-6px -4px -6px -2px;padding:0;cursor:pointer;display:grid;place-items:center}
+.gchip.pend{padding-right:11px;border-style:dashed;color:var(--dim);font-weight:500}
+.ghint{display:block;font-size:12px;color:var(--dim);margin-top:6px}
 .pick{padding:9px 15px;border-radius:999px;background:var(--surface);border:1px solid var(--line);
   font-size:14px;font-weight:600;color:var(--dim)}
 .pick.on{background:rgba(229,40,92,.15);border-color:var(--mag);color:var(--mag-ink)}
@@ -1608,6 +1655,9 @@ div.ptype+.fieldrow{margin-top:10px}
 .youmeta{margin-top:8px}
 .youbio{font-size:15px;line-height:1.5;margin:12px 0 0}
 .youtags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+/* what someone is looking for is a sentence, not a genre: plain text (Stella, 28 Dec: "I only want genre bubbles") */
+.youwant{margin:12px 0 0;font-size:14px;line-height:1.45;color:var(--text);overflow-wrap:anywhere}
+.youwant span{display:block;font-family:var(--mono,ui-monospace,monospace);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
 .youedit{width:100%;margin-top:18px}
 .youbands{padding:0 18px}
 .younext{font-size:14px;margin-bottom:16px;line-height:1.45}
@@ -1860,7 +1910,7 @@ a.evrow{text-decoration:none;color:inherit}
 <body>
 <div class="app">
   <header class="top">
-    <div class="word">Jammy</div>
+    <button type="button" class="word" id="b-home" aria-label="Jammy — back to the feed">Jammy</button>
     <div class="ctx" id="ctx">Boston · 12 online</div>
     <span class="modepill" id="modepill" hidden>DEMO</span>
     <div class="right">
@@ -2154,8 +2204,14 @@ function photoSrc(p){
     what is there. A broken-image icon in a round avatar is the
     ugliest failure in any app and it would be shown to everybody,
     not just the person whose photo it is. */
-function photoOver(src,fallbackArt){
-  return `<span class="avstack">${fallbackArt}<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()" onload="fitLogo(this)"></span>`;
+function photoOver(src,fallbackArt,logo){
+  /*  Only a BAND's picture is ever checked for "logo on a white
+      square" and enlarged. A person's photo is shown exactly as they
+      framed it: a portrait against a plain wall has four matching
+      corners too, and was being zoomed in by a fifth (Stella, 28 Dec:
+      "profile pictures are messed up now ... change individual
+      profile photos back to how they used to be"). */
+  return `<span class="avstack">${fallbackArt}<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()"${logo?' onload="fitLogo(this)"':""}></span>`;
 }
 /*  A LOGO ON A WHITE SQUARE, IN A SQUARE TILE.
 
@@ -3057,7 +3113,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28f";
+const BUILD="2026-12-28i";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3301,12 +3357,26 @@ function dayTime(ymd,h,min){
 /*  "2026-03-14" -> "Sat 14 Mar". Anything else is handed back
     untouched, so a post written before the date picker existed, with
     "Sat 14th, 9pm" typed into it, still reads the way it was typed. */
+/*  Join the bits of a line with " · ", skipping the empty ones. A
+    person with no instrument filled in read "· Bainbridge Island",
+    a dot hanging in front of their town (Stella, 28 Dec). */
+function dj(...xs){return xs.flat().filter(x=>x!=null&&String(x).trim()!=="").join(" \u00B7 ")}
+
+/*  A date in full, for the calendar: "Fri" over "Jan 1, 2027".
+    Stella: "it only tells you the day of the week and the number like
+    'fri 1'. instead it should show the day of the week but also the
+    date with year included." */
+function whenCell(iso){
+  const d=new Date(iso);
+  if(isNaN(d))return `<b>TBA</b><span>&nbsp;</span>`;
+  return `<b>${DOW[d.getDay()].slice(0,3)}</b><span class="wdate">${d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</span><span>${clock(iso)}</span>`;
+}
 function niceDay(v){
   const t=String(v||"").trim();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(t))return t;
   const p=t.split("-").map(Number),d=new Date(p[0],p[1]-1,p[2]);
   if(isNaN(d))return t;
-  return d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
+  return d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",year:"numeric"});
 }
 function nextDow(dow,h,min){
   const d=new Date();d.setSeconds(0,0);
@@ -3501,6 +3571,7 @@ const ICON_CAM='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="
 const ICON_PERSON='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-4 4-6 7.5-6s6.3 2 7.5 6"/></svg>';
 
 const ICON_PLAY='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
+const ICON_LINK='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
 const ICON_PAUSE='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
 const ICON_TRASH='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 function stopAudio(){
@@ -6551,7 +6622,7 @@ async function clipExport(file,probe,o,onProgress,trimmerHook){
   }
 
   /* VIDEO */
-  if(!M)throw new Error("cantvideo");
+  if(!M){ if(o.recorder)return recordVideoPart(file,probe,o,onProgress,trimmerHook); throw new Error("cantvideo") }
   const longSide=Math.max(probe.w||0,probe.h||0)||1280;
   const scale=longSide>1280?1280/longSide:1;
   const wide=(probe.w||16)>=(probe.h||9);
@@ -6577,16 +6648,103 @@ async function clipExport(file,probe,o,onProgress,trimmerHook){
       Android phones, say). Cut it at the nearest key frames instead,
       without redrawing: the picture is untouched, the file is only
       as much smaller as the part is shorter. */
-  if(file.size*(len/Math.max(1,probe.dur))>rule.ceiling*0.95)throw new Error("cantvideo");
-  try{
-    const {conv,target}=await run(new M.Mp4OutputFormat({fastStart:"in-memory"}),
-      {video:{},audio:probe.hasAudio?{}:{discard:true},copy:{mode:"forced"}});
-    if(conv.isValid&&!discarded(conv,"video")){
-      const buf=await go(conv,target);
-      return clipResult(buf,"video/mp4",base+".mp4",len,rule);
-    }
-  }catch(e){ if(String(e.message)==="canceled")throw e }
+  if(file.size*(len/Math.max(1,probe.dur))<=rule.ceiling*0.95){
+    try{
+      const {conv,target}=await run(new M.Mp4OutputFormat({fastStart:"in-memory"}),
+        {video:{},audio:probe.hasAudio?{}:{discard:true},copy:{mode:"forced"}});
+      if(conv.isValid&&!discarded(conv,"video")){
+        const buf=await go(conv,target);
+        return clipResult(buf,"video/mp4",base+".mp4",len,rule);
+      }
+    }catch(e){ if(String(e.message)==="canceled")throw e }
+  }
+  /*  Last: play the part and record it. */
+  if(o.recorder)return recordVideoPart(file,probe,o,onProgress,trimmerHook);
   throw new Error("cantvideo");
+}
+
+/*  SHORTENING A VIDEO ON AN IPHONE.
+
+    Stella, 28 Dec: "my phone says it can't shorten videos inside of
+    jammy and that i need to trim them myself on photos even though
+    this worked perfectly fine in the web app."
+
+    On a computer the part is cut by redrawing it frame by frame
+    (WebCodecs, through Mediabunny). An iPhone films in HEVC, and
+    Safari can play HEVC but can't hand its frames to a web page to
+    redraw - so every route above fails there, and the old answer
+    was "trim it in Photos".
+
+    This route needs nothing Safari lacks. The trimmer's own player
+    - which Safari already lets play, because it was started by a tap
+    - plays just the chosen part, each frame is painted onto a canvas,
+    the sound is taken through Web Audio rather than the speaker, and
+    MediaRecorder writes the two into an MP4. It takes as long as the
+    part does (a 30-second part, 30 seconds), and the progress bar
+    says so. */
+async function recordVideoPart(file,probe,o,onProgress,trimmerHook){
+  const {start,end,rule}=o, v=o.recorder&&o.recorder.media, ac=o.recorder&&o.recorder.ac;
+  const len=end-start;
+  if(!v||!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error("cantvideo");
+  const types=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4;codecs=avc1","video/mp4",
+               "video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+  const mime=types.find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}});
+  if(!mime)throw new Error("cantvideo");
+  const base=String(file.name||"clip").replace(/\.[^.]+$/,"").slice(0,60)||"clip";
+  if(v.readyState<1)await new Promise(r=>{v.addEventListener("loadedmetadata",r,{once:true});setTimeout(r,4000)});
+  const vw=v.videoWidth||probe.w||1280, vh=v.videoHeight||probe.h||720;
+  const sc=Math.min(1,1280/Math.max(vw,vh));
+  const W=Math.max(2,Math.round(vw*sc/2)*2), H=Math.max(2,Math.round(vh*sc/2)*2);
+  const c=document.createElement("canvas"); c.width=W; c.height=H;
+  const x=c.getContext("2d");
+  const cs=c.captureStream(30);
+  const tracks=cs.getVideoTracks().slice();
+  let dest=null;
+  if(probe.hasAudio&&ac){
+    try{
+      if(ac.state!=="running")await ac.resume();
+      if(!v.__jsrc)v.__jsrc=ac.createMediaElementSource(v);
+      dest=ac.createMediaStreamDestination();
+      try{ v.__jsrc.disconnect() }catch(e){}
+      v.__jsrc.connect(dest);                     /* to the recording, not the speaker */
+      dest.stream.getAudioTracks().forEach(t=>tracks.push(t));
+    }catch(e){ dest=null }
+  }
+  const vbit=Math.max(1.2e6,Math.min(2.5e6,(rule.ceiling*0.85*8)/Math.max(1,len)-160000));
+  let recd;
+  try{ recd=new MediaRecorder(new MediaStream(tracks),{mimeType:mime,videoBitsPerSecond:Math.round(vbit),audioBitsPerSecond:128000}) }
+  catch(e){ try{ recd=new MediaRecorder(new MediaStream(tracks)) }catch(e2){ throw new Error("cantvideo") } }
+  const chunks=[]; recd.ondataavailable=e=>{ if(e.data&&e.data.size)chunks.push(e.data) };
+  const stopped=new Promise(r=>{ recd.onstop=r });
+  let done=false, canceled=false;
+  const finish=()=>{ if(done)return; done=true; try{v.pause()}catch(e){} try{ if(recd.state!=="inactive")recd.stop() }catch(e){} };
+  if(trimmerHook)trimmerHook({cancel:()=>{ canceled=true; finish() }});
+  v.loop=false; v.muted=false; v.playbackRate=1;
+  await new Promise(r=>{ const k=()=>r(); v.addEventListener("seeked",k,{once:true}); try{ v.currentTime=start }catch(e){ r() } setTimeout(r,3000) });
+  try{ x.drawImage(v,0,0,W,H) }catch(e){}
+  recd.start(500);
+  try{ await v.play() }
+  catch(e){ finish(); await stopped; throw new Error("cantvideo") }
+  const draw=()=>{
+    if(done)return;
+    try{ x.drawImage(v,0,0,W,H) }catch(e){}
+    const t=v.currentTime;
+    if(onProgress)onProgress(Math.max(0,Math.min(1,(t-start)/Math.max(0.1,len))));
+    if(t>=end-0.03||v.ended){ finish(); return }
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+  v.addEventListener("ended",finish,{once:true});
+  const guard=setTimeout(finish,(len+10)*1000);
+  await stopped; clearTimeout(guard);
+  try{ if(v.__jsrc&&dest){ v.__jsrc.disconnect(); v.__jsrc.connect(ac.destination) } }catch(e){}  /* the preview can be heard again */
+  cs.getTracks().forEach(t=>{ try{t.stop()}catch(e){} });
+  if(canceled)throw new Error("canceled");
+  const type=mime.split(";")[0];
+  const blob=new Blob(chunks,{type});
+  if(!blob.size)throw new Error("cantvideo");
+  if(blob.size>rule.ceiling)throw new Error("toobig");
+  return {file:new File([blob],base+(type==="video/mp4"?".mp4":".webm"),{type}),dur:len};
 }
 
 function clipResult(buf,type,name,len,rule){
@@ -7009,13 +7167,25 @@ async function trUse(){
   if(whole&&!clipNeedsTrim(file,probe,rule)&&!(rule.out==="audio"&&probe.hasVideo)){
     return trClose(false,{file,start:0,end:TR.dur,dur:TR.dur,trimmed:false});
   }
+  /*  Inside the tap, before anything is awaited: an AudioContext an
+      iPhone will let run, and the trimmer's own player, for the
+      record-it route (recordVideoPart) in case this phone can't
+      redraw the video. */
+  let recorder=null;
+  if(rule.out==="video"&&TR.media&&TR.media.tagName==="VIDEO"){
+    try{
+      const Ctx=window.AudioContext||window.webkitAudioContext;
+      if(Ctx){ TR.ac=TR.ac||new Ctx(); const r=TR.ac.resume(); if(r&&r.catch)r.catch(()=>{}) }
+    }catch(e){}
+    recorder={media:TR.media,ac:TR.ac||null};
+  }
   TR.busy=true;
   const busy=$("#tr-busy"); busy.hidden=false;
   const msg=$("#tr-bmsg"), bar=$("#tr-bpct");
   msg.textContent=rule.out==="video"?"Making your video ready to post\u2026":"Cutting out your part\u2026";
   bar.style.width="2%";
   try{
-    const r=await clipExport(file,probe,{start:TR.start,end:TR.end,out:rule.out,rule},
+    const r=await clipExport(file,probe,{start:TR.start,end:TR.end,out:rule.out,rule,recorder},
       p=>{ bar.style.width=Math.max(2,Math.min(100,p*100))+"%";
            if(rule.out==="video")msg.textContent="Making your video ready to post\u2026 "+Math.round(p*100)+"%" },
       conv=>{ TR.conv=conv });
@@ -7325,7 +7495,9 @@ function fieldChips(post){
         a post. Shown as "Sat 14 Mar" — and anything that is not a
         plain date is printed exactly as it was typed, so old posts
         with "Sat 14th, 9pm" in them still read correctly. */
-    return `<span class="fchipx"><i>${esc(FIELD_SHORT[label]||label)}</i>${esc(niceDay(f[key]))}</span>`;
+    /* a start time is shown the way people say it: "9:00 PM", not "21:00" */
+    const v=(key==="time"&&/^\d{1,2}:\d{2}$/.test(String(f[key]).trim()))?clock("2000-01-01T"+String(f[key]).trim().padStart(5,"0")):niceDay(f[key]);
+    return `<span class="fchipx"><i>${esc(FIELD_SHORT[label]||label)}</i>${esc(v)}</span>`;
   }).filter(Boolean).join("");
   return out?`<div class="fieldrow">${out}</div>`:"";
 }
@@ -7507,11 +7679,11 @@ function postEl(post){
     :mine
     ?`<div class="av" style="width:42px;height:42px">${meAvatar()}</div>
       <div class="pn"><b>${esc(who.name)}</b>
-        <span>${esc(who.role||"")}${who.city?" · "+esc(who.city):""} · <time datetime="${esc(post.at||"")}">${relTime(post.at)}</time>${post.edited?" · edited":""}</span></div>`
+        <span>${esc(dj(who.role,who.city))}${(who.role||who.city)?" · ":""}<time datetime="${esc(post.at||"")}">${relTime(post.at)}</time>${post.edited?" · edited":""}</span></div>`
     :`<button class="pwho" data-who="${esc(post.who)}" aria-label="See ${esc(who.name)}'s profile">
         <div class="av" style="width:42px;height:42px">${avatarOf(who)}</div>
         <div class="pn"><b>${esc(who.name)}</b>
-          <span>${esc(who.role||"")}${who.city?" · "+esc(who.city):""} · <time datetime="${esc(post.at||"")}">${relTime(post.at)}</time>${post.edited?" · edited":""}</span></div>
+          <span>${esc(dj(who.role,who.city))}${(who.role||who.city)?" · ":""}<time datetime="${esc(post.at||"")}">${relTime(post.at)}</time>${post.edited?" · edited":""}</span></div>
       </button>`;
   d.innerHTML=`<div class="prow">
       ${head}
@@ -8220,7 +8392,7 @@ function composerForm(kind,editing,carry){
     <div class="attachbox" id="cp-attach">
       <label class="attachbtn" for="cp-file">
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>
-        <span><b>${kind==="track"?"Add a photo":"Add a photo or video"}</b><span id="cp-attachhint">${kind==="track"?"A cover for the track, if you like":"A flyer, your gear, thirty seconds of the room"}</span></span>
+        <span><b>${kind==="track"?"Add a photo":"Add a photo or video"}</b><span id="cp-attachhint">${kind==="track"?"A cover for the track, if you like":"A flyer or your gear"}</span></span>
         <input type="file" id="cp-file" class="vfile" accept="image/*,video/*,.mp3,.m4a,.aac,.wav,.caf,.mp4,.mov">
       </label>
       <div id="cp-mediaprev"></div>
@@ -8323,7 +8495,7 @@ function composerForm(kind,editing,carry){
   function paintMedia(){
     const host=$("#cp-mediaprev");
     if(!media){host.innerHTML="";$("#cp-attachhint").textContent=kind==="track"
-      ?"A cover for the track, if you like":"A flyer, your gear, thirty seconds of the room";return}
+      ?"A cover for the track, if you like":"A flyer or your gear";return}
     host.innerHTML=`<div class="attached">
         ${media.poster?`<img src="${esc(media.poster)}" alt="">`:`<div class="noposter">${art(hash(media.id),"",{k:"pm"})}</div>`}
         <div class="at"><b>${media.kind==="video"?"Video":"Photo"} attached</b>
@@ -8411,6 +8583,22 @@ function composerForm(kind,editing,carry){
       span.innerHTML=btn.innerHTML;
       btn.replaceWith(span);
     });
+    /*  The video in the preview plays, right there. The feed's tap
+        handler can't see inside this sheet, and the draft isn't a
+        post anyone can look up yet, so it gets its own: the file
+        that was just attached, played in place. (Stella, 28 Dec:
+        "when i go to preview my video it doesnt play in the 'how it
+        will look' section".) */
+    card.querySelectorAll(".pmedia[data-media]").forEach(pm=>{
+      pm.style.cursor="pointer";
+      pm.addEventListener("click",ev=>{
+        ev.stopPropagation();
+        if(!media||media.kind!=="video"||pm.classList.contains("playing"))return;
+        const f=ATTACHED.get(media.id);
+        const url=media.url||(f?(media._purl||(media._purl=URL.createObjectURL(f))):null);
+        if(url)playInlineIn(pm,url);
+      });
+    });
     host.appendChild(card);
     const hasTrack=kind==="track"&&(trkMode==="new"?!!newTrack():myTracks.length>0);
     $("#cp-go").disabled=!txt.value.trim()&&!Object.keys(draft().fields).length&&!media&&!hasTrack;
@@ -8444,6 +8632,15 @@ function composerForm(kind,editing,carry){
     }
     if((!d.txt.trim()||d.txt==="…")&&!Object.keys(d.fields).length&&!media&&kind!=="track")
       return toast("Add a few words, or a photo");
+    /*  A gig says when it starts. Stella, 28 Dec: "make sure that the
+        start time for gigs is included in the post when someone
+        announces a gig." The time used to be optional, and a gig
+        posted without one quietly became 8pm everywhere else. */
+    if(kind==="show"){
+      const need=(k,msg)=>{const i=b.querySelector('[data-f="'+k+'"]');if(i){i.focus();i.classList.add("needed");setTimeout(()=>i.classList.remove("needed"),2400)}toast(msg)};
+      if(!d.fields.when)return need("when","Pick the date of the gig");
+      if(!d.fields.time)return need("time","Add the start time, so people know when to come");
+    }
 
     /* Signed in, a post goes to the database and the picture goes to
        storage, so it is there on every device and everyone else can see
@@ -9045,7 +9242,7 @@ function renderGigs(err){
     }
     const d=new Date(g.at), day=dayPhrase(g.at);
     if(day!==lastDay){lastDay=day;host.appendChild(el("div","bgroup",day.toUpperCase()))}
-    host.appendChild(gigRow(g,`<b>${DOW[d.getDay()].slice(0,3)} ${d.getDate()}</b><span>${clock(g.at)}</span>`));
+    host.appendChild(gigRow(g,whenCell(g.at)));
   });
 
   host.appendChild(el("div","privnote",
@@ -9069,7 +9266,7 @@ function dcard(a,layer){
   const tr=(a.tracks&&a.tracks[0])||null,uid=tr?trackUid(tr,a):"",o=overlap(a);
   const c=el("div","dcard"+(layer?" s"+layer:""));c.dataset.id=a.id;
   c.innerHTML=`<div class="hero">${art(hash(a.id),initials(a.name),{size:70})}
-      <div class="badge-dist">${isRemoteMatch(a)?"Remote · "+esc(a.city)+" · "+distLabel(o.mi):(o.mi===null?esc(a.city):distLabel(o.mi)+" · "+esc(a.city))}</div>
+      <div class="badge-dist">${esc(isRemoteMatch(a)?dj("Remote",a.city,distLabel(o.mi)):(o.mi===null?(a.city||""):dj(distLabel(o.mi),a.city)))}</div>
       <div class="mscore"><i></i>${o.score}% fit</div>
       <div class="stamp y">CONNECT</div><div class="stamp n">SKIP</div></div>
     <div class="info">
@@ -9405,7 +9602,7 @@ function renderRadar(){
   shown.sort((x,y)=>x.o.mi-y.o.mi).forEach(({a,o})=>{
     const row=el("button","rrow");
     row.innerHTML=`<div class="av">${avatarOf(a)}</div>
-      <div class="t"><b>${esc(a.name)}</b><span>${esc(a.role)} · ${esc(a.city)}${o.theyNeedMe.length?" · needs a "+esc(o.theyNeedMe[0].toLowerCase()):""}</span></div>
+      <div class="t"><b>${esc(a.name)}</b><span>${esc(dj(a.role,a.city,o.theyNeedMe.length?"needs a "+o.theyNeedMe[0].toLowerCase():""))}</span></div>
       <div class="d"><b>${distLabel(o.mi)}</b>${o.score}% fit</div>`;
     row.onclick=()=>openProfile(a.id);
     list.appendChild(row);
@@ -9432,7 +9629,7 @@ function openFilters(){
     </div>
 
     <div class="toggle${f.excludeSame?" on":""}" id="f-same">
-      <div class="tx"><b>Complementary players only</b><span>Hide people who play what you already play. You play ${esc(myInstruments().join(", ")||"—")}.</span></div>
+      <div class="tx"><b>Complementary musicians only</b><span>Hide people who play what you already play. You play ${esc(myInstruments().join(", ")||"—")}.</span></div>
       <span class="sw"></span></div>
 
     <div class="toggle${f.remoteOk?" on":""}" id="f-remote">
@@ -9440,7 +9637,7 @@ function openFilters(){
       <span class="sw"></span></div>
 
     <div style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px">
-      <div class="field"><label>Must play one of these</label>
+      <div class="field"><label>Select at least one:</label>
         <div class="pickgrid" id="f-needs">${ROLES.map(r=>`<button class="pick${f.needs.includes(r)?" on":""}" data-n="${r}">${r}</button>`).join("")}</div></div>
     </div>
 
@@ -9965,7 +10162,12 @@ async function loadThread(key,band){
   S.threads[key]=(r.data||[]).slice().reverse().map(dbRowToMsg);
   save();
   if(chatId===key)renderMsgs();
-  DB.markRead(cid);
+  /*  Up to the newest message's own (server) time. Marking read with
+      this device's clock left a message "unread" for ever whenever the
+      clock ran behind the server's, which is one way a row said 2
+      while the conversation showed one new message. */
+  const newest=(r.data||[])[0];
+  DB.markRead(cid,newest&&newest.created_at);
   watchThread(key,cid);
 }
 
@@ -9983,7 +10185,7 @@ function watchThread(key,cid){
       if(pending){pending.id=mapped.id;pending.at=mapped.at;save();return}
     }
     list.push(mapped);save();
-    if(chatId===key){renderMsgs();DB.markRead(cid)}
+    if(chatId===key){renderMsgs();DB.markRead(cid,m.created_at)}
     else{S.unread[key]=(S.unread[key]||0)+1;save();updateBadge();renderChats()}
   });
 }
@@ -10053,108 +10255,110 @@ function renderChats(){
     });
   }
 
-  c.appendChild(el("div","sechead",`<h2>Bands</h2>`));
-  /* Band chats come from the server now (LIVECONVOS carries them), so
-     live mode lists real bands. The four written-in demo bands below are
-     for the signed-out demo only: showing them to someone with a real
-     account would be a lie about who they play with. */
-  if(LIVE){
-    /*  A band chat with no band is not a band chat.
+  /*  ONE LIST, NEWEST FIRST.
 
-        Sophia had one called "Band" sitting in her messages. There
-        was no band: the band row had been deleted and nothing
-        connected the two, so its conversation survived with every
-        member still in it. my_conversations() left joins bands,
-        got null for the name, and this list printed its fallback
-        word — a band called "Band", impossible to leave, because
-        "Leave this band" lives on a band page that no longer
-        existed.
+      Stella, 28 Dec: "the most recent text conversation should be at
+      the top of the list always ... the grey conversation text should
+      be the last sent message." Bands and people used to sit in two
+      fixed sections, in whatever order the server happened to return
+      them (35_ghost_band_chats.sql dropped the ORDER BY), and the grey
+      line preferred this device's cached copy of a thread over the
+      server's - so a conversation this phone last opened yesterday
+      showed yesterday's message under today's unread badge.
 
-        35_ghost_band_chats.sql deletes those and adds the missing
-        foreign key. This line is the other half: it is what she
-        actually sees, and it should not need a migration to stop
-        naming something after a word in the source code. A row
-        that cannot say what band it is does not belong in a list
-        of bands. */
-    const liveBands=LIVECONVOS.filter(r=>r.kind==="band"&&String(r.band_name||"").trim());
-    if(!liveBands.length){
-      c.appendChild(el("div","empty",`<h3>No bands yet</h3><p>Start one from your profile, or ask to join one from a gig. Every band gets its own group chat, and it shows up here.</p>`));
-    }else{
-      liveBands.forEach(r=>{
-        const th=S.threads[r.band_id]||[];
-        const row=el("button","crow");
-        /*  The band's own picture, not its initials.
-
-            This drew a text span and nothing else, so a band that
-            had uploaded a logo still appeared in Chats as two
-            letters. my_conversations() sends band_name but not the
-            avatar, so it comes from loadMyBands() instead — you are
-            necessarily a member of any band chat you can see, so
-            my_bands() always covers it, and that is one call rather
-            than another migration. */
-        const bb=BANDBY[r.band_id]||{id:r.band_id,name:r.band_name};
-        row.innerHTML=`<div class="av bring" style="width:52px;height:52px">${bandAvatarHTML(bb)}</div>
-          <div class="t"><b>${esc(r.band_name)}</b><span>${esc(r.last_body||"No messages yet")}</span></div>
-          <div class="r">${r.unread?'<span class="u">'+r.unread+'</span>':""}</div>`;
-        row.onclick=()=>openChat(r.band_id,true);
-        c.appendChild(row);
-      });
+      Now every conversation is one row in one list, sorted by its
+      newest message, and the grey line is whichever is newer: the
+      last message the server knows about or the last one on this
+      device (a message still sending counts as now). */
+  const tms=v=>{const t=Date.parse(v||"");return isNaN(t)?0:t};
+  const lastOf=(th,srv)=>{
+    const loc=th[th.length-1]||null;
+    const locAt=loc?(loc.at?tms(loc.at):(loc.sending||loc.failed?Date.now():0)):0;
+    const srvAt=srv?tms(srv.last_at):0;
+    if(loc&&(locAt>=srvAt||!srv||(!srv.last_body&&!srv.last_clip_label)))return {at:locAt,loc};
+    if(srv&&(srv.last_body||srv.last_clip_label))return {at:srvAt,srv};
+    return {at:0};
+  };
+  const firstName=id=>{const q=id&&(id===(S.me&&S.me.id)?null:(A(id)||null));return q&&q.name?q.name.split(" ")[0]:""};
+  const previewOf=(L,band,fallback)=>{
+    if(L.loc){
+      const m=L.loc;
+      const by=m.f==="me"?"You: ":(band&&firstName(m.f)?firstName(m.f)+": ":"");
+      return by+(m.kind==="audio"?(m.video?"\u{1F3AC} Video \u00B7 ":"\u{1F3B5} Jam clip \u00B7 ")+mmss(m.dur):(m.t||""));
     }
-  }else
-  ALLBANDS().forEach(b=>{
-    if(!S.joined.includes(b.id))return;
-    const th=S.threads[b.id]||(b.seed||[]).map(m=>({f:m.f,t:m.t}));
-    S.threads[b.id]=th;
-    const last=th[th.length-1]||{f:"sys",t:"No messages yet"};
-    const row=el("button","crow");
-    row.innerHTML=`<div class="av bring" style="width:52px;height:52px">${bandAvatarHTML(b)}</div>
-      <div class="t"><b>${esc(b.name)}</b><span>${esc(
-        (last.f==="me"?"You: ":(A(last.f)?A(last.f).name.split(" ")[0]+": ":""))+
-        (last.kind==="audio"?(last.video?"Video":"Jam clip")+" · "+mmss(last.dur):(last.t||"")))}</span></div>
-      <div class="r"><i>${b.members.length} ${plural(b.members.length,"member")}</i>${S.unread[b.id]?'<span class="u">new</span>':""}</div>`;
-    row.onclick=()=>openChat(b.id,true);
-    /*  No (i) on every row: the band's page is one tap from the top of
-        its chat, which is where somebody reading the chat looks. */
-    c.appendChild(row);
-  });
-  c.appendChild(el("div","sechead",`<h2>Direct messages</h2>`));
-  if(!S.connections.length){
-    c.appendChild(el("div","empty",`<h3>No conversations yet</h3><p>Connect with someone in Discover, or from their profile.</p>`));
+    if(L.srv){
+      const r=L.srv, mine=r.last_sender_id&&r.last_sender_id===(S.me&&S.me.id);
+      const by=mine?"You: ":(band&&firstName(r.last_sender_id)?firstName(r.last_sender_id)+": ":"");
+      return by+(r.last_body||("\u{1F3B5} "+(r.last_clip_label||"Jam clip")));
+    }
+    return fallback;
+  };
+  const items=[];
+  if(LIVE){
+    /*  A band chat with no band is not a band chat. (Sophia once had
+        one called "Band": the band row was gone, its conversation was
+        not. 35_ghost_band_chats.sql deletes those; a row that cannot
+        say which band it is stays out of the list either way.) */
+    LIVECONVOS.filter(r=>r.kind==="band"&&String(r.band_name||"").trim()).forEach(r=>{
+      const L=lastOf(S.threads[r.band_id]||[],r);
+      items.push({at:L.at,draw:()=>{
+        const row=el("button","crow");
+        const bb=BANDBY[r.band_id]||{id:r.band_id,name:r.band_name};
+        const n=S.unread[r.band_id]||0;
+        row.innerHTML=`<div class="av bring" style="width:52px;height:52px">${bandAvatarHTML(bb)}</div>
+          <div class="t"><b>${esc(r.band_name)}</b><span>${esc(previewOf(L,true,"No messages yet"))}</span></div>
+          <div class="r"><i>Band</i>${n?'<span class="u">'+(n>9?"9+":n)+'</span>':""}</div>`;
+        row.onclick=()=>openChat(r.band_id,true);
+        return row;
+      }});
+    });
+  }else{
+    ALLBANDS().forEach(b=>{
+      if(!S.joined.includes(b.id))return;
+      const th=S.threads[b.id]||(b.seed||[]).map(m=>({f:m.f,t:m.t}));
+      S.threads[b.id]=th;
+      const L=lastOf(th,null);
+      items.push({at:L.at,draw:()=>{
+        const row=el("button","crow");
+        row.innerHTML=`<div class="av bring" style="width:52px;height:52px">${bandAvatarHTML(b)}</div>
+          <div class="t"><b>${esc(b.name)}</b><span>${esc(previewOf(L,true,"No messages yet"))}</span></div>
+          <div class="r"><i>${b.members.length} ${plural(b.members.length,"member")}</i>${S.unread[b.id]?'<span class="u">'+S.unread[b.id]+'</span>':""}</div>`;
+        row.onclick=()=>openChat(b.id,true);
+        return row;
+      }});
+    });
   }
   S.connections.filter(id=>!isBlocked(id)).forEach(id=>{
     /* never skip: a conversation whose person this phone cannot name
        still has messages in it, and dropping the row loses them */
     const p=personOr(id);
-    const th=threadOf(id),last=th[th.length-1];
-    /* Live: prefer the preview the server sent. It knows the last message
-       even for conversations this device has never opened. */
     const srv=LIVE?LIVECONVOS.find(r=>r.other_id===id):null;
-    let preview;
-    if(last){
-      preview=(last.f==="me"?"You: ":"")+(last.kind==="audio"
-        ?(last.video?"🎬 Video · ":"🎵 Jam clip · ")+mmss(last.dur):last.t);
-    }else if(srv&&srv.last_body){
-      preview=(srv.last_sender_id===(S.me&&S.me.id)?"You: ":"")+srv.last_body;
-    }else if(srv&&srv.last_clip_label){
-      preview="🎵 "+srv.last_clip_label;
-    }else preview="Say hello";
-    const n=S.unread[id]||0;
-    const row=el("button","crow");
-    row.innerHTML=`<div class="av" style="width:52px;height:52px">${avatarOf(p)}</div>
-      <div class="t"><b>${esc(p.name)}</b><span>${esc(preview)}</span></div>
-      <div class="r"><i>${esc(p.city)}</i>${n?'<span class="u">'+(n>9?"9+":n)+'</span>':""}</div>`;
-    row.onclick=()=>openChat(id);
-    /* The same options as everywhere else, on the row itself. Somebody
-       who wants rid of a person looks where that person is, and in
-       Messages that is this row — not a profile they have to go and
-       find first. */
-    const more=el("button","iconbtn crmore");
-    more.setAttribute("aria-label","Options for "+p.name);
-    more.innerHTML=ICON_DOTS;
-    more.onclick=ev=>{ev.preventDefault();ev.stopPropagation();personMenu(p)};
-    row.appendChild(more);
-    c.appendChild(row);
+    const L=lastOf(threadOf(id),srv);
+    items.push({at:L.at,draw:()=>{
+      const n=S.unread[id]||0;
+      const row=el("button","crow");
+      row.innerHTML=`<div class="av" style="width:52px;height:52px">${avatarOf(p)}</div>
+        <div class="t"><b>${esc(p.name)}</b><span>${esc(previewOf(L,false,"Say hello"))}</span></div>
+        <div class="r"><i>${esc(p.city||"")}</i>${n?'<span class="u">'+(n>9?"9+":n)+'</span>':""}</div>`;
+      row.onclick=()=>openChat(id);
+      /* The same options as everywhere else, on the row itself. */
+      const more=el("button","iconbtn crmore");
+      more.setAttribute("aria-label","Options for "+p.name);
+      more.innerHTML=ICON_DOTS;
+      more.onclick=ev=>{ev.preventDefault();ev.stopPropagation();personMenu(p)};
+      row.appendChild(more);
+      return row;
+    }});
   });
+  c.appendChild(el("div","sechead",`<h2>Messages</h2>`));
+  if(!items.length){
+    c.appendChild(el("div","empty",`<h3>No conversations yet</h3><p>Connect with someone in Discover, or from their profile.</p>`));
+  }
+  /* newest first; conversations with nothing in them yet go last, in the order they came */
+  items.map((it,i)=>({it,i})).sort((x,y)=>(y.it.at-x.it.at)||(x.i-y.i)).forEach(({it})=>c.appendChild(it.draw()));
+  /* no band chats yet: say where they come from */
+  if(LIVE&&!LIVECONVOS.some(r=>r.kind==="band"&&String(r.band_name||"").trim()))
+    c.appendChild(el("div","empty",`<p style="font-size:13px">Every band gets its own group chat here. Start one from your profile, or ask to join one from a gig.</p>`));
   if(!LIVE)c.appendChild(el("div","empty",`<p style="font-size:13px">Group chats are how bands run. Start one from any conversation in the full build.</p>`));
 }
 let chatId=null,isBand=false;
@@ -10202,7 +10406,7 @@ function openChat(id,band){
     $("#ch-av").innerHTML=p?avatarOf(p):`<span class="ph">${esc(initials("?"))}</span>`;
     $("#ch-av").classList.remove("bring");
     $("#ch-name").textContent=p?p.name:"Someone";
-    $("#ch-sub").textContent=p?(p.role+" · "+p.city):"This person is no longer on Jammy";
+    $("#ch-sub").textContent=p?dj(p.role,p.city):"This person is no longer on Jammy";
     /*  The face at the top of a conversation opens their profile.
 
         You are reading somebody's messages and their picture is
@@ -10367,16 +10571,128 @@ function renderMsgs(){
         if(e.key==="Enter"||e.key===" "||e.key==="Spacebar"){e.preventDefault();retry()}
       };
     }
-    d.innerHTML=(isBand&&who?`<span class="who">${esc(who.name.split(" ")[0])}</span>`:"")+esc(m.t)+
+    d.innerHTML=(isBand&&who?`<span class="who">${esc(who.name.split(" ")[0])}</span>`:"")+`<span class="mtext">${linkify(m.t)}</span>`+
       (m.sending?'<span class="mstate">sending…</span>':"")+
       (m.failed?'<span class="mstate">not sent · tap to retry</span>'+
         (m.why?'<span class="mwhy">'+esc(m.why)+'</span>':""):"")+
       (m.attach?`<div class="attach"><div class="cov">${art(hash(m.attach),"",{k:"at"})}</div>
         <div style="flex:1;min-width:0"><b style="display:block;font-size:13px">${esc(m.attach)}</b><span style="font-size:11px;opacity:.8">Track · tap to play</span></div>
         <div class="pbtn" style="width:28px;height:28px">${ICON_PLAY}</div></div>`:"");
+    /*  A link someone sent gets a tile under it, the way iMessage does:
+        a video plays right here, music plays right here, anything else
+        opens in the browser. Only the first link, so a message full of
+        links isn't a wall of tiles. */
+    const url=!m.failed&&firstLink(m.t);
+    if(url){const t=linkTile(url);if(t){d.classList.add("haslink");d.appendChild(t)}}
+    /* a tap on a link is a tap on the link, not "retry this message" */
+    d.querySelectorAll("a").forEach(x=>x.addEventListener("click",ev=>ev.stopPropagation()));
     box.appendChild(d);
   });
   box.scrollTop=box.scrollHeight;
+}
+
+/*  LINKS IN MESSAGES
+
+    Stella, 28 Dec: "you should be able to select text from it so users
+    can copy text from the messages or a link and paste it in a browser
+    ... when someone sends a link it should populate a little video or
+    tile just like in imessage so you can watch a linked video inside of
+    the messages app if needed."
+
+    Nothing is fetched until the person asks: a video tile shows the
+    picture (YouTube's own thumbnail) and loads the player only when
+    tapped, and music tiles load their player only when tapped. Ordinary
+    links are a tile with the site's name that opens in a new tab - a
+    title would need a server to go and read the page, and this app has
+    none. */
+const URL_RE=/\bhttps?:\/\/[^\s<>"']+|\bwww\.[^\s<>"']+\.[a-z]{2,}[^\s<>"']*/gi;
+function cleanUrl(u){
+  u=String(u||"").replace(/[),.;:!?\]'"]+$/,"");
+  if(/^www\./i.test(u))u="https://"+u;
+  try{const x=new URL(u);return /^https?:$/.test(x.protocol)?x.href:null}catch(e){return null}
+}
+function linkify(t){
+  const str=String(t||"");let out="",last=0;
+  str.replace(URL_RE,(m,off)=>{
+    const href=cleanUrl(m);
+    const tail=m.length-m.replace(/[),.;:!?\]'"]+$/,"").length;
+    const shown=m.slice(0,m.length-tail);
+    out+=esc(str.slice(last,off));
+    out+=href?`<a class="mlink" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(shown)}</a>`+esc(m.slice(shown.length)):esc(m);
+    last=off+m.length;return m;
+  });
+  return out+esc(str.slice(last));
+}
+function firstLink(t){
+  const m=String(t||"").match(URL_RE);
+  return m?cleanUrl(m[0]):null;
+}
+function linkKind(href){
+  let u;try{u=new URL(href)}catch(e){return null}
+  if(!/^https?:$/.test(u.protocol))return null;
+  const h=u.hostname.replace(/^(www\.|m\.|music\.)/,""), path=u.pathname;
+  let id=null;
+  if(h==="youtube.com"){
+    id=u.searchParams.get("v")||((path.match(/^\/(?:shorts|embed|live)\/([\w-]{6,})/)||[])[1]);
+    if(id)return {k:"youtube",id,label:"YouTube",short:/^\/shorts\//.test(path)};
+  }
+  if(h==="youtu.be"){id=(path.match(/^\/([\w-]{6,})/)||[])[1];if(id)return {k:"youtube",id,label:"YouTube"}}
+  if(h==="vimeo.com"||h==="player.vimeo.com"){id=(path.match(/(\d{5,})/)||[])[1];if(id)return {k:"vimeo",id,label:"Vimeo"}}
+  if(h==="open.spotify.com"){
+    const m=path.match(/\/(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/);
+    if(m)return {k:"spotify",type:m[1],id:m[2],label:"Spotify \u00B7 "+m[1]};
+  }
+  if(h==="soundcloud.com"&&path.split("/").filter(Boolean).length>=2)return {k:"soundcloud",label:"SoundCloud"};
+  if(h==="tiktok.com"){id=(path.match(/\/video\/(\d{8,})/)||[])[1];if(id)return {k:"tiktok",id,label:"TikTok"}}
+  return {k:"web",label:h};
+}
+function linkTile(href){
+  const k=linkKind(href);if(!k)return null;
+  const host=(()=>{try{return new URL(href).hostname.replace(/^www\./,"")}catch(e){return ""}})();
+  const tile=el("div","ltile ltile-"+k.k);
+  const open=`<a class="lopen" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(host)} \u2197</a>`;
+  const player=(src,ratio,extra)=>{
+    /* swap the picture for the player, in place */
+    const box=el("div","lplayer"+(ratio==="tall"?" tall":ratio==="music"?" music":ratio==="musicbig"?" musicbig":""));
+    box.innerHTML=`<iframe src="${esc(src)}" title="${esc(k.label)}" loading="lazy"
+      allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write"
+      allowfullscreen referrerpolicy="strict-origin-when-cross-origin"${extra||""}></iframe>`;
+    return box;
+  };
+  const facade=(thumb,src,ratio,title)=>{
+    const b=el("button","lface"+(ratio==="tall"?" tall":""));
+    b.type="button";
+    b.setAttribute("aria-label","Play "+title+" here");
+    b.innerHTML=(thumb?`<img src="${esc(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="lglyph">${esc(k.label.split(" ")[0])}</span>`)+
+      `<span class="lplay">${ICON_PLAY}</span>`;
+    const im=b.querySelector("img");
+    if(im)im.onerror=()=>{im.remove();b.insertAdjacentHTML("afterbegin",`<span class="lglyph">${esc(k.label.split(" ")[0])}</span>`)};
+    b.onclick=ev=>{ev.stopPropagation();b.replaceWith(player(src,ratio))};
+    return b;
+  };
+  if(k.k==="youtube"){
+    tile.appendChild(facade("https://i.ytimg.com/vi/"+encodeURIComponent(k.id)+"/hqdefault.jpg",
+      "https://www.youtube-nocookie.com/embed/"+encodeURIComponent(k.id)+"?autoplay=1&playsinline=1&rel=0",k.short?"tall":"wide","the YouTube video"));
+  }else if(k.k==="vimeo"){
+    tile.appendChild(facade(null,"https://player.vimeo.com/video/"+encodeURIComponent(k.id)+"?autoplay=1&dnt=1","wide","the Vimeo video"));
+  }else if(k.k==="tiktok"){
+    tile.appendChild(facade(null,"https://www.tiktok.com/embed/v2/"+encodeURIComponent(k.id),"tall","the TikTok video"));
+  }else if(k.k==="spotify"){
+    const big=!/^(track|episode)$/.test(k.type);
+    tile.appendChild(facade(null,"https://open.spotify.com/embed/"+k.type+"/"+encodeURIComponent(k.id),big?"musicbig":"music","it on Spotify"));
+  }else if(k.k==="soundcloud"){
+    tile.appendChild(facade(null,"https://w.soundcloud.com/player/?url="+encodeURIComponent(href)+"&auto_play=true&visual=false","music","it on SoundCloud"));
+  }else{
+    const a=el("a","lweb");
+    a.href=href;a.target="_blank";a.rel="noopener noreferrer";
+    a.innerHTML=`<span class="lwico">${ICON_LINK}</span><span class="lwt"><b>${esc(host)}</b><i>${esc(href.replace(/^https?:\/\/(www\.)?/,"").slice(0,80))}</i></span>`;
+    a.addEventListener("click",ev=>ev.stopPropagation());
+    tile.appendChild(a);
+    return tile;
+  }
+  tile.insertAdjacentHTML("beforeend",`<div class="lmeta"><span>${esc(k.label)}</span>${open}</div>`);
+  tile.querySelector(".lopen").addEventListener("click",ev=>ev.stopPropagation());
+  return tile;
 }
 $("#ch-back").onclick=()=>{if(rec.mr)cancelRecording();stopClip();stopWatchingThread();
   $("#chat").classList.remove("on");chatId=null;if(LIVE)loadConvos()};
@@ -10959,7 +11275,8 @@ function renderYou(){
     <div class="ey youmeta">${esc([me.role||"Add your instrument",me.city].filter(Boolean).join(" \u00B7 "))}</div>
     ${me.handle?`<div class="dimtext" style="font-size:13px;margin-top:3px">${esc(me.handle)}</div>`:""}
     ${me.bio?`<p class="youbio">${esc(me.bio)}</p>`:""}
-    ${genres.length||me.want?`<div class="youtags">${genres.map(g=>`<span class="chip">${esc(g)}</span>`).join("")}${me.want?`<span class="chip mag">${esc(me.want)}</span>`:""}</div>`:""}
+    ${genres.length?`<div class="youtags">${genres.map(g=>`<span class="chip">${esc(g)}</span>`).join("")}</div>`:""}
+    ${me.want?`<p class="youwant"><span>Looking for</span>${esc(me.want)}</p>`:""}
     <button class="btn ghost youedit" id="me-edit">Edit profile</button>`;
   y.appendChild(head);
   /*  Tapping your own photo changes it, the way it does everywhere
@@ -11436,7 +11753,7 @@ async function removeMyPhoto(after){
 function openEdit(){
   const me=S.me,b=$("#sheetbody");
   const fields=[["name","Name","input"],["handle","Handle","input"],["city","City","input"],["role","What you play","input"],
-    ["genres","Genres, comma separated","input"],["want","What you're looking for","input"],["bio","Bio","textarea"]];
+    ["genres","Genres","genres"],["want","What you're looking for","input"],["bio","Bio","textarea"]];
   b.innerHTML=`<div class="grabber"></div><h2 style="font-size:22px;margin-bottom:14px">Edit profile</h2>
     <!--  The photo itself is the button. It used to be a row that
           opened a second sheet, which opened the picker — and that
@@ -11451,7 +11768,7 @@ function openEdit(){
           ${me.photo?`<button class="minibtn" id="ed-photo-rm">Remove</button>`:""}
         </span></div>
     </div>`+
-    fields.map(([k,l,t])=>`<div class="field"><label>${l}</label>${t==="textarea"?`<textarea id="ed-${k}">${esc(me[k]||"")}</textarea>`:`<input id="ed-${k}" value="${esc(me[k]||"")}">`}</div>`).join("")+
+    fields.map(([k,l,t])=>`<div class="field"><label${t==="genres"?"":` for="ed-${k}"`}>${l}</label>${t==="genres"?genreField("ed-genres"):t==="textarea"?`<textarea id="ed-${k}">${esc(me[k]||"")}</textarea>`:`<input id="ed-${k}" value="${esc(me[k]||"")}">`}</div>`).join("")+
     `<button class="btn" id="ed-save" style="width:100%">Save</button>`;
   $("#sheet").classList.add("on");
   /*  Both the picture and the button do the same thing, because
@@ -11460,6 +11777,7 @@ function openEdit(){
       — without it, adding your first photo left the sheet still
       offering "Add a photo" next to your face. */
   const redo=()=>{ if($("#ed-pick"))openEdit(); };
+  const genresNow=wireGenreField("ed-genres",me.genres);
   if($("#ed-pick"))$("#ed-pick").onclick=()=>pickMyPhoto(redo);
   if($("#ed-photo-change"))$("#ed-photo-change").onclick=()=>pickMyPhoto(redo);
   if($("#ed-photo-rm"))$("#ed-photo-rm").onclick=()=>removeMyPhoto(redo);
@@ -11511,7 +11829,9 @@ function openEdit(){
       taken, the save fails and says so instead of showing a change
       that did not happen. */
   $("#ed-save").onclick=async()=>{
-    const v={};fields.forEach(([k])=>{v[k]=$("#ed-"+k).value});
+    const v={};fields.forEach(([k,,t])=>{v[k]=t==="genres"?"":$("#ed-"+k).value});
+    const genreList=genresNow();
+    v.genres=genreList.join(", ");
     const btn=$("#ed-save");
     const list=s=>String(s||"").split(/[,·]/).map(x=>x.trim()).filter(Boolean);
 
@@ -11527,7 +11847,7 @@ function openEdit(){
         handle,
         city:(v.city||"").trim(),
         instruments:list(v.role),
-        genres:list(v.genres),
+        genres:genreList,
         looking_for:(v.want||"").trim()||null,
         bio:(v.bio||"").trim()
       });
@@ -11738,7 +12058,7 @@ function bandAvatarHTML(b){
   if(!b)return "";
   const base=art(hash("band"+b.id),initials(b.name||"?"),{size:150,k:"b"});
   const src=photoSrc(b.avatar_path||b.avatar)||((S.bandPhotos||{})[b.id]||null);
-  return src?photoOver(src,base):base;
+  return src?photoOver(src,base,true):base;
 }
 function bandArt(b){ return bandAvatarHTML(b); }
 
@@ -12529,7 +12849,17 @@ function mediaTap(pm){
   const id=pm.dataset.media, post=postByMedia(id);
   const m=post&&post.media&&post.media.id===id?post.media:null;
   if(!m||m.kind!=="video"){openMediaViewer(id,post);return}
-  const start=url=>{
+  if(m.url){playInlineIn(pm,m.url);return}
+  /*  Only the signed-out demo keeps media on the phone that added it. */
+  clipURL(id).then(url=>{
+    if(url)playInlineIn(pm,url);
+    else toast("In the signed-out demo, videos stay on the phone they were added from");
+  });
+}
+/*  The still frame becomes the video itself, in place, playing.
+    Called inside the tap so an iPhone lets it start with sound. */
+function playInlineIn(pm,url){
+  {
     const v=document.createElement("video");
     v.src=url; v.controls=true; v.preload="auto";
     v.setAttribute("playsinline",""); v.setAttribute("webkit-playsinline","");
@@ -12545,13 +12875,7 @@ function mediaTap(pm){
     },{once:true});
     const go=v.play();
     if(go&&go.catch)go.catch(()=>{});            // blocked autoplay: the Play control is right there
-  };
-  if(m.url){start(m.url);return}
-  /*  Only the signed-out demo keeps media on the phone that added it. */
-  clipURL(id).then(url=>{
-    if(url)start(url);
-    else toast("In the signed-out demo, videos stay on the phone they were added from");
-  });
+  }
 }
 /*  One sound at a time: a video starting in a post stops the music
     player and any other video in a post; music starting stops the
@@ -12803,7 +13127,7 @@ function openBandList(){
       const row=el("button","brow");
       row.innerHTML=`<div class="bart bring">${bandArt(b)}</div>
         <div class="t"><b>${esc(b.name)}</b>
-          <span>${esc(b.myRole||"Member")} · ${bandMembers(b).length+1} ${plural(bandMembers(b).length+1,"member")} · ${esc(b.city||"")}</span>
+          <span>${esc(dj(b.myRole||"Member",(bandMembers(b).length+1)+" "+plural(bandMembers(b).length+1,"member"),b.city))}</span>
           <span class="up">${ne?EV_LABEL[ne.type]+" "+dayPhrase(ne.at).toLowerCase()+" at "+clock(ne.at):"Nothing scheduled"}</span></div>
         <svg aria-hidden="true" class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>`;
       row.onclick=()=>openBand(b.id);
@@ -12843,7 +13167,7 @@ function openBand(id){
   viewingBand=id;
   if(LIVE&&first&&!bandDetailLoaded[id]){bandDetailLoaded[id]=true;loadBandDetail(id)}
   $("#bv-name").textContent=b.name;
-  $("#bv-sub").textContent=(b.kind==="jammy"?"On Jammy":"Listed")+" · "+esc(b.city||"");
+  $("#bv-sub").textContent=dj(b.kind==="jammy"?"On Jammy":"Listed",b.city);
   $("#bv-chat").style.display=(b.kind==="jammy"&&isBandMember(b))?"":"none";
   const h=$("#bv-body");h.innerHTML="";
   /*  No banner here either.
@@ -12872,7 +13196,7 @@ function openBand(id){
 
   const head=el("div","bhead",
     `<h2>${esc(b.name)}</h2>
-     <div class="meta">${b.genres.join(" · ")} · ${esc(b.city||"")}${b.formed?" · since "+esc(b.formed):""}</div>
+     <div class="meta">${esc(dj(b.genres||[],b.city,b.formed?"since "+b.formed:""))}</div>
      <div class="meta" style="margin-top:6px">${esc(b.about||"")}</div>
      ${isBandMember(b)?`<div class="role">You play ${esc(b.myRole||"in this band")}</div>`
                       :`<div class="meta" style="margin-top:6px">${b._count||0} ${(b._count===1)?"person plays":"people play"} in this band</div>`}`);
@@ -12960,7 +13284,7 @@ function openBand(id){
     const row=member?el("button","evrow statbtn"):dir?el("a","evrow"):el("div","evrow");
     if(dir){row.href=dir;row.target="_blank";row.rel="noopener noreferrer";
       row.setAttribute("aria-label","Directions to "+(e.place||"the gig"))}
-    row.innerHTML=`<div class="when"><b>${DOW[d.getDay()].slice(0,3)} ${d.getDate()}</b><span>${clock(e.at)}</span></div>
+    row.innerHTML=`<div class="when">${whenCell(e.at)}</div>
        <div class="what"><b>${esc(e.place||EV_LABEL[e.type])}</b>
          <span>${dayPhrase(e.at)} · ${countdown(e.at)}${e.myJob?" · you: "+esc(e.myJob.toLowerCase()):""}</span>
          ${visBadge(e)}</div>
@@ -13069,7 +13393,7 @@ function openBand(id){
     const row=el("div","mrow2");
     if(m.p){
       row.innerHTML=`<div class="av">${avatarOf(m.p)}</div>
-        <div class="t"><b>${esc(m.p.name)}</b><span>${esc(m.role)} · ${esc(m.p.city)}</span></div>
+        <div class="t"><b>${esc(m.p.name)}</b><span>${esc(dj(m.role,m.p.city))}</span></div>
         <svg aria-hidden="true" class="chev" viewBox="0 0 24 24" style="width:17px;height:17px;fill:none;stroke:var(--dim);stroke-width:2"><path d="M9 5l7 7-7 7"/></svg>`;
       row.classList.add("statbtn");
       row.onclick=()=>{$("#bandview").classList.remove("on");openProfile(m.p.id)};
@@ -13251,16 +13575,17 @@ function openAddBand(){
     <div class="field"><label>Band name</label><input id="nb-name" placeholder="Your band's name"></div>
     <div class="field"><label>What you play in it</label><input id="nb-role" placeholder="Your instrument"></div>
     <div class="field"><label>City</label><input id="nb-city" value="${esc(S.me.city||"")}" autocomplete="address-level2"></div>
-    <div class="field"><label>Genres, comma separated</label><input id="nb-gen" placeholder="Genre, genre"></div>
+    <div class="field"><label>Genres</label>${genreField("nb-gen",null,"e.g. funk soul afrobeat")}</div>
     <div class="field"><label>Other members — one per line, name then what they play</label>
       <textarea id="nb-mem" placeholder="Name, instrument&#10;Name, instrument"></textarea></div>
     <button class="btn" id="nb-go" style="width:100%">Add band</button>`;
   $("#sheet").classList.add("on");
+  const bandGenres=wireGenreField("nb-gen",[]);
   $("#nb-go").onclick=async()=>{
     const btn=$("#nb-go");
     const name=$("#nb-name").value.trim();
     if(!name)return toast("Give the band a name");
-    const genres=$("#nb-gen").value.split(",").map(x=>x.trim()).filter(Boolean);
+    const genres=bandGenres();
     const city=$("#nb-city").value.trim();
     const myRole=$("#nb-role").value.trim()||"Member";
 
@@ -13843,7 +14168,11 @@ function openAlerts(){
 function updateBadge(){
   /* Unread messages and people waiting on an answer both belong on the
      Chats tab — in both cases somebody is waiting for you. */
-  const n=Object.keys(S.unread).length+(LIVE?REQUESTS.length+BANDREQS.length:0),b=$("#nb");
+  /*  Messages, not conversations: two unread from Sophia is 2 on the
+      row and 2 here. (It used to count conversations, so the tab said
+      1 while her row said 2.) */
+  const msgs=Object.values(S.unread||{}).reduce((t,v)=>t+(+v>0?+v:1),0);
+  const n=msgs+(LIVE?REQUESTS.length+BANDREQS.length:0),b=$("#nb");
   if(n){b.hidden=false;b.textContent=n>9?"9+":n}else b.hidden=true;
 }
 /*  These run alongside a 24px wordmark, a LIVE pill and three 36px
@@ -13874,6 +14203,14 @@ function go(v){
   if(v==="chats"){renderChats();if(LIVE){loadConvos();loadRequests();loadBandRequests()}}if(v==="you")renderYou();
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.v));
+/*  The wordmark is the way home, as in most apps: whatever is open
+    closes and the feed comes back, at the top. */
+$("#b-home").onclick=()=>{
+  try{ if($("#chat").classList.contains("on")){ if(rec&&rec.mr)cancelRecording(); stopClip(); stopWatchingThread(); $("#chat").classList.remove("on"); chatId=null; if(LIVE)loadConvos() } }catch(e){}
+  ["#sheet","#bandview"].forEach(q=>{const x=$(q);if(x)x.classList.remove("on")});
+  go("feed");
+  try{ (document.scrollingElement||document.documentElement).scrollTo({top:0,behavior:"smooth"}); const f=$("#feed"); if(f&&f.scrollTo)f.scrollTo({top:0,behavior:"smooth"}) }catch(e){}
+};
 $("#b-alerts").onclick=openAlerts;
 
 /* ---------- search ---------- */
@@ -13924,7 +14261,7 @@ function openSearch(){
               which is a number made of nothing. City and instruments
               are what we actually know. */
           const row=el("button","rrow");
-          const known=LIVE?(a.city||""):`${a.role} · ${a.city}`;
+          const known=LIVE?(a.city||""):dj(a.role,a.city);
           row.innerHTML=`<div class="av">${avatarOf(a)}</div>
             <div class="t"><b>${esc(a.name)}</b><span>${esc(LIVE?[a.role,a.city].filter(Boolean).join(" · "):known)}</span></div>
             <div class="d">${LIVE?(a.handle?"@"+esc(a.handle):""):`<b>${distLabel(overlap(a).mi)}</b>${overlap(a).score}% fit`}</div>`;
@@ -13940,7 +14277,7 @@ function openSearch(){
         bands.forEach(b=>{
           const row=el("button","rrow");
           row.innerHTML=`<div class="av bring">${bandArt(b)}</div>
-            <div class="t"><b>${esc(b.name)}</b><span>${(b.genres||[]).join(" · ")} · ${esc(b.city||"")}</span></div>
+            <div class="t"><b>${esc(b.name)}</b><span>${esc(dj(b.genres||[],b.city))}</span></div>
             <div class="d">${isBandMember(b)?"<b>Yours</b>":"<b>View</b>"}</div>`;
           row.onclick=()=>{$("#sheet").classList.remove("on");openBand(b.id)};
           host.appendChild(row);n++;});
@@ -14176,7 +14513,7 @@ const DB = {
   bandConvo(bandId){ return JammyAPI.chat.bandConversation(bandId); },
   thread(convoId,before){ return JammyAPI.chat.messages(convoId,before||null); },
   sendText(convoId,body){ return JammyAPI.chat.send(convoId,body); },
-  markRead(convoId){ return JammyAPI.chat.markRead(convoId); },
+  markRead(convoId,upTo){ return JammyAPI.chat.markRead(convoId,upTo); },
   watchThread(convoId,cb){ return JammyAPI.chat.subscribe(convoId,cb); },
   stopThread(ch){ if(ch)JammyAPI.chat.unsubscribe(ch); },
 
@@ -14518,6 +14855,112 @@ function renderAll(){renderFeed();refreshDiscover();renderRadio();renderChats();
     reader expects rather than after Z. */
 const INSTRUMENTS=["Guitar","Bass","Drums","Vocals","Keys","Synths","Sax","Trumpet","Violin","Cello","Flute","Percussion","Producer","Engineer","Songwriter","DJ","Oud","Tabla","Banjo","Pedal steel"]
   .slice().sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
+
+/*  GENRES WITHOUT COMMAS.
+
+    Stella, 28 Dec: "under 'genres, comma separated' it would be best
+    if people could just put all their genres and then you on the
+    backend separate them into little genre bubbles without them
+    needing to comma separate them."
+
+    So "jazz funk hip hop indie rock" becomes Jazz, Funk, Hip hop,
+    Indie rock. Known genres are matched longest first, which is what
+    keeps "hip hop" and "drum and bass" in one piece; a word that is
+    not a known genre still becomes its own bubble, so nobody's
+    genre is refused. Commas, slashes and "and" still work for anyone
+    who types them. */
+const GENRE_WORDS=["hip hop","indie rock","indie pop","indie folk","indie","alt rock","alternative rock","alternative","classic rock","hard rock",
+  "soft rock","punk rock","pop punk","post punk","post rock","post hardcore","prog rock","progressive rock","psychedelic rock","psych rock",
+  "garage rock","surf rock","folk rock","blues rock","southern rock","math rock","stoner rock","art rock","rock and roll","rock n roll",
+  "rockabilly","rock","emo","grunge","britpop","krautrock","shoegaze","dream pop","bedroom pop","hyperpop","art pop","synth pop","synthpop",
+  "k pop","j pop","city pop","pop","heavy metal","death metal","black metal","doom metal","nu metal","metalcore","metal","hardcore",
+  "screamo","ska punk","ska","punk","rhythm and blues","r&b","neo soul","soul","funk","disco","motown","doo wop",
+  "smooth jazz","jazz fusion","free jazz","latin jazz","gypsy jazz","acid jazz","nu jazz","bebop","big band","swing","jazz",
+  "bossa nova","samba","salsa","reggaeton","cumbia","bachata","merengue","tango","flamenco","latin","afrobeats","afrobeat","amapiano",
+  "highlife","dancehall","reggae","dub","drum and bass","dnb","dubstep","uk garage","garage","grime","trap","drill","boom bap",
+  "lo fi","lofi","house","deep house","tech house","techno","trance","edm","electronica","electronic","synthwave","new wave","ambient",
+  "idm","downtempo","trip hop","chillwave","singer songwriter","acoustic","folk","americana","bluegrass","alt country","country",
+  "delta blues","blues","gospel","worship","christian","classical","baroque","opera","choral","chamber music","film score","soundtrack",
+  "musical theatre","musical theater","musicals","cabaret","experimental","noise","avant garde","world music","world","celtic","klezmer",
+  "polka","zydeco","cajun","a cappella","barbershop","jam band","psychedelic","psych","stoner","sludge","doom","rap","conscious rap",
+  "lounge","exotica","orchestral","marching band","choir"];
+const GENRE_CASE={"r&b":"R&B","edm":"EDM","idm":"IDM","dnb":"Drum and bass","k pop":"K-pop","j pop":"J-pop","lo fi":"Lo-fi","lofi":"Lo-fi",
+  "uk garage":"UK garage","synthpop":"Synth pop","musical theater":"Musical theatre","avant garde":"Avant-garde","singer songwriter":"Singer-songwriter",
+  "post hardcore":"Post-hardcore","post punk":"Post-punk","post rock":"Post-rock","rock n roll":"Rock and roll","a cappella":"A cappella",
+  "doo wop":"Doo-wop","alt rock":"Alt rock","alt country":"Alt country","hip hop":"Hip hop"};
+const GENRE_SET=new Map(GENRE_WORDS.map(g=>[g,g]));
+const GENRE_FILLER=new Set(["and","&","n","plus","also","some","etc","etc.","or","a","bit","of","little","lots","mostly","music","stuff","genres","genre","i","play","like","love","into"]);
+function genreLabel(g){
+  const k=g.toLowerCase();
+  if(GENRE_CASE[k])return GENRE_CASE[k];
+  return k.charAt(0).toUpperCase()+k.slice(1);
+}
+function splitGenres(text){
+  let t=" "+String(text||"").toLowerCase()+" ";
+  t=t.replace(/\br\s*(?:&|and|'?n'?)\s*b\b/g," r&b ")
+     .replace(/\brnb\b/g," r&b ")
+     .replace(/\bhip[\s-]*hop\b/g," hip hop ")
+     .replace(/\blo[\s-]*fi\b/g," lo fi ")
+     .replace(/\b([kj])[\s-]*pop\b/g," $1 pop ")
+     .replace(/\bdrum\s*(?:&|n|'n'|and)\s*bass\b/g," drum and bass ")
+     .replace(/\brock\s*(?:&|'?n'?)\s*roll\b/g," rock and roll ")
+     .replace(/-/g," ")
+     .replace(/[,;\/|+\n\r\t•·]+/g," , ");
+  const w=t.split(/\s+/).filter(Boolean);
+  const out=[],seen=new Set();
+  const push=g=>{const l=genreLabel(g).slice(0,30);const k=l.toLowerCase();if(!seen.has(k)&&out.length<12){seen.add(k);out.push(l)}};
+  for(let i=0;i<w.length;){
+    if(w[i]===","){i++;continue}
+    let hit=null,len=0;
+    for(let n=Math.min(4,w.length-i);n>=1;n--){
+      const ph=w.slice(i,i+n);
+      if(ph.includes(","))continue;
+      const key=ph.join(" ").replace(/[.!?]+$/,"");
+      if(GENRE_SET.has(key)){hit=key;len=n;break}
+    }
+    if(hit){push(hit);i+=len;continue}
+    const word=w[i].replace(/[^\p{L}\p{N}&']/gu,"");
+    if(word&&!GENRE_FILLER.has(word)&&word.length>1)push(word);
+    i++;
+  }
+  return out;
+}
+/*  The field: the genres someone already has, as bubbles, and a box
+    to type more in any way they like. What they type is shown as the
+    bubbles it will become, before they save. */
+function genreField(id,current,placeholder){
+  return `<div class="gfield" id="${id}-box">
+      <div class="gchips" id="${id}-chips"></div>
+      <input id="${id}" autocomplete="off" autocapitalize="none" enterkeyhint="done" placeholder="${esc(placeholder||"e.g. jazz funk hip hop indie rock")}">
+    </div>
+    <span class="ghint">No commas needed \u2014 type them however you like and they become bubbles.</span>`;
+}
+function wireGenreField(id,current){
+  const box=$("#"+id+"-box"),chips=$("#"+id+"-chips"),inp=$("#"+id);
+  if(!box)return ()=>[];
+  let kept=(Array.isArray(current)?current:String(current||"").split(/[,·]/)).map(x=>String(x).trim()).filter(Boolean);
+  kept=kept.filter((g,i)=>kept.findIndex(x=>x.toLowerCase()===g.toLowerCase())===i);
+  const paint=()=>{
+    const pend=splitGenres(inp.value).filter(g=>!kept.some(k=>k.toLowerCase()===g.toLowerCase()));
+    chips.innerHTML=kept.map((g,i)=>`<span class="gchip"><span>${esc(g)}</span><button type="button" data-gx="${i}" aria-label="Remove ${esc(g)}">\u00D7</button></span>`).join("")+
+      pend.map(g=>`<span class="gchip pend">${esc(g)}</span>`).join("");
+    chips.querySelectorAll("[data-gx]").forEach(bt=>bt.onclick=ev=>{ev.preventDefault();kept.splice(+bt.dataset.gx,1);paint();inp.focus()});
+  };
+  const commit=()=>{
+    splitGenres(inp.value).forEach(g=>{if(!kept.some(k=>k.toLowerCase()===g.toLowerCase())&&kept.length<12)kept.push(g)});
+    inp.value="";paint();
+  };
+  inp.addEventListener("input",()=>{ if(/[,;\n]\s*$/.test(inp.value))commit();else paint() });
+  inp.addEventListener("keydown",e=>{
+    if(e.key==="Enter"){e.preventDefault();commit()}
+    else if(e.key==="Backspace"&&!inp.value&&kept.length){kept.pop();paint()}
+  });
+  inp.addEventListener("blur",commit);
+  box.addEventListener("click",e=>{if(e.target===box||e.target===chips)inp.focus()});
+  paint();
+  return ()=>{commit();return kept.slice()};
+}
+
 const GENRES=["Indie","Rock","Punk","Ska","Reggae","Jazz","Soul","R&B","Hip hop","Electronic","House","Techno","Folk","Country","Metal","Classical","Ambient","Afrobeat","Latin","Samba","Shoegaze","Gospel","Pop","Experimental"];
 /*  "Just here to listen" is last on purpose, and it is the only one
     that changes what Jammy does rather than who it shows you.
@@ -15090,10 +15533,12 @@ async function finishOnboarding(){
 }
 $("#ob-back").onclick=()=>obGo(obStep-1);
 $("#ob-skip").onclick=()=>obGo(obStep+1);
+let signingOutOnPurpose=false;
 function signOut(){
   /* let go of the realtime channel, or it keeps listening for the
      account that just left */
   stopWatchingFeed();
+  signingOutOnPurpose=true;setTimeout(()=>{signingOutOnPurpose=false},5000);
   if(LIVE)JammyAPI.auth.signOut();
   S.onboarded=false;S.account=null;S.ob=null;save();
   obStep=0;obDraft={instruments:[],genres:[],goals:[],goal:null,agreed:false,method:null};
@@ -15400,11 +15845,32 @@ async function resumeSession(){
     Taking ONE look was the bug. A session can show up after the
     question has been asked, so the app has to keep listening. */
 if(LIVE&&JammyAPI.auth&&JammyAPI.auth.onChange){
-  JammyAPI.auth.onChange(session=>{
+  JammyAPI.auth.onChange((session,event)=>{
     /*  Only when we are not already in. Somebody part-way through
         onboarding is sent to the step they belong on by
         adoptSession(), which is where they were going anyway. */
     if(session&&!S.onboarded)adoptSession();
+    /*  SIGNED OUT WHILE THE APP WAS OPEN.
+
+        When a session can't be renewed (it expired, or was ended
+        from somewhere else), Supabase drops it and says SIGNED_OUT.
+        Nothing listened, so the app went on looking signed in while
+        every request went out as nobody: chats stopped loading,
+        counts froze, sends failed - with no word about why. Stella's
+        tab was in exactly that state on 28 Dec.
+
+        Give it a moment (a renewal can land a beat later), look
+        again, and if there is really no session, say so and put the
+        sign-in screen up. */
+    if(!session&&event==="SIGNED_OUT"&&S.onboarded){
+      setTimeout(async()=>{
+        let s2=null;try{s2=await JammyAPI.auth.session()}catch(e){}
+        if(s2&&s2.data&&s2.data.session)return;
+        if(!S.onboarded)return;
+        toast("You've been signed out \u2014 sign in again to pick up where you left off");
+        resumeSession();
+      },1500);
+    }
   });
 }
 

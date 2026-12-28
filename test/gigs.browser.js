@@ -271,6 +271,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
     ok(pinned.prev, "How it will look shows the location row");
     await shot("05-venue-pinned");
     await p.fill("#cf-when", inDays(5));
+    await p.fill("#cf-time", "21:00");
     await p.click("#cp-go");
     await p.waitForFunction(() => window.__sent.posts.length > 0, null, { timeout: 8000 }).catch(() => {});
     const sent = await p.evaluate(() => window.__sent.posts.slice(-1)[0] || null);
@@ -281,6 +282,8 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
     await p.evaluate(() => { PIN = null; composerForm("show", null) });
     await p.waitForTimeout(250);
     await p.fill("#cf-venue", "The Lilypad, Cambridge");
+    await p.fill("#cf-when", inDays(5));
+    await p.fill("#cf-time", "21:00");
     const before = await p.evaluate(() => window.__sent.posts.length);
     await p.click("#cp-go");
     await p.waitForTimeout(1500);
@@ -347,7 +350,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
   console.log("\n6. EDITING A GIG'S LOCATION");
   {
     const ok2 = await p.evaluate(async () => {
-      const post = { id: "srv1", server: true, who: "me", at: new Date().toISOString(), type: "show", txt: "Old words", fields: { venue: "Somewhere" },
+      const post = { id: "srv1", server: true, who: "me", at: new Date().toISOString(), type: "show", txt: "Old words", fields: { venue: "Somewhere", when: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), time: "20:00" },
         pin: { lat: 42.30, lng: -71.20, place: "Somewhere, Newton" }, likes: 0 };
       LIVEPOSTS = [post].concat(LIVEPOSTS); openComposer(post);
       return true;

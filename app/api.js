@@ -279,7 +279,7 @@
     signOut: () => call(() => sb.auth.signOut()),
     session: () => call(() => sb.auth.getSession()),
     user: () => call(() => sb.auth.getUser()),
-    onChange: (cb) => sb.auth.onAuthStateChange((_e, s) => cb(s)),
+    onChange: (cb) => sb.auth.onAuthStateChange((e, s) => cb(s, e)),
   };
 
   /* ---------------- PROFILE ---------------- */
@@ -631,11 +631,20 @@
         .subscribe();
     },
 
-    markRead: (conversationId) =>
+    /*  Read up to `upTo` - the newest message's own created_at, which
+        is the server's clock - or now, whichever is later. Using this
+        device's clock alone left messages unread for good whenever it
+        ran behind the server. The string is sent as the server wrote
+        it, microseconds and all: rounding it to milliseconds would put
+        last_read_at a hair BEFORE the message, still unread. */
+    markRead: (conversationId, upTo) =>
       call(async () => {
         const me = await uid();
+        const now = new Date();
+        const t = upTo ? Date.parse(upTo) : NaN;
+        const at = (!isNaN(t) && t >= now.getTime()) ? String(upTo) : now.toISOString();
         return sb.from("conversation_members")
-          .update({ last_read_at: new Date().toISOString() })
+          .update({ last_read_at: at })
           .eq("conversation_id", conversationId)
           .eq("user_id", me);
       }),
