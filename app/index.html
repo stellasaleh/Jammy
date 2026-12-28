@@ -3049,7 +3049,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28d";
+const BUILD="2026-12-28e";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -9637,10 +9637,9 @@ function renderRadio(){
     r.appendChild(add);
   }
 
-  const movement=row=>row.isNew?`<span class="mv new">NEW</span>`
-    :row.move>0?`<span class="mv up">▲ ${row.move}</span>`
-    :row.move<0?`<span class="mv dn">▼ ${-row.move}</span>`
-    :`<span class="mv dn">—</span>`;
+  /*  Stella, 28 Dec, about "▼ 1" beside a track: "I don't like this
+      trending feature." The chart no longer shows up/down arrows or
+      NEW. The order and the play counts say enough. */
 
   /* The top three, set apart. They used to be three ordinary rows with a
      differently coloured numeral, which is not something anyone notices. */
@@ -9659,7 +9658,6 @@ function renderRadio(){
       <div class="t"><b>${esc(row.track.title)}</b>
         <span>${esc(row.artist.name)}</span>
         <span class="n">${nfmt(row.plays)} ${row.plays===1?"play":"plays"}${row.listeners?" · "+nfmt(row.listeners)+(row.listeners===1?" listener":" listeners"):""}</span></div>
-      ${movement(row)}
       <span class="pb">${nowPlaying===row.uid?ICON_PAUSE:ICON_PLAY}</span>`;
     b.onclick=()=>play(row.track,row.artist);
     pod.appendChild(b);
@@ -9673,7 +9671,7 @@ function renderRadio(){
     rest.forEach((row,i)=>{
       const b=el("button","lbrow"+(row.me?" me":""));
       b.innerHTML=`<span class="rank">${i+4}</span><div class="cov">${art(hash(row.uid),"",{k:"lb"})}</div>
-        <div class="t"><b>${esc(row.track.title)}</b><span>${esc(row.artist.name)} · ${nfmt(row.plays)} ${plural(row.plays,"play")}</span></div>${movement(row)}`;
+        <div class="t"><b>${esc(row.track.title)}</b><span>${esc(row.artist.name)} · ${nfmt(row.plays)} ${plural(row.plays,"play")}</span></div>`;
       b.onclick=()=>play(row.track,row.artist);
       list.appendChild(b);
     });
