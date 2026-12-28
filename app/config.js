@@ -22,6 +22,13 @@ window.JAMMY_CONFIG = {
 
   anonKey: "sb_publishable_T6Lo5S69d_KKYnTtEDj4BQ_cmMTFpeS",
 
+  /*  Cloudflare Turnstile, the "are you a person" check on sign-in.
+      This is the SITE key, which is public: Cloudflare puts it in the
+      page for everyone. Empty means no check. NEVER put the Turnstile
+      SECRET key here - that one goes only into Supabase
+      (Authentication -> Attack Protection). */
+  turnstileSiteKey: "",
+
   /*  Google sign-in, the short way round.
 
       Paste the Client ID of your Google "Web application" client

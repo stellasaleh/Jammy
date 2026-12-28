@@ -1403,6 +1403,8 @@ button.bavbig,button.avbig{cursor:pointer}
   width:100%;max-width:444px;margin-inline:auto}
 .obody h1{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:29px;line-height:1.05;letter-spacing:-.03em;margin:0 0 9px}
 .obody .sub{color:var(--dim);font-size:15px;margin:0 0 20px;max-width:34ch}
+.obcaptcha{flex:none;display:flex;justify-content:center;padding:0 22px}
+.obcaptcha:empty{display:none}
 .ofoot{flex:none;padding:10px 22px calc(18px + env(safe-area-inset-bottom,0px));background:var(--bg);
   width:100%;max-width:444px;margin-inline:auto}
 .ofoot .btn{width:100%}
@@ -2062,6 +2064,7 @@ a.evrow{text-decoration:none;color:inherit}
   </div>
   <div class="obody" id="ob-body"></div>
   <div class="ofoot" id="ob-foot"></div>
+  <div class="obcaptcha" id="ob-captcha" aria-live="polite"></div>
 </div>
 <div class="toast" id="toast"></div>
 <div id="modal"><div class="msheet">
@@ -3113,7 +3116,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28l";
+const BUILD="2026-12-28m";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -14490,13 +14493,15 @@ function paintMode(){
 const DB = {
   async signInSend(kind, contact){
     if(!LIVE) return {data:{demo:true}, error:null};
-    return kind==="phone" ? JammyAPI.auth.sendPhoneCode(contact)
-                          : JammyAPI.auth.sendEmailCode(contact);
+    if(kind==="phone")return JammyAPI.auth.sendPhoneCode(contact);
+    const c=await humanCheck(); if(c.error)return {data:null,error:c.error};
+    return JammyAPI.auth.sendEmailCode(contact, c.token);
   },
   async signInVerify(kind, contact, code){
     if(!LIVE) return {data:{demo:true}, error:null};
-    return kind==="phone" ? JammyAPI.auth.verifyPhone(contact, code)
-                          : JammyAPI.auth.verifyEmail(contact, code);
+    if(kind==="phone")return JammyAPI.auth.verifyPhone(contact, code);
+    const c=await humanCheck(); if(c.error)return {data:null,error:c.error};
+    return JammyAPI.auth.verifyEmail(contact, code, c.token);
   },
   /* ---- your profile picture ---- */
   setMyPhoto(blob){ return JammyAPI.profile.setPhoto(blob); },
@@ -15782,16 +15787,74 @@ async function googleDirectReturned(token){
   try{ raw=localStorage.getItem(GOOGLE_NONCE);localStorage.removeItem(GOOGLE_NONCE) }catch(e){}
   try{ sessionStorage.removeItem(GOOGLE_TRIP) }catch(e){}
   clearAuthReturn();
-  let r=await JammyAPI.auth.googleIdToken(token,raw||undefined);
+  let c=await humanCheck();
+  if(c.error){ showAuthProblem(c.error.message); return }
+  let r=await JammyAPI.auth.googleIdToken(token,raw||undefined,c.token);
   /* a nonce this device mixed up is not worth failing a real sign-in over */
-  if(r&&r.error&&raw&&/nonce/i.test(String(r.error.message||"")))
-    r=await JammyAPI.auth.googleIdToken(token);
+  if(r&&r.error&&raw&&/nonce/i.test(String(r.error.message||""))){
+    c=await humanCheck();
+    r=await JammyAPI.auth.googleIdToken(token,undefined,c.token);
+  }
   if(r&&r.error){
     showAuthProblem("Google signed you in, but Jammy couldn't finish: "+
       (r.error.message||String(r.error)));
     return;
   }
   await adoptSession();
+}
+
+/*  "ARE YOU A PERSON?" - Cloudflare Turnstile.
+
+    Bots that make accounts by the hundred are stopped at the door:
+    every sign-in step that Supabase can be asked to guard (sending
+    the email code, checking it, signing in with Google) carries a
+    one-time pass from Turnstile. For nearly everybody the check is
+    invisible and takes a moment; only a browser that looks wrong is
+    shown a box to tick, here at the bottom of the sign-in screen.
+
+    Off until config.js has turnstileSiteKey: with no key this
+    answers {token:null} straight away and sign-in is as before. The
+    key is public. The secret half lives only in Supabase. */
+let TS_LOAD=null, TS_ID=null, TS_WAIT=null;
+function turnstileKey(){ return ((window.JAMMY_CONFIG||{}).turnstileSiteKey||"").trim() }
+function loadTurnstile(){
+  if(window.turnstile)return Promise.resolve(window.turnstile);
+  if(!TS_LOAD)TS_LOAD=new Promise((ok,no)=>{
+    const sc=document.createElement("script");
+    sc.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    sc.async=true; sc.onload=()=>window.turnstile?ok(window.turnstile):no(new Error("load"));
+    sc.onerror=()=>{ TS_LOAD=null; no(new Error("load")) };
+    document.head.appendChild(sc);
+  });
+  return TS_LOAD;
+}
+async function humanCheck(){
+  const key=turnstileKey();
+  if(!key)return {token:null};
+  const box=$("#ob-captcha");
+  try{
+    const ts=await loadTurnstile();
+    const got=new Promise((ok,no)=>{ TS_WAIT={ok,no} });
+    if(TS_ID===null){
+      TS_ID=ts.render(box,{
+        sitekey:key, execution:"execute", appearance:"interaction-only", theme:"auto", action:"signin",
+        callback:t=>{ box.classList.remove("ask"); if(TS_WAIT){TS_WAIT.ok(t);TS_WAIT=null} },
+        "error-callback":()=>{ if(TS_WAIT){TS_WAIT.no(new Error("check"));TS_WAIT=null} return true },
+        "expired-callback":()=>{},
+        "before-interactive-callback":()=>box.classList.add("ask"),
+        "after-interactive-callback":()=>box.classList.remove("ask")
+      });
+    }else ts.reset(TS_ID);
+    ts.execute(TS_ID);
+    const token=await Promise.race([got,new Promise((_,no)=>setTimeout(()=>no(new Error("slow")),45000))]);
+    return {token};
+  }catch(e){
+    TS_WAIT=null;
+    const m=String(e&&e.message);
+    return {error:{message:m==="load"
+      ?"Jammy couldn't load its \u201care you a person\u201d check. Check your connection, or turn off any content blocker for jammy.social, then try again."
+      :"Jammy couldn't confirm you're a person just now. Try again in a moment."}};
+  }
 }
 
 function googleLeaving(){

@@ -162,9 +162,13 @@
         Belt and braces on purpose: once the templates carry
         {{ .Token }}, the code works; if somebody clicks the link
         instead, that works too. Neither way dead-ends. */
-    sendEmailCode: (email) => call(() => sb.auth.signInWithOtp({
+    /*  captchaToken: Turnstile's one-time pass, when the project asks
+        for one (Authentication -> Attack Protection). Left out, nothing
+        changes. */
+    sendEmailCode: (email, captchaToken) => call(() => sb.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: auth.oauthReturn() },
+      options: captchaToken ? { emailRedirectTo: auth.oauthReturn(), captchaToken }
+                            : { emailRedirectTo: auth.oauthReturn() },
     })),
 
     /*  step 2: verify it. this is where the session is created.
@@ -175,8 +179,10 @@
         returning user. Both templates still need {{ .Token }}. */
     verifyPhone: (phone, token) =>
       call(() => sb.auth.verifyOtp({ phone, token, type: "sms" })),
-    verifyEmail: (email, token) =>
-      call(() => sb.auth.verifyOtp({ email, token, type: "email" })),
+    verifyEmail: (email, token, captchaToken) =>
+      call(() => sb.auth.verifyOtp(captchaToken
+        ? { email, token, type: "email", options: { captchaToken } }
+        : { email, token, type: "email" })),
 
     /*  Where Google and Apple send somebody back to.
 
@@ -251,10 +257,11 @@
         lost it on the way (a home-screen app that came back through
         Safari): the project has "Skip nonce checks" on, so the
         signature check alone decides. */
-    googleIdToken: (token, nonce) =>
-      call(() => sb.auth.signInWithIdToken(nonce
-        ? { provider: "google", token, nonce }
-        : { provider: "google", token })),
+    googleIdToken: (token, nonce, captchaToken) =>
+      call(() => sb.auth.signInWithIdToken(Object.assign(
+        { provider: "google", token },
+        nonce ? { nonce } : {},
+        captchaToken ? { options: { captchaToken } } : {}))),
 
     providers: async () => {
       try {

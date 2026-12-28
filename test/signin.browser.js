@@ -333,6 +333,38 @@ const LAG = 700;
     await ctx.close();
   }
 
+  console.log("\n9. THE \u201cARE YOU A PERSON\u201d CHECK (Turnstile)");
+  {
+    const { ctx, p, errs } = await fresh();
+    const got = await p.evaluate(async () => {
+      const A = JammyAPI.auth, seen = [];
+      A.sendEmailCode = async (e, tok) => { seen.push(["send", e, tok]); return { data: {}, error: null } };
+      A.verifyEmail = async (e, c, tok) => { seen.push(["verify", e, c, tok]); return { data: {}, error: null } };
+      /* off: no key, no check, nothing loaded */
+      window.JAMMY_CONFIG.turnstileSiteKey = "";
+      const off = await DB.signInSend("email", "a@b.co");
+      const loadedOff = !!document.querySelector('script[src*="challenges.cloudflare.com"]');
+      /* on: a fake Turnstile that hands out numbered passes */
+      let n = 0, opts = null;
+      window.turnstile = { render: (box, o) => { opts = o; return "w1" }, reset: () => {}, execute: () => setTimeout(() => opts.callback("tok-" + (++n)), 30) };
+      window.JAMMY_CONFIG.turnstileSiteKey = "1x00000000000000000000AA";
+      await DB.signInSend("email", "a@b.co");
+      await DB.signInVerify("email", "a@b.co", "123456");
+      /* a failed check is said in words, and nothing is sent */
+      window.turnstile.execute = () => setTimeout(() => opts["error-callback"](), 30);
+      const before = seen.length;
+      const bad = await DB.signInSend("email", "a@b.co");
+      window.JAMMY_CONFIG.turnstileSiteKey = "";
+      return { seen, off: !off.error, loadedOff, bad: bad.error && bad.error.message, sentAfterFail: seen.length - before };
+    });
+    ok(got.off && got.seen[0][2] == null && !got.loadedOff, "with no site key there is no check and nothing extra is loaded", JSON.stringify(got.seen[0]));
+    ok(got.seen[1] && got.seen[1][2] === "tok-1", "with a key, sending the code carries a one-time pass", JSON.stringify(got.seen[1]));
+    ok(got.seen[2] && got.seen[2][3] === "tok-2", "and checking the code carries a fresh one", JSON.stringify(got.seen[2]));
+    ok(/couldn't confirm you're a person/i.test(got.bad || "") && got.sentAfterFail === 0, "a failed check says so and sends nothing", JSON.stringify(got));
+    ok(errs.length === 0, "and nothing threw", errs.join(" | "));
+    await ctx.close();
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await b.close(); srv.close();
   process.exit(fail ? 1 : 0);
