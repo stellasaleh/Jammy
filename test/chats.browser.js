@@ -42,7 +42,8 @@ const MSGS = [   /* newest first, as messages_page returns them */
 const MSGS_NEWEST = () => MSGS[0].created_at;
 const FAKE = base + `
 window.__api.chat.list=()=>Promise.resolve({data:${JSON.stringify(CONVOS)},error:null});
-window.__api.chat.messages=(cid)=>Promise.resolve({data:cid==="c7"?${JSON.stringify(MSGS)}:[],error:null});
+window.__api.chat.messages=(cid)=>Promise.resolve({data:cid==="c7"?${JSON.stringify(MSGS)}:cid==="c9"?[{id:"k1",sender_id:"u9",body:"win a prize at www.spam.example/win",created_at:${JSON.stringify(ago(1))}}]:[],error:null});
+window.__api.profile.createdAt=(v)=>Promise.resolve({data:{created_at:v==="u9"?${JSON.stringify(ago(60))}:${JSON.stringify(ago(60*24*40))}},error:null});
 window.__api.chat.dmWith=(id)=>Promise.resolve({data:"c"+String(id).slice(1),error:null});
 window.__api.auth.onChange=(cb)=>{ window.__authCb=cb };
 window.__api.auth.session=()=>Promise.resolve({data:window.__noSession?{session:null}:{session:{access_token:"x"}},error:null});
@@ -142,6 +143,16 @@ const inDays = (d, h) => { const t = new Date(); t.setDate(t.getDate() + d); t.s
   ok(!/<img|<b>/.test(xss), "a message can't smuggle HTML in through a link", xss);
   const web = await p.evaluate(() => { const t = linkTile("https://www.example.com/rooms/4"); return t && t.querySelector("a.lweb") ? t.querySelector("a.lweb").href : ""; });
   ok(web === "https://www.example.com/rooms/4", "an ordinary link is a tile that opens the page", web);
+
+  console.log("\n3b. LINKS FROM A BRAND-NEW ACCOUNT");
+  await p.evaluate(() => { $("#chat").classList.remove("on"); chatId = null; openChat("u9"); });
+  await p.waitForTimeout(700);
+  const gate = await p.evaluate(() => { const m = [...document.querySelectorAll("#ch-msgs .msg")].find(x => /spam\.example/.test(x.innerText));
+    return m ? { links: m.querySelectorAll("a").length, tile: !!m.querySelector(".ltile"), note: (m.querySelector(".mgate") || {}).textContent || "" } : null; });
+  ok(gate && gate.links === 0 && !gate.tile && /open once you reply/.test(gate.note),
+     "a link from an account in its first three days is plain text until you reply, and says so", JSON.stringify(gate));
+  const sophia = await p.evaluate(() => NEWACCT.u7);
+  ok(sophia === false, "(an older account's links work as normal)", String(sophia));
 
   console.log("\n4. WORDS AND DATES");
   await p.evaluate(() => { $("#chat").classList.remove("on"); chatId = null; go("disc"); openFilters(); });

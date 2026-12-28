@@ -67,6 +67,7 @@ function makeAPI(opts = {}) {
          successfully also sets it, so a test watching what the PROFILE
          READ decided is otherwise racing the location detector that runs
          a moment after boot. */
+      createdAt: async () => ({ data: { created_at: "2020-01-01T00:00:00Z" }, error: null }),
       setLocation: async () => { log.push("setLocation"); return opts.setLocationFails ? err(opts.setLocationFails) : { data: {}, error: null }; },
       get: async () => ({ data: null, error: null }),
       /*  The real profile.update() ends in `.select(PROFILE_COLUMNS).single()`,

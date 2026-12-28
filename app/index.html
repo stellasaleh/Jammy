@@ -1210,6 +1210,7 @@ button.bavbig,button.avbig{cursor:pointer}
 .msg .who{display:block;font-size:11px;font-weight:700;color:var(--mag);margin-bottom:2px}
 /* message text can be selected and copied - links especially */
 .msg .mtext{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+.msg .mgate{display:block;font-size:11px;opacity:.7;margin-top:4px}
 .msg .mlink{color:inherit;text-decoration:underline;text-underline-offset:2px;-webkit-user-select:text;user-select:text}
 .msg.them .mlink{color:var(--mag)}
 .msg.haslink{width:min(300px,80%)}
@@ -3112,7 +3113,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28k";
+const BUILD="2026-12-28l";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -9469,7 +9470,9 @@ function swipe(a,verdict){
     DB.swipe(a.id,verdict).then(r=>{
       if(r.error){
         delete S.seen[a.id];save();refreshDiscover();
-        toast("That didn't save — check your connection");
+        /* a new account's daily limit (46_new_account_limits.sql) says so in words */
+        const why=String((r.error&&r.error.message)||"");
+        toast(/^New accounts/.test(why)?why:"That didn't save — check your connection");
         return;
       }
       if(verdict==="yes"){
@@ -10413,8 +10416,22 @@ function renderChats(){
   if(!LIVE)c.appendChild(el("div","empty",`<p style="font-size:13px">Group chats are how bands run. Start one from any conversation in the full build.</p>`));
 }
 let chatId=null,isBand=false;
+/* whether a person's account is in its first three days, by id */
+const NEWACCT={};
+function checkNewAccount(id){
+  if(!LIVE||!id||id in NEWACCT||!window.JammyAPI||!JammyAPI.profile||!JammyAPI.profile.createdAt)return;
+  NEWACCT[id]=null;
+  let q;
+  try{ q=JammyAPI.profile.createdAt(id) }catch(e){ NEWACCT[id]=false; return }
+  Promise.resolve(q).then(r=>{
+    const t=r&&r.data&&Date.parse(r.data.created_at);
+    NEWACCT[id]=!!(t&&Date.now()-t<3*864e5);
+    if(NEWACCT[id]&&chatId===id&&!isBand)renderMsgs();
+  }).catch(()=>{ NEWACCT[id]=false });
+}
 function openChat(id,band){
   if(!id)return;chatId=id;isBand=!!band;
+  if(!band)checkNewAccount(id);
   delete S.unread[id];save();updateBadge();renderChats();
   if(LIVE){
     /* Show whatever we already have, then fetch. Opening a conversation
@@ -10622,7 +10639,13 @@ function renderMsgs(){
         if(e.key==="Enter"||e.key===" "||e.key==="Spacebar"){e.preventDefault();retry()}
       };
     }
-    d.innerHTML=(isBand&&who?`<span class="who">${esc(who.name.split(" ")[0])}</span>`:"")+`<span class="mtext">${linkify(m.t)}</span>`+
+    /*  Links from a brand-new account (its first three days) stay
+        plain text until you've written back - the commonest thing a
+        spam account sends is a link. A real person's link opens the
+        moment you reply. */
+    const gated=!isBand&&LIVE&&m.f!=="me"&&NEWACCT[chatId]===true&&!all.some(x=>x.f==="me")&&!!firstLink(m.t);
+    d.innerHTML=(isBand&&who?`<span class="who">${esc(who.name.split(" ")[0])}</span>`:"")+`<span class="mtext">${gated?esc(m.t):linkify(m.t)}</span>`+
+      (gated?`<span class="mgate">Links from new accounts open once you reply</span>`:"")+
       (m.sending?'<span class="mstate">sending…</span>':"")+
       (m.failed?'<span class="mstate">not sent · tap to retry</span>'+
         (m.why?'<span class="mwhy">'+esc(m.why)+'</span>':""):"")+
@@ -10633,7 +10656,7 @@ function renderMsgs(){
         a video plays right here, music plays right here, anything else
         opens in the browser. Only the first link, so a message full of
         links isn't a wall of tiles. */
-    const url=!m.failed&&firstLink(m.t);
+    const url=!m.failed&&!gated&&firstLink(m.t);
     if(url){const t=linkTile(url);if(t){d.classList.add("haslink");d.appendChild(t)}}
     /* a tap on a link is a tap on the link, not "retry this message" */
     d.querySelectorAll("a").forEach(x=>x.addEventListener("click",ev=>ev.stopPropagation()));

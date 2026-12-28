@@ -508,6 +508,11 @@
        stale value on one device would overwrite a correction made
        anywhere else, on every single page load. Only a deliberate choice
        (the location picker, or editing the profile) passes writeCity. */
+    /* when someone's profile was made: links from an account in its
+       first three days stay plain text until you reply */
+    createdAt: (id) =>
+      call(() => sb.from("profiles").select("created_at").eq("id", id).maybeSingle()),
+
     async setLocation(lat, lng, label, writeCity) {
       const r = (n) => Math.round(n * 100) / 100; // ~1.1km
       return call(async () => {

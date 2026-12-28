@@ -110,6 +110,7 @@ window.__api = {
   profile: { mine: () => maybe("profile", POP ? me : null),
              create: (p) => { log("profile.create"); return maybe("profileCreate", p); },
              update: (p) => { log("profile.update"); return maybe("profileUpdate", p); },
+             createdAt: () => ok({ created_at: "2020-01-01T00:00:00Z" }),
              setLocation: () => { log("setLocation"); return ok({}); },
              byId: (id) => ok(people.find(p=>p.id===id) || null),
              uploadPhoto: () => ok("u1/p.jpg"), photoUrl: p => p ? "/_m/"+p : null,
