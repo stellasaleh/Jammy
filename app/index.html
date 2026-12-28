@@ -3112,7 +3112,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28j";
+const BUILD="2026-12-28k";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -6485,8 +6485,15 @@ async function prepareClip(file,key,opts){
   return openTrimmer(file,probe,rule,why);
 }
 
+function webkitOnly(){
+  const ua=navigator.userAgent||"";
+  const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  return ios||(/AppleWebKit/.test(ua)&&/Safari\//.test(ua)&&!/Chrome\/|Chromium|Edg\/|OPR\//.test(ua));
+}
 function clipErrorText(e,rule){
   const m=String(e&&e.message||e||"");
+  if(m==="background")return "Keep Jammy open while your video is being made — leaving the app pauses it. Press Use this part again.";
+  if(m==="stalled")return "Your video stopped playing part-way, so it wasn't finished. Press Use this part again.";
   if(m==="nosound")return "There's no sound in that file, so there's nothing to play";
   if(m==="toobig")return `Even shortened, that's over the size ${rule.what} can take. Choose a shorter part.`;
   if(m==="cantvideo")return "This phone can't shorten videos inside Jammy. Trim it in Photos first (Edit, then drag the ends), then choose it again.";
@@ -6561,11 +6568,21 @@ async function clipExport(file,probe,o,onProgress,trimmerHook){
     const conv=await M.Conversion.init(Object.assign({input,output,showWarnings:false,trim:{start,end}},opts));
     return {conv,target};
   };
+  /*  A conversion that stops moving is stopped. On an iPhone the
+      redraw could sit at 0% for minutes without failing (Stella, 28
+      Dec: "it just stayed on the screen that said 'making your video
+      ready to post' and 0 percent for three minutes"), so nothing
+      after it - the other ways of making the video - ever ran.
+      Twenty seconds with no progress counts as stuck. */
   const go=async(conv,target)=>{
     if(trimmerHook)trimmerHook(conv);
-    if(onProgress)conv.onProgress=p=>onProgress(p);
+    let last=Date.now(),lastP=-1,stalled=false;
+    conv.onProgress=p=>{ if(p>lastP+0.0005){lastP=p;last=Date.now()} if(onProgress)onProgress(p) };
+    const dog=setInterval(()=>{ if(Date.now()-last>20000){ stalled=true; try{conv.cancel()}catch(e){} } },2000);
     try{ await conv.execute() }
-    catch(e){ if(e&&/cancel/i.test(e.name+e.message))throw new Error("canceled"); throw e }
+    catch(e){ if(stalled)throw new Error("stalled"); if(e&&/cancel/i.test(e.name+e.message))throw new Error("canceled"); throw e }
+    finally{ clearInterval(dog) }
+    if(stalled)throw new Error("stalled");
     return target.buffer;
   };
   const discarded=(conv,type)=>conv.discardedTracks.some(d=>d.track&&d.track.type===type);
@@ -6621,13 +6638,22 @@ async function clipExport(file,probe,o,onProgress,trimmerHook){
   }
 
   /* VIDEO */
-  if(!M){ if(o.recorder)return recordVideoPart(file,probe,o,onProgress,trimmerHook); throw new Error("cantvideo") }
-  const longSide=Math.max(probe.w||0,probe.h||0)||1280;
-  const scale=longSide>1280?1280/longSide:1;
+  /*  On an iPhone (and Safari anywhere) the part is recorded from the
+      phone's own player first: it plays every video the phone can
+      film, HEVC included, where the redraw below can stall. */
+  let triedRec=false;
+  if(o.recorder&&(webkitOnly()||!M)){
+    triedRec=true;
+    try{ return await recordVideoPart(file,probe,o,onProgress,trimmerHook) }
+    catch(e){ const m=String(e&&e.message||""); if(m==="canceled"||m==="toobig"||m==="background"||!M)throw e }
+  }
+  if(!M)throw new Error("cantvideo");
+  /*  Quality first (Stella: "bias for quality not speed"): up to 1080p,
+      and as much bitrate as the size limit allows, up to 8 Mbps. */
+  const longSide=Math.max(probe.w||0,probe.h||0)||1920;
+  const scale=longSide>1920?1920/longSide:1;
   const wide=(probe.w||16)>=(probe.h||9);
-  /*  2.5 Mbps is plenty for a phone screen; long parts get less so the
-      file still fits, never under 1.2. */
-  const vbit=Math.max(1.2e6,Math.min(2.5e6,(rule.ceiling*0.9*8)/Math.max(1,len)-192000));
+  const vbit=Math.max(1.5e6,Math.min(8e6,(rule.ceiling*0.85*8)/Math.max(1,len)-192000));
   const videoOpts={codec:"avc",bitrate:new M.Quality(Math.round(vbit)),forceTranscode:true};
   if(scale<1){ if(wide)videoOpts.width=Math.round(probe.w*scale/2)*2; else videoOpts.height=Math.round(probe.h*scale/2)*2 }
   if(probe.fps>31)videoOpts.frameRate=30;
@@ -6658,7 +6684,7 @@ async function clipExport(file,probe,o,onProgress,trimmerHook){
     }catch(e){ if(String(e.message)==="canceled")throw e }
   }
   /*  Last: play the part and record it. */
-  if(o.recorder)return recordVideoPart(file,probe,o,onProgress,trimmerHook);
+  if(o.recorder&&!triedRec)return recordVideoPart(file,probe,o,onProgress,trimmerHook);
   throw new Error("cantvideo");
 }
 
@@ -6692,9 +6718,12 @@ async function recordVideoPart(file,probe,o,onProgress,trimmerHook){
   const base=String(file.name||"clip").replace(/\.[^.]+$/,"").slice(0,60)||"clip";
   if(v.readyState<1)await new Promise(r=>{v.addEventListener("loadedmetadata",r,{once:true});setTimeout(r,4000)});
   const vw=v.videoWidth||probe.w||1280, vh=v.videoHeight||probe.h||720;
-  const sc=Math.min(1,1280/Math.max(vw,vh));
+  const sc=Math.min(1,1920/Math.max(vw,vh));
   const W=Math.max(2,Math.round(vw*sc/2)*2), H=Math.max(2,Math.round(vh*sc/2)*2);
   const c=document.createElement("canvas"); c.width=W; c.height=H;
+  /* in the page (invisibly): Safari records a canvas more reliably when it's attached */
+  c.style.cssText="position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1";
+  document.body.appendChild(c);
   const x=c.getContext("2d");
   const cs=c.captureStream(30);
   const tracks=cs.getVideoTracks().slice();
@@ -6709,21 +6738,29 @@ async function recordVideoPart(file,probe,o,onProgress,trimmerHook){
       dest.stream.getAudioTracks().forEach(t=>tracks.push(t));
     }catch(e){ dest=null }
   }
-  const vbit=Math.max(1.2e6,Math.min(2.5e6,(rule.ceiling*0.85*8)/Math.max(1,len)-160000));
+  /* quality first, with headroom: MediaRecorder can run over the rate it is given */
+  const vbit=Math.max(2e6,Math.min(8e6,(rule.ceiling*0.72*8)/Math.max(1,len)-160000));
   let recd;
   try{ recd=new MediaRecorder(new MediaStream(tracks),{mimeType:mime,videoBitsPerSecond:Math.round(vbit),audioBitsPerSecond:128000}) }
   catch(e){ try{ recd=new MediaRecorder(new MediaStream(tracks)) }catch(e2){ throw new Error("cantvideo") } }
   const chunks=[]; recd.ondataavailable=e=>{ if(e.data&&e.data.size)chunks.push(e.data) };
   const stopped=new Promise(r=>{ recd.onstop=r });
-  let done=false, canceled=false;
+  let done=false, canceled=false, short=false, hidden=false;
   const finish=()=>{ if(done)return; done=true; try{v.pause()}catch(e){} try{ if(recd.state!=="inactive")recd.stop() }catch(e){} };
+  /* leaving Jammy pauses the video, which would leave a gap */
+  const onVis=()=>{ if(document.hidden&&!done){ hidden=true; finish() } };
+  document.addEventListener("visibilitychange",onVis);
   if(trimmerHook)trimmerHook({cancel:()=>{ canceled=true; finish() }});
   v.loop=false; v.muted=false; v.playbackRate=1;
   await new Promise(r=>{ const k=()=>r(); v.addEventListener("seeked",k,{once:true}); try{ v.currentTime=start }catch(e){ r() } setTimeout(r,3000) });
   try{ x.drawImage(v,0,0,W,H) }catch(e){}
   recd.start(500);
-  try{ await v.play() }
-  catch(e){ finish(); await stopped; throw new Error("cantvideo") }
+  /* play() that neither starts nor fails is a failure too */
+  const started=await Promise.race([
+    v.play().then(()=>true,()=>false),
+    new Promise(r=>setTimeout(()=>r(false),10000))
+  ]);
+  if(!started){ finish(); await stopped; document.removeEventListener("visibilitychange",onVis); throw new Error("cantvideo") }
   const draw=()=>{
     if(done)return;
     try{ x.drawImage(v,0,0,W,H) }catch(e){}
@@ -6734,11 +6771,18 @@ async function recordVideoPart(file,probe,o,onProgress,trimmerHook){
   };
   requestAnimationFrame(draw);
   v.addEventListener("ended",finish,{once:true});
-  const guard=setTimeout(finish,(len+10)*1000);
+  /*  If playback stalls part-way, stop - and say so, rather than
+      posting a video that ends early. */
+  const guard=setTimeout(()=>{ if(!done){ short=true; finish() } },(len*1.6+20)*1000);
   await stopped; clearTimeout(guard);
+  document.removeEventListener("visibilitychange",onVis);
+  if(!canceled&&!hidden&&v.currentTime<end-0.5&&!v.ended)short=true;
   try{ if(v.__jsrc&&dest){ v.__jsrc.disconnect(); v.__jsrc.connect(ac.destination) } }catch(e){}  /* the preview can be heard again */
   cs.getTracks().forEach(t=>{ try{t.stop()}catch(e){} });
+  try{ c.remove() }catch(e){}
   if(canceled)throw new Error("canceled");
+  if(hidden)throw new Error("background");
+  if(short)throw new Error("stalled");
   const type=mime.split(";")[0];
   const blob=new Blob(chunks,{type});
   if(!blob.size)throw new Error("cantvideo");
@@ -7177,16 +7221,23 @@ async function trUse(){
       if(Ctx){ TR.ac=TR.ac||new Ctx(); const r=TR.ac.resume(); if(r&&r.catch)r.catch(()=>{}) }
     }catch(e){}
     recorder={media:TR.media,ac:TR.ac||null};
+    /*  Played once inside the tap, an iPhone lets this player start
+        again later on its own - which the recording needs. */
+    if(webkitOnly()){
+      try{ const m=TR.media; m.muted=false; const pp=m.play(); if(pp&&pp.catch)pp.catch(()=>{}); m.pause() }catch(e){}
+    }
   }
   TR.busy=true;
   const busy=$("#tr-busy"); busy.hidden=false;
   const msg=$("#tr-bmsg"), bar=$("#tr-bpct");
   msg.textContent=rule.out==="video"?"Making your video ready to post\u2026":"Cutting out your part\u2026";
+  if(rule.out==="video"&&recorder&&webkitOnly())
+    msg.textContent="Making your video ready to post \u2014 keep Jammy open. It takes about as long as the part you chose.";
   bar.style.width="2%";
   try{
     const r=await clipExport(file,probe,{start:TR.start,end:TR.end,out:rule.out,rule,recorder},
       p=>{ bar.style.width=Math.max(2,Math.min(100,p*100))+"%";
-           if(rule.out==="video")msg.textContent="Making your video ready to post\u2026 "+Math.round(p*100)+"%" },
+           if(rule.out==="video")msg.textContent="Making your video ready to post\u2026 "+Math.round(p*100)+"%"+(recorder&&webkitOnly()?" \u2014 keep Jammy open":"") },
       conv=>{ TR.conv=conv });
     TR.busy=false;
     trClose(false,Object.assign(r,{start:TR.start,end:TR.end,trimmed:true}));

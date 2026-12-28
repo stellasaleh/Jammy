@@ -214,6 +214,35 @@ const fs_size_mp3 = fs.statSync(path.join(FIX, "song-2min.mp3")).size;
   ok(!(await trimOpen()), "Escape backs out and keeps what was attached");
   await p.evaluate(() => document.querySelector("#sheet").classList.remove("on"));
 
+  console.log("\n4b. ON AN IPHONE: THE PART IS PLAYED AND RECORDED");
+  /*  Stella, 28 Dec: the phone sat on "Making your video ready to
+      post, 0%" for three minutes. On an iPhone the redraw is skipped:
+      the trimmer's own player plays the part and it is recorded
+      (recordVideoPart). Here the browser is told it is an iPhone. */
+  await p.evaluate(() => { window.__wk = webkitOnly; window.webkitOnly = () => true; composerForm("note", null) });
+  await p.waitForTimeout(250);
+  await p.setInputFiles("#cp-file", path.join(FIX, "portrait-90s.mp4"));
+  await waitTrim(true);
+  await p.waitForTimeout(600);
+  await p.evaluate(() => { trSet(10, 18, "move"); trFollow(); trPaint() });
+  await p.click("#tr-use");
+  await p.waitForTimeout(1500);
+  const busy = await p.evaluate(() => ({ msg: (document.querySelector("#tr-bmsg") || {}).textContent || "", pct: (document.querySelector("#tr-bpct") || {}).style ? document.querySelector("#tr-bpct").style.width : "" }));
+  ok(/keep Jammy open/.test(busy.msg) && parseFloat(busy.pct) > 2, "it starts straight away, moves, and says to keep Jammy open", JSON.stringify(busy));
+  await waitTrim(false, 40000);
+  await p.waitForFunction(() => !!document.querySelector("#cp-mediaprev .attached"), null, { timeout: 15000 }).catch(() => {});
+  const out4b = await p.evaluate(async () => {
+    const f = [...ATTACHED.values()].pop(); if (!f) return null;
+    const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.src = URL.createObjectURL(f);
+    await new Promise(r => { v.onloadedmetadata = r; setTimeout(r, 6000) });
+    let dur = v.duration;
+    if (!isFinite(dur)) { v.currentTime = 1e6; await new Promise(r => { v.ondurationchange = r; setTimeout(r, 3000) }); dur = v.duration }
+    return { type: f.type, size: f.size, dur, w: v.videoWidth, h: v.videoHeight };
+  });
+  ok(out4b && /^video\//.test(out4b.type) && Math.abs(out4b.dur - 8) < 1, "what gets attached is the 8 seconds chosen, as a video", JSON.stringify(out4b));
+  ok(out4b && out4b.h > out4b.w, "upright, as filmed", JSON.stringify(out4b));
+  await p.evaluate(() => { window.webkitOnly = window.__wk; document.querySelector("#sheet").classList.remove("on") });
+
   console.log("\n5. TOO BIG, EVEN THOUGH SHORT ENOUGH");
   /*  A 4K phone video of 40 seconds is short enough for a post and
       far too big for the storage plan. Rather than make a 50 MB
