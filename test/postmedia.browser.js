@@ -120,6 +120,13 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
   const srv = http.createServer((req, res) => {
     const u = req.url.split("?")[0];
     if (u === "/api.js") { res.writeHead(200, { "Content-Type": "text/javascript" }); res.end(FAKE); return; }
+    if (u.startsWith("/_m/") && u.endsWith(".mp4")) {
+      fs.readFile(path.join(__dirname, "fixtures", "withsound.mp4"), (e, d) => {
+        if (e) { res.writeHead(404); res.end("no"); return; }
+        res.writeHead(200, { "Content-Type": "video/mp4" }); res.end(d);
+      });
+      return;
+    }
     if (u === "/shot.png" || u.startsWith("/_m/")) {
       res.writeHead(200, { "Content-Type": "image/png" }); res.end(PNG); return;
     }
@@ -509,6 +516,64 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
     ok(vid.src === "/_m/u9/posts/v.jpg",
        "pointed at the uploaded frame", "src was " + vid.src);
     ok(vid.play, "and it still says it is a video");
+
+    /*  Stella: "When someone posts a video and you click on it,
+        instead of playing in its own frame it plays in a different
+        popped up window." Tapping it now plays it right there. */
+    const box0 = await page.evaluate(() => { const r = document.querySelector("#feed .pmedia").getBoundingClientRect(); return { w: r.width, h: r.height }; });
+    await page.click("#feed .pmedia");
+    await page.waitForFunction(() => { const v = document.querySelector("#feed .pmedia video"); return v && v.currentTime > 0.2; }, null, { timeout: 8000 }).catch(() => {});
+    const inl = await page.evaluate(() => {
+      const pm = document.querySelector("#feed .pmedia"), v = pm && pm.querySelector("video");
+      const r = pm.getBoundingClientRect();
+      return { video: !!v, playing: !!(v && !v.paused && v.currentTime > 0.2), inline: !!(v && v.hasAttribute("playsinline")),
+               controls: !!(v && v.controls), sheet: document.querySelector("#sheet").classList.contains("on"),
+               w: r.width, h: r.height, src: v ? v.getAttribute("src") : "", poster: v ? v.getAttribute("poster") : "" };
+    });
+    ok(inl.video && inl.playing, "tapping the video plays it inside the post", JSON.stringify(inl));
+    ok(!inl.sheet, "with no pop-up window over the feed");
+    ok(inl.inline && inl.controls, "in place on an iPhone too, with its own controls");
+    ok(Math.abs(inl.w - box0.w) < 1 && Math.abs(inl.h - box0.h) < 1, "and the frame keeps its size", JSON.stringify({ before: box0, after: { w: inl.w, h: inl.h } }));
+    ok(inl.src === "/_m/u9/posts/v.mp4" && inl.poster === "/_m/u9/posts/v.jpg", "playing the posted file, starting from its still frame", JSON.stringify(inl));
+
+    /*  Tapping its controls must not start it over or open anything. */
+    await page.click("#feed .pmedia video");
+    await page.waitForTimeout(300);
+    ok(await page.evaluate(() => document.querySelectorAll("#feed .pmedia video").length === 1 && !document.querySelector("#sheet").classList.contains("on")),
+       "tapping the playing video doesn't open anything else");
+
+    /*  Something else redrawing the feed - a like, a new post - must
+        not cut the video off. */
+    const t1 = await page.evaluate(async () => {
+      const v = document.querySelector("#feed .pmedia video"); if (v.paused) await v.play().catch(() => {});
+      const el = v; renderFeed();
+      const again = document.querySelector("#feed .pmedia video");
+      return { same: again === el, paused: again ? again.paused : true };
+    });
+    await page.waitForTimeout(300);
+    ok(t1.same && !(await page.evaluate(() => document.querySelector("#feed .pmedia video").paused)), "and it keeps playing when the feed redraws", JSON.stringify(t1));
+
+    /*  Scrolled away, it pauses instead of playing to nobody. */
+    await page.evaluate(() => go("radio"));
+    await page.waitForTimeout(600);
+    ok(await page.evaluate(() => document.querySelector("#feed .pmedia video").paused), "leaving the feed pauses it");
+    await page.evaluate(() => go("feed"));
+    await page.waitForTimeout(300);
+
+    /*  A photo still opens bigger, the way it did. */
+    await page.evaluate(() => {
+      window.__feed = [{ id: "fp1", author_id: "u9", body: "the room", tag: "note", track_id: null,
+        media_path: "u9/posts/p.jpg", fields: {}, created_at: new Date().toISOString(), like_count: 0, comment_count: 0,
+        author_name: "Hasan Oro", author_handle: "hasan", author_city: "Boston", author_photo: null, liked_by_me: false, mine: false,
+        band_id: null, band_name: null, band_avatar: null, edited_at: null }];
+      feedCursor = null; feedEnd = false; LIVEPOSTS = []; return loadFeed();
+    });
+    await page.waitForTimeout(700);
+    await page.click("#feed .pmedia");
+    await page.waitForTimeout(500);
+    ok(await page.evaluate(() => document.querySelector("#sheet").classList.contains("on") && !!document.querySelector("#mv-stage img")),
+       "a photo still opens bigger when you tap it");
+    await page.evaluate(() => document.querySelector("#sheet").classList.remove("on"));
 
     /*  A post made before the poster existed must not break. Every
         video posted up to today has no poster_path at all. */

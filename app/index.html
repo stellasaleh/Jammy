@@ -738,6 +738,10 @@ button.bavbig,button.avbig{cursor:pointer}
   background:var(--surface2);height:0}
 .pmedia img,.pmedia .noposter{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .pmedia .noposter svg{width:100%;height:100%}
+.pmedia.playing{background:#000;cursor:default}
+.pmedia.playing video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.pmerr{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(8,3,6,.8);color:#fff;font-size:12.5px;
+  line-height:1.4;padding:8px 10px;border-radius:10px;pointer-events:none}
 .vplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;
   background:rgba(8,3,6,.52);backdrop-filter:blur(4px);display:grid;place-items:center;border:1.5px solid rgba(255,255,255,.75)}
 .vplay svg{width:15px;height:15px;fill:#fff}
@@ -2829,7 +2833,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27i";
+const BUILD="2026-12-27j";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -7371,7 +7375,9 @@ function feedFiltered(){
   return all.filter(p=>p.type===feedTab);
 }
 function renderFeed(){
-  const f=$("#feed");f.innerHTML="";
+  const f=$("#feed");
+  const putBack=keepPlaying(f);
+  f.innerHTML="";
 
   const tabs=el("div","pills feedtabs");
   FEED_TABS.forEach(([k,label])=>{
@@ -7410,6 +7416,7 @@ function renderFeed(){
     more.onclick=()=>{feedShown+=FEED_PAGE;renderFeed();};
     f.appendChild(more);
   }
+  putBack();
   renderStories();
 }
 /*  One like, one place.
@@ -7482,11 +7489,7 @@ $("#feed").addEventListener("click",e=>{
     return;
   }
   const pm=e.target.closest("[data-media]");
-  if(pm){
-    const card=pm.closest(".post");
-    const id=pm.dataset.media;
-    openMediaViewer(id,postByMedia(id));return;
-  }
+  if(pm){mediaTap(pm);return}
   const mo=e.target.closest("[data-more]");
   if(mo){openPostMenu(mo.dataset.more);return}
   const sv=e.target.closest("[data-save]");
@@ -10572,7 +10575,7 @@ function renderYou(){
     if(sv){const id=sv.dataset.save;S.saved=S.saved||{};S.saved[id]=!S.saved[id];save();renderFeed();renderYou();
       toast(S.saved[id]?"Saved":"Removed from saved");return}
     const pm=e.target.closest("[data-media]");
-    if(pm){openMediaViewer(pm.dataset.media,postByMedia(pm.dataset.media));return}
+    if(pm){mediaTap(pm);return}
     const tr=e.target.closest("[data-track]");
     if(tr){const[w,ix]=tr.dataset.track.split("|");const who=w==="me"?S.me:A(w);
       if(who&&who.tracks&&who.tracks[+ix])play(who.tracks[+ix],who);return}
@@ -12017,6 +12020,79 @@ function mediaBlock(m){
              :`<div class="noposter">${art(hash(m.id),"",{k:"pm"})}</div>`}
     ${m.kind==="video"?`<span class="vplay"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span>
       <span class="vlen">${m.dur?mmss(m.dur):"Video"}</span>`:""}</div>`;
+}
+
+/*  A VIDEO PLAYS WHERE IT IS.
+
+    Tapping a video used to open it again in a sheet that slid up over
+    the feed - a second window for something already on screen. Now
+    the still frame is swapped for the video itself, in the same frame
+    and the same shape, and it plays there with its own controls.
+
+    The <video> is built and play() is called inside the tap itself,
+    before anything is awaited. iPhones only let a page start sound
+    from inside a tap; ask after a wait and Safari plays it muted or
+    not at all. playsinline stops an iPhone from throwing it to full
+    screen - the person can still choose full screen from its controls.
+
+    Photos still open bigger in the sheet, because a photo has nothing
+    to "play" and seeing it larger is the point of tapping it. */
+function mediaTap(pm){
+  if(pm.classList.contains("playing"))return;   // taps on its own controls
+  const id=pm.dataset.media, post=postByMedia(id);
+  const m=post&&post.media&&post.media.id===id?post.media:null;
+  if(!m||m.kind!=="video"){openMediaViewer(id,post);return}
+  const start=url=>{
+    const v=document.createElement("video");
+    v.src=url; v.controls=true; v.preload="auto";
+    v.setAttribute("playsinline",""); v.setAttribute("webkit-playsinline","");
+    const still=pm.querySelector("img");
+    if(still&&still.getAttribute("src"))v.poster=still.getAttribute("src");
+    v.setAttribute("aria-label","Video attached to this post");
+    pm.classList.add("playing");
+    pm.innerHTML=""; pm.appendChild(v);
+    watchInline(v);
+    v.addEventListener("error",()=>{
+      if(!pm.isConnected)return;
+      pm.insertAdjacentHTML("beforeend",`<div class="pmerr">This video won't play here. Check your signal and tap Play again.</div>`);
+    },{once:true});
+    const go=v.play();
+    if(go&&go.catch)go.catch(()=>{});            // blocked autoplay: the Play control is right there
+  };
+  if(m.url){start(m.url);return}
+  /*  Only the signed-out demo keeps media on the phone that added it. */
+  clipURL(id).then(url=>{
+    if(url)start(url);
+    else toast("In the signed-out demo, videos stay on the phone they were added from");
+  });
+}
+/*  One sound at a time: a video starting in a post stops the music
+    player and any other video in a post; music starting stops the
+    video. A video scrolled off screen, or on a tab you have left,
+    pauses itself rather than playing to nobody. */
+const INLINE_IO=("IntersectionObserver" in window)?new IntersectionObserver(es=>{
+  es.forEach(e=>{if(!e.isIntersecting&&!e.target.paused)e.target.pause()});
+},{threshold:0.15}):null;
+function watchInline(v){if(INLINE_IO)INLINE_IO.observe(v)}
+document.addEventListener("play",e=>{
+  const t=e.target;
+  if(!(t instanceof HTMLMediaElement))return;
+  document.querySelectorAll(".pmedia.playing video").forEach(v=>{if(v!==t&&!v.paused)v.pause()});
+  if(t.closest&&t.closest(".pmedia")&&typeof nowPlaying!=="undefined"&&nowPlaying)stopAudio();
+},true);
+/*  The feed is redrawn whenever anything changes - a like, a new post
+    arriving. Without this a video stopped dead the moment anybody
+    liked anything. The playing frame is lifted out and put straight
+    back into the new card in the same moment, so it never stops. */
+function keepPlaying(host){
+  const keep={};
+  host.querySelectorAll(".pmedia.playing").forEach(n=>{keep[n.dataset.media]=n});
+  return ()=>{
+    Object.keys(keep).forEach(id=>{
+      const fresh=[...host.querySelectorAll(".pmedia")].find(n=>n.dataset.media===id);
+      if(fresh)fresh.replaceWith(keep[id]);
+    });
+  };
 }
 
 async function openMediaViewer(mediaId,post){
