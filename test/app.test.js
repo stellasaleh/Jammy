@@ -286,6 +286,8 @@ async function boot(live, apiOpts) {
   const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: "https://jammy.social/" });
   const w = dom.window;
   w.JAMMY_LIVE = live;
+  /* the "are you a person" check is tested in signin.browser.js; off here */
+  w.JAMMY_CONFIG = Object.assign({}, w.JAMMY_CONFIG || {}, { turnstileSiteKey: "" });
   w.JammyAPI = live ? makeAPI(apiOpts || {}) : null;
   w.matchMedia = w.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
   w.scrollTo = () => {};

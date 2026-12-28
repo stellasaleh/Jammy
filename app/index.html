@@ -2080,8 +2080,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js"></script>
-<script src="api.js"></script>
+<script src="config.js?v=2026-12-28n"></script>
+<script src="api.js?v=2026-12-28n"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3116,7 +3116,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28m";
+const BUILD="2026-12-28n";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -14817,6 +14817,8 @@ function authMessage(e){
   if(m.includes("email rate limit")||m.includes("over_email_send_rate_limit"))
     return "Jammy's email allowance is used up for this hour — that's us, not you. "+
            (AUTH_ON.google?"Use Continue with Google, or try again in an hour.":"Try again in an hour.");
+  if(m.includes("captcha"))
+    return "Jammy couldn't confirm you're a person. Reload the page and try again.";
   if(m.includes("rate limit")||m.includes("too many"))
     return "Too many tries. Wait a few minutes and try again.";
   if(m.includes("expired")||m.includes("invalid")||m.includes("otp"))
@@ -15816,7 +15818,14 @@ async function googleDirectReturned(token){
     answers {token:null} straight away and sign-in is as before. The
     key is public. The secret half lives only in Supabase. */
 let TS_LOAD=null, TS_ID=null, TS_WAIT=null;
-function turnstileKey(){ return ((window.JAMMY_CONFIG||{}).turnstileSiteKey||"").trim() }
+/*  The public site key, also written here so a phone holding an older
+    cached config.js still sends the check once Supabase requires it. */
+const TURNSTILE_SITE_KEY="0x4AAAAAAHGfGQOMVZCjJwQ1";
+function turnstileKey(){
+  const c=window.JAMMY_CONFIG||{};
+  if("turnstileSiteKey" in c&&!c.turnstileSiteKey)return "";   /* switched off on purpose */
+  return String(c.turnstileSiteKey||TURNSTILE_SITE_KEY).trim();
+}
 function loadTurnstile(){
   if(window.turnstile)return Promise.resolve(window.turnstile);
   if(!TS_LOAD)TS_LOAD=new Promise((ok,no)=>{
@@ -15825,6 +15834,8 @@ function loadTurnstile(){
     sc.async=true; sc.onload=()=>window.turnstile?ok(window.turnstile):no(new Error("load"));
     sc.onerror=()=>{ TS_LOAD=null; no(new Error("load")) };
     document.head.appendChild(sc);
+    /* a script that neither loads nor fails is a failure too */
+    setTimeout(()=>{ if(!window.turnstile){ TS_LOAD=null; no(new Error("load")) } },15000);
   });
   return TS_LOAD;
 }

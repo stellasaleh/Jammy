@@ -27,7 +27,7 @@ window.JAMMY_CONFIG = {
       page for everyone. Empty means no check. NEVER put the Turnstile
       SECRET key here - that one goes only into Supabase
       (Authentication -> Attack Protection). */
-  turnstileSiteKey: "",
+  turnstileSiteKey: "0x4AAAAAAHGfGQOMVZCjJwQ1",
 
   /*  Google sign-in, the short way round.
 

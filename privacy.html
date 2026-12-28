@@ -151,6 +151,7 @@ footer a{white-space:nowrap}
 <p>Running Jammy means a small number of other companies handle some of your data. These are all of them:</p>
 <ul>
   <li><strong>Supabase</strong> — our database, sign-in and file storage. Everything described above is stored there.</li>
+  <li><strong>Cloudflare Turnstile</strong> — the “are you a person” check on the sign-in screen, which keeps bots from making accounts. While you sign in, Cloudflare sees your internet address and some details of your browser. It is not given your email address or anything you post.</li>
   <li><strong>Resend</strong> — sends the emails with your sign-in code. It receives your email address and the code, and nothing else.</li>
   <li><strong>GitHub Pages</strong> — serves the app itself. Like any web host, it sees the internet address of visitors.</li>
   <li><strong>Google</strong> — two things. Jammy loads two typefaces from Google's font service, which means Google receives your internet address when a page loads. And if you choose <strong>Continue with Google</strong>, Google handles that sign-in and tells us your email address, name and profile picture. If you sign in with an email code instead, no account information goes to Google.</li>
