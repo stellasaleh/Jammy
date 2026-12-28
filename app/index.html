@@ -165,7 +165,18 @@ nav .nb[hidden]{display:none}
 /* ---------- mini player ---------- */
 #mini{flex:none;display:none;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);
   background:linear-gradient(90deg,rgba(229,40,92,.16),rgba(255,199,90,.10));position:relative;overflow:hidden}
-#mini.on{display:flex}
+#mini.on{display:flex;flex-wrap:wrap}
+#mini.paused .eq i{animation-play-state:paused}
+.mpx{width:34px;height:34px;border:0;background:none;color:var(--dim);display:grid;place-items:center;flex:none;padding:0;cursor:pointer}
+.mpx svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+/*  The bar you drag. A real range input: it drags with a finger,
+    jumps where you tap, and works with arrow keys and VoiceOver. */
+.mpseek{flex-basis:100%;display:flex;align-items:center;gap:10px;margin-top:2px;
+  font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;font-size:11px;color:var(--dim)}
+.mpseek[hidden]{display:none}
+.mpseek span{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
+.mpseek input{flex:1;min-width:0;height:28px;margin:0;accent-color:var(--mag);cursor:pointer;background:none}
+.cwave.scrub{cursor:pointer;touch-action:none}
 #mini .cov{width:38px;height:38px;border-radius:10px;overflow:hidden;flex:none}
 #mini .cov svg{width:100%;height:100%;display:block}
 #mini .t{flex:1;min-width:0}
@@ -650,6 +661,11 @@ button.bavbig,button.avbig{cursor:pointer}
 .mrow2 .ph{width:42px;height:42px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;
   font-size:14px;font-weight:700;color:var(--dim);flex:none}
 .mrow2 .t{flex:1;min-width:0}
+.mrm{flex:none;border:1px solid var(--line);background:none;color:var(--mag);border-radius:99px;
+  padding:0 14px;min-height:36px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.mrm:active{opacity:.7}
+.mremove{display:none;padding:12px 16px;border-bottom:1px solid var(--line)}
+.mremove.on{display:block}
 .mrow2 .t b{display:block;font-size:14.5px}
 .mrow2 .t span{display:block;font-size:12.5px;color:var(--dim)}
 .mrow2 .tagme{font-size:10px;font-weight:700;color:var(--mag);border:1px solid var(--mag);border-radius:999px;padding:1px 7px}
@@ -1255,6 +1271,8 @@ button.bavbig,button.avbig{cursor:pointer}
 /* the photo sits exactly over the artwork behind it */
 .avstack{position:relative;display:block;width:100%;height:100%}
 .avstack>svg,.avstack>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* a round logo enlarged until its circle covers a rounded-square tile */
+.avstack>img.logofill{transform:scale(1.2)}
 /* "You are running an old copy" — the one message that must be
    readable over anything else on the screen. */
 .updbar{position:fixed;left:0;right:0;z-index:120;display:flex;align-items:center;gap:10px;
@@ -1579,7 +1597,7 @@ div.ptype+.fieldrow{margin-top:10px}
 .ybtile{flex:none;width:76px;text-align:left}
 .ybart{width:72px;height:72px;border-radius:20px;overflow:hidden}
 .ybart svg{width:100%;height:100%;display:block}
-.ybtile span{font-size:12px;line-height:1.3;margin-top:8px;color:var(--text);
+.ybtile>span{font-size:12px;line-height:1.3;margin-top:8px;color:var(--text);
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .setrow .vswitch{flex:none;margin-left:12px}
 .setrow .vswitch button{padding:8px 14px}
@@ -1933,6 +1951,12 @@ a.evrow{text-decoration:none;color:inherit}
     <div class="t"><b id="mp-title">—</b><span id="mp-by"></span></div>
     <div class="eq"><i></i><i></i><i></i><i></i></div>
     <button class="pbtn" id="mp-btn" aria-label="Pause"></button>
+    <button class="mpx" id="mp-x" aria-label="Close the player"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="mpseek" id="mp-seekrow" hidden>
+      <span id="mp-cur">0:00</span>
+      <input type="range" id="mp-seek" min="0" max="1000" step="1" value="0" aria-label="Position in the track">
+      <span id="mp-dur">0:00</span>
+    </div>
   </div>
 
   <nav>
@@ -2094,7 +2118,52 @@ function photoSrc(p){
     ugliest failure in any app and it would be shown to everybody,
     not just the person whose photo it is. */
 function photoOver(src,fallbackArt){
-  return `<span class="avstack">${fallbackArt}<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+  return `<span class="avstack">${fallbackArt}<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()" onload="fitLogo(this)"></span>`;
+}
+/*  A LOGO ON A WHITE SQUARE, IN A SQUARE TILE.
+
+    Pictures are framed in a circle, so a round logo is usually saved
+    as a circle on a plain white square. In a round frame the white
+    never shows. In a rounded-square tile - "Your bands", the band
+    list, search - the white corners did, and The Flamingos looked
+    like a sticker stuck on crooked.
+
+    So when a picture sits in a tile that isn't round, its four corners
+    are checked. If they are all the same flat colour, it is a logo on
+    a plain background, and it is enlarged just enough for the circle
+    to fill the tile. Photographs never have four matching flat
+    corners, so they are left exactly as they are. */
+const LOGO_FIT=new Map();
+function fitLogo(img){
+  try{
+    const box=img.parentElement&&img.parentElement.parentElement;
+    if(!box)return;
+    const w=box.getBoundingClientRect().width;
+    const rad=parseFloat(getComputedStyle(box).borderTopLeftRadius)||0;
+    if(!w||rad>=w*0.45)return;                     /* round already: nothing shows */
+    const src=img.currentSrc||img.src;
+    const apply=yes=>{if(yes)img.classList.add("logofill")};
+    if(LOGO_FIT.has(src)){apply(LOGO_FIT.get(src));return}
+    const probe=new Image();
+    if(!/^(data|blob):/.test(src))probe.crossOrigin="anonymous";
+    probe.onload=()=>{
+      let yes=false;
+      try{
+        const N=40,c=document.createElement("canvas");c.width=c.height=N;
+        const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(probe,0,0,N,N);
+        const d=x.getImageData(0,0,N,N).data;
+        const px=(i,j)=>{const k=(j*N+i)*4;return [d[k],d[k+1],d[k+2],d[k+3]]};
+        const patch=(i0,j0)=>{const a=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)a.push(px(i0+i,j0+j));return a};
+        const corners=[patch(0,0),patch(N-3,0),patch(0,N-3),patch(N-3,N-3)].flat();
+        const ref=corners[0];
+        const near=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])<36&&Math.abs(a[3]-b[3])<40;
+        const mid=px(N>>1,N>>1);
+        yes=corners.every(p=>near(p,ref))&&!near(mid,ref);
+      }catch(e){yes=false}                          /* a picture we may not read: leave it */
+      LOGO_FIT.set(src,yes);apply(yes);
+    };
+    probe.src=src;
+  }catch(e){}
 }
 function avatarOf(p){
   if(!p)return art(hash("unknown"),"?",{size:150,k:"a"});
@@ -2833,7 +2902,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27l";
+const BUILD="2026-12-27m";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3441,6 +3510,7 @@ function playReal(track,artist,uid){
     realAudio=new Audio();
   }
   realAudio.src=url;
+  wireSeek(realAudio);
   realAudio.onended=()=>{reportPlay(true);stopAudio()};
   realAudio.onerror=()=>{toast("Couldn't play that recording");stopAudio()};
 
@@ -3448,7 +3518,7 @@ function playReal(track,artist,uid){
      stops the chart being climbed by tapping play is not the length but the
      dedupe: one play per person per track per day, however often. */
   realPlayedFor=0;
-  realTimer=setInterval(()=>{realPlayedFor++;if(realPlayedFor===PLAY_COUNTS_AT)reportPlay()},1000);
+  realTimer=setInterval(()=>{if(!realAudio||realAudio.paused)return;realPlayedFor++;if(realPlayedFor===PLAY_COUNTS_AT)reportPlay()},1000);
 
   /* play() returns a promise in current browsers and nothing at all in
      older Safari, so it cannot be assumed to have .catch */
@@ -3513,7 +3583,7 @@ function reportPlay(finished){
 
 function play(track,artist){
   const uid=trackUid(track,artist);
-  if(nowPlaying===uid){stopAudio();return}
+  if(nowPlaying===uid){if(realAudio){mpToggle();return}stopAudio();return}
 
   /* a real file beats a synthesised stand-in, always */
   if(track&&track.path){playReal(track,artist,uid);return}
@@ -3534,7 +3604,8 @@ function play(track,artist){
   catch(e){toast("Audio isn't available in this browser");return}
   nowPlaying=uid;
   S.plays[uid]=(S.plays[uid]||0)+1;save();
-  $("#mini").classList.add("on");
+  $("#mini").classList.add("on");$("#mini").classList.remove("paused");
+  $("#mp-seekrow").hidden=true;
   $("#mp-cov").innerHTML=art(hash(uid),initials(artist.name),{size:170,k:"m"});
   $("#mp-title").textContent=track.title;
   $("#mp-by").textContent=artist.name+" · "+track.key+" · "+track.bpm+" bpm";
@@ -3570,7 +3641,64 @@ function play(track,artist){
     rafT=requestAnimationFrame(frame);
   }
 }
-$("#mp-btn").onclick=()=>stopAudio();
+/*  Pause keeps your place. It used to stop the track and close the
+    player, so the only way back to the middle of a song was from the
+    top. The x closes it. */
+function mpToggle(){
+  if(!realAudio){stopAudio();return}
+  const uid=nowPlaying;
+  if(realAudio.paused){
+    const p=realAudio.play();if(p&&p.catch)p.catch(()=>{});
+  }else realAudio.pause();
+  const on=!realAudio.paused;
+  $("#mp-btn").innerHTML=on?ICON_PAUSE:ICON_PLAY;
+  $("#mp-btn").setAttribute("aria-label",on?"Pause":"Play");
+  $("#mini").classList.toggle("paused",!on);
+  if(uid)document.querySelectorAll(`[data-play="${cssEsc(uid)}"]`).forEach(b=>b.innerHTML=on?ICON_PAUSE:ICON_PLAY);
+}
+$("#mp-btn").onclick=()=>mpToggle();
+$("#mp-x").onclick=()=>stopAudio();
+
+/*  DRAG TO REWIND.
+
+    The player had no position at all: a track played from the top and
+    the only control was stop. Now there is a bar under it showing where
+    you are and how long it is, and dragging it moves the music - back
+    to hear a part again, forward to skip one. */
+function wireSeek(a){
+  const row=$("#mp-seekrow"),bar=$("#mp-seek"),cur=$("#mp-cur"),dur=$("#mp-dur");
+  let dragging=false;
+  const len=()=>isFinite(a.duration)&&a.duration>0?a.duration:0;
+  const show=()=>{
+    if(realAudio!==a)return;
+    const d=len();
+    dur.textContent=d?mmss(d):"--:--";
+    if(!dragging){
+      bar.value=d?Math.round(1000*a.currentTime/d):0;
+      cur.textContent=mmss(a.currentTime);
+    }
+    bar.disabled=!d;
+  };
+  row.hidden=false;bar.value=0;cur.textContent="0:00";dur.textContent="--:--";
+  ["loadedmetadata","durationchange","timeupdate","seeked"].forEach(ev=>a.addEventListener(ev,show));
+  ["play","pause"].forEach(ev=>a.addEventListener(ev,()=>{
+    if(realAudio!==a)return;
+    $("#mini").classList.toggle("paused",a.paused);
+    $("#mp-btn").innerHTML=a.paused?ICON_PLAY:ICON_PAUSE;
+    $("#mp-btn").setAttribute("aria-label",a.paused?"Play":"Pause");
+  }));
+  bar.oninput=()=>{
+    if(realAudio!==a)return;
+    dragging=true;
+    const d=len();if(d)cur.textContent=mmss(d*bar.value/1000);
+  };
+  bar.onchange=()=>{
+    if(realAudio!==a)return;
+    const d=len();
+    if(d){try{a.currentTime=d*bar.value/1000}catch(e){}}
+    dragging=false;show();
+  };
+}
 function waveBars(uid,n){
   const r=rng(hash(uid));let h="";
   for(let i=0;i<(n||40);i++){const v=20+Math.abs(Math.sin(i*.6))*45+r()*35;h+=`<i style="height:${Math.min(100,v)}%"></i>`}
@@ -9907,6 +10035,7 @@ function renderMsgs(){
         <span class="cliplab">${esc(m.label||"Jam clip")}${m.size?" · "+Math.max(1,Math.round(m.size/1024))+" KB":""}</span>`;
       const btn=d.querySelector(".cplay");
       btn.onclick=()=>playClip(m.clipId,btn,d.querySelector(".cwave"));
+      wireClipScrub(d.querySelector(".cwave"),m.clipId,btn,m.dur);
       box.appendChild(d);
       return;
     }
@@ -11464,6 +11593,42 @@ async function playClip(id,btn,waveEl){
   };
   clipRaf=requestAnimationFrame(frame);
 }
+/*  A voice clip's waveform is its scrub bar: touch it to jump there,
+    drag along it to move through the clip. Touching a clip that isn't
+    playing starts it from that point. */
+function wireClipScrub(wave,id,btn,fallbackDur){
+  if(!wave)return;
+  wave.classList.add("scrub");
+  wave.setAttribute("role","slider");
+  wave.setAttribute("aria-label","Position in the clip");
+  wave.tabIndex=0;
+  const frac=e=>{const r=wave.getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/(r.width||1)))};
+  const seekTo=f=>{
+    if(clipPlayingId!==id||!clipAudio)return;
+    const d=isFinite(clipAudio.duration)&&clipAudio.duration>0?clipAudio.duration:(fallbackDur||0);
+    if(!d)return;
+    try{clipAudio.currentTime=Math.min(d-0.05,f*d)}catch(e){}
+    [...wave.children].forEach((b,i,all)=>b.classList.toggle("hit",i/all.length<=f));
+  };
+  let down=false;
+  wave.addEventListener("pointerdown",async e=>{
+    e.preventDefault();down=true;
+    try{wave.setPointerCapture(e.pointerId)}catch(x){}
+    const f=frac(e);
+    if(clipPlayingId!==id){await playClip(id,btn,wave)}
+    seekTo(f);
+  });
+  wave.addEventListener("pointermove",e=>{if(down)seekTo(frac(e))});
+  const up=()=>{down=false};
+  wave.addEventListener("pointerup",up);wave.addEventListener("pointercancel",up);
+  wave.addEventListener("keydown",e=>{
+    if(clipPlayingId!==id||!clipAudio)return;
+    if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
+      e.preventDefault();
+      try{clipAudio.currentTime=Math.max(0,clipAudio.currentTime+(e.key==="ArrowRight"?5:-5))}catch(x){}
+    }
+  });
+}
 function stopClip(){
   if(clipRaf)cancelAnimationFrame(clipRaf);clipRaf=null;
   if(clipAudio){clipAudio.pause();clipAudio=null}
@@ -12596,15 +12761,22 @@ function openBand(id){
     }
     h.appendChild(row);
 
+    /*  Remove sits inside the member's own row, at the right, as its
+        own small button. It used to be a separate strip pulled up
+        under the row with a negative margin, which put it on top of
+        the person's photo. The "are you sure" opens in a box below
+        the row, which is empty and takes no space until then. */
     if(canRemove&&m.id){
-      const rm=el("div");
-      rm.style.cssText="padding:0 16px 11px;margin-top:-6px;border-bottom:1px solid var(--line)";
-      const rb=el("button","btn ghost","Remove from "+b.name);
-      rb.style.cssText="padding:8px 13px;font-size:13px";
+      const who=(m.p&&m.p.name)||m.name||"this person";
+      const rm=el("div","mremove");
+      const rb=el("button","mrm","Remove");
+      rb.type="button";
       rb.setAttribute("data-remove",m.id);
+      rb.setAttribute("aria-label","Remove "+who+" from "+b.name);
       rb.onclick=ev=>{ev.preventDefault();ev.stopPropagation();
-        confirmRemoveMember(b,m.id,(m.p&&m.p.name)||m.name||"this person",rm)};
-      rm.appendChild(rb);
+        rm.classList.add("on");confirmRemoveMember(b,m.id,who,rm)};
+      const chev=row.querySelector(".chev");
+      if(chev)row.insertBefore(rb,chev);else row.appendChild(rb);
       h.appendChild(rm);
     }
   });

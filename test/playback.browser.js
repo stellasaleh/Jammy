@@ -47,6 +47,32 @@ const ok=(c,w,e)=>{if(c){pass++;console.log("  ✓ "+w)}else{fail++;console.log(
  ok(typeof r1.decoded==="number"&&r1.decoded>0,
     "and audio bytes are being decoded: there IS sound",JSON.stringify(r1));
 
+ console.log("\n1b. YOU CAN DRAG TO REWIND, AND PAUSE KEEPS YOUR PLACE");
+ /* Stella: "you cannot rewind any clips easily, make it so that you
+    can drag and rewind audio tracks." */
+ const rs=await p.evaluate(async()=>{
+   const row=document.querySelector("#mp-seekrow"),bar=document.querySelector("#mp-seek");
+   const a=document.querySelector("#mp-cov video");
+   const before=a.currentTime;
+   bar.value=0; bar.dispatchEvent(new Event("input")); bar.dispatchEvent(new Event("change"));
+   await new Promise(r=>setTimeout(r,300));
+   const rewound=a.currentTime;
+   document.querySelector("#mp-btn").click();
+   await new Promise(r=>setTimeout(r,500));
+   const paused=a.paused, still=document.querySelector("#mini").classList.contains("on"), at=a.currentTime;
+   await new Promise(r=>setTimeout(r,600));
+   const held=Math.abs(a.currentTime-at)<0.05;
+   document.querySelector("#mp-btn").click();
+   await new Promise(r=>setTimeout(r,600));
+   return {shown:!row.hidden, dur:document.querySelector("#mp-dur").textContent, before, rewound, paused, still, held, resumed:!a.paused&&a.currentTime>at};
+ });
+ ok(rs.shown&&/^\d+:\d\d$/.test(rs.dur),"the player shows a bar with the track's length",JSON.stringify(rs));
+ ok(rs.before>1&&rs.rewound<0.8,"dragging it back to the start rewinds the track",JSON.stringify(rs));
+ ok(rs.paused&&rs.still&&rs.held,"pause stops it where it is and the player stays open",JSON.stringify(rs));
+ ok(rs.resumed,"and play carries on from the same place",JSON.stringify(rs));
+ await p.evaluate(()=>document.querySelector("#mp-x").click());
+ ok(await p.evaluate(()=>!document.querySelector("#mini").classList.contains("on")),"the x closes the player");
+
  console.log("\n2. A FILE WITH NO SOUND SAYS SO");
  const r2=await p.evaluate(async()=>{
    stopAudio();

@@ -413,6 +413,17 @@ const PRIME = `try { localStorage.setItem("jammy:v1", JSON.stringify({ onboarded
     b.id = b.id || "__rm"; return "#" + b.id;
   });
   ok(!!rmSel, "whoever runs the band is offered a way to remove somebody");
+  /*  Stella: the button sat "completely out of line and into Stella's
+      profile picture". It must be its own thing, clear of the photo. */
+  const rmBox = await page.evaluate(() => {
+    const b = document.querySelector("[data-remove]"); if (!b) return null;
+    const row = b.closest(".mrow2"), av = row && row.querySelector(".av,.ph");
+    const r = b.getBoundingClientRect(), a = av ? av.getBoundingClientRect() : null;
+    const overlap = a ? !(r.right <= a.left || r.left >= a.right || r.bottom <= a.top || r.top >= a.bottom) : true;
+    return { inRow: !!row, overlap, h: r.height };
+  });
+  ok(rmBox && rmBox.inRow && !rmBox.overlap && rmBox.h >= 32,
+     "Remove sits in the member's own row, clear of their photo", JSON.stringify(rmBox));
   if (rmSel && await clickIt(rmSel, "Remove can be pressed")) {
     pass++; console.log("  ✓ Remove can be pressed");
     await page.waitForTimeout(300);
