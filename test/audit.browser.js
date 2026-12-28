@@ -168,6 +168,7 @@ window.__api = {
            removeMedia: (id) => { log("band.removeMedia"); return ok(null); },
            join: () => ok(false), leave: () => ok(true),
            addEvent: (b,e) => { log("addEvent:"+e.kind); return maybe("addEvent","e1"); },
+           editEvent: (id,e) => { log("editEvent:"+e.kind); return maybe("editEvent",id); },
            cancelEvent: () => ok(true), schedule_mine: () => ok([]),
            gigsNearMe: () => { log("gigsNearMe"); return maybe("gigs", POP ? gigs : []); },
            page: () => ok([]), askToJoin: () => ok("sent"),

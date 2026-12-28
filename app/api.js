@@ -735,8 +735,13 @@
 
     leave: (bandId) => call(() => sb.rpc("leave_band", { b: bandId })),
 
-    addEvent: (bandId, ev) =>
-      call(() => sb.rpc("add_band_event", {
+    /*  The venue's exact spot travels as p_lat / p_lng
+        (45_band_events_edit.sql). They are only sent when there is
+        one, and if the database has not had 45 run yet - so has no
+        such arguments - the event is saved without the spot rather
+        than not at all. */
+    async addEvent(bandId, ev) {
+      const args = {
         b: bandId,
         p_kind: ev.kind,
         p_starts_at: ev.startsAt,
@@ -745,6 +750,31 @@
         p_note: ev.note || null,
         p_ends_at: ev.endsAt || null,
         p_visibility: ev.visibility || null,
+      };
+      const pinned = ev.lat != null && ev.lng != null;
+      if (pinned) { args.p_lat = ev.lat; args.p_lng = ev.lng; }
+      const r = await call(() => sb.rpc("add_band_event", args));
+      if (r.error && pinned && /PGRST202|42883/.test(String(r.error.code || "")) ) {
+        delete args.p_lat; delete args.p_lng;
+        return call(() => sb.rpc("add_band_event", args));
+      }
+      return r;
+    },
+
+    /*  The whole event as it should now be. A spot left out means
+        "no spot" - the edit replaces, it does not merge. */
+    editEvent: (eventId, ev) =>
+      call(() => sb.rpc("edit_band_event", {
+        e: eventId,
+        p_kind: ev.kind,
+        p_starts_at: ev.startsAt,
+        p_place: ev.place || null,
+        p_address: ev.address || null,
+        p_note: ev.note || null,
+        p_visibility: ev.visibility || null,
+        p_lat: ev.lat != null ? ev.lat : null,
+        p_lng: ev.lng != null ? ev.lng : null,
+        p_ends_at: ev.endsAt || null,
       })),
 
     cancelEvent: (eventId) => call(() => sb.rpc("cancel_band_event", { e: eventId })),
@@ -1184,7 +1214,14 @@
       const name = (x.namedetails && x.namedetails.name) || x.name ||
         [a.house_number, a.road].filter(Boolean).join(" ") || "";
       const town = a.city || a.town || a.village || a.suburb || "";
-      return { data: { name, place: [name, town && town !== name ? town : ""].filter(Boolean).join(", ") }, error: null };
+      /*  For "where are you": the town people would say, and the
+          state or region code where there is one - "Bainbridge
+          Island, WA" - rather than a street address. */
+      const area = a.city || a.town || a.village || a.hamlet || a.suburb || a.municipality || a.county || "";
+      const iso = String(a["ISO3166-2-lvl4"] || "");
+      const region = /^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(iso) ? iso.split("-")[1] : (a.state || "");
+      return { data: { name, place: [name, town && town !== name ? town : ""].filter(Boolean).join(", "),
+                       town: area, label: [area, region].filter(Boolean).join(", ") }, error: null };
     },
   };
 

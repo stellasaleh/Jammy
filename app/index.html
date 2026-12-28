@@ -1789,6 +1789,18 @@ div.ptype+.fieldrow{margin-top:10px}
 
 /* ---------- where a gig is: the venue field with the map in it ---------- */
 .placein{display:flex;gap:8px;align-items:stretch}
+.locwarn{display:flex;flex-direction:column;gap:4px;margin:10px 0 12px;padding:12px 14px;border-radius:14px;
+  background:color-mix(in srgb,var(--mag) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--mag) 35%,transparent)}
+.locwarn b{font-size:13.5px}
+.locwarn span{font-size:13px;line-height:1.5;color:var(--text)}
+.delconfirm{border-radius:16px;background:var(--surface);padding:14px}
+.delconfirm p{margin:0 0 12px;font-size:14px;line-height:1.45}
+.delacts{display:flex;gap:10px}.delacts .btn{flex:1;margin:0}
+.btn.danger{background:#c2253f;color:#fff;border-color:#c2253f}
+.evsheetvis{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--dim)}
+.evsheetvis svg{width:15px;height:15px;flex:none}
+.evsheetnote{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--surface);font-size:14px;line-height:1.45}
+#ev-dir svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;margin-right:6px}
 .placein input{flex:1;min-width:0}
 .placefind{flex:none;display:inline-flex;align-items:center;gap:6px;padding:0 14px;min-height:48px;border-radius:14px;
   background:var(--text);color:var(--bg);font-weight:700;font-size:14px;border:0;cursor:pointer}
@@ -2498,37 +2510,68 @@ function locFresh(){
    does. Matching happens server-side, so that is the only version that counts,
    and the empty Discover screen needs to know which story to tell. */
 let srvLoc=false;
-function setLoc(lat,lng,label,source){
+function setLoc(lat,lng,label,source,rename){
   S.me.loc={lat:coarse(lat),lng:coarse(lng),label:label||"your area",
             source:source||"manual",at:new Date().toISOString()};
+  /*  Only a location the person chose themselves may rename their
+      city: picking one, or pressing "Use my exact location". GPS on
+      opening the app does not - that is where the phone is today. */
+  const renames=source==="manual"||rename===true;
+  if(renames&&label&&label!=="your area")S.me.city=label;
   save();
   if(LIVE&&window.JammyAPI){
-    /* Only a location the person chose themselves may rename their city. */
-    JammyAPI.profile.setLocation(S.me.loc.lat,S.me.loc.lng,S.me.loc.label,source==="manual")
+    JammyAPI.profile.setLocation(S.me.loc.lat,S.me.loc.lng,S.me.loc.label,renames)
       .then(r=>{ if(!r.error){srvLoc=true;if(S.filters&&S.filters.view)refreshDiscover()} });
   }
   return S.me.loc;
 }
 
-function gpsOnce(){
+/*  Ask the phone where it is. Answers {lat,lng,acc} - or, when it
+    can't, {err} saying WHY: "denied" (location is blocked for this
+    site), "unavailable" (the device couldn't work it out), "timeout",
+    or "unsupported". The why matters: each has a different fix, and
+    "Couldn't get GPS" told Stella none of them.
+
+    When the browser is about to ask permission, the person needs time
+    to read the question and press Allow. The old timer gave up after
+    8 seconds whatever was on screen, so a slow "Allow" was ignored. */
+function gpsOnce(opts){
+  opts=opts||{};
   return new Promise(res=>{
-    if(!navigator.geolocation)return res(null);
-    let settled=false;
-    const done=v=>{if(!settled){settled=true;res(v)}};
-    /* permissions API, where supported, tells us whether a prompt will even
-       appear — so we can skip a pointless call after a prior refusal */
-    const go=()=>navigator.geolocation.getCurrentPosition(
-      pos=>done({lat:pos.coords.latitude,lng:pos.coords.longitude,
-                 acc:pos.coords.accuracy}),
-      ()=>done(null),
-      {enableHighAccuracy:false,timeout:LOC_TIMEOUT,maximumAge:10*60*1000});
+    if(!navigator.geolocation)return res({err:"unsupported"});
+    let settled=false, timer=null;
+    const done=v=>{if(!settled){settled=true;clearTimeout(timer);res(v)}};
+    const go=(waitForPrompt)=>{
+      timer=setTimeout(()=>done({err:"timeout"}),(waitForPrompt?45000:LOC_TIMEOUT)+500);
+      navigator.geolocation.getCurrentPosition(
+        pos=>done({lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy}),
+        e=>done({err:e&&e.code===1?"denied":e&&e.code===3?"timeout":"unavailable"}),
+        {enableHighAccuracy:!!opts.precise,timeout:waitForPrompt?40000:LOC_TIMEOUT,
+         maximumAge:opts.fresh?0:10*60*1000});
+    };
     if(navigator.permissions&&navigator.permissions.query){
       navigator.permissions.query({name:"geolocation"})
-        .then(st=>{if(st.state==="denied")done(null);else go()})
-        .catch(go);
-    }else go();
-    setTimeout(()=>done(null),LOC_TIMEOUT+500);
+        .then(st=>{if(st.state==="denied")done({err:"denied"});else go(st.state==="prompt")})
+        .catch(()=>go(true));
+    }else go(true);
   });
+}
+
+/*  What to call where somebody is. The town from the map service -
+    "Bainbridge Island, WA" - and only if that fails, the nearest of the
+    cities this app knows, if it is close. Never the city typed on the
+    profile: that is where they live, not where they are, and it is
+    how GPS on Bainbridge Island came out as "Boston". */
+async function placeLabel(lat,lng){
+  try{
+    if(LIVE&&window.JammyAPI&&JammyAPI.map&&JammyAPI.map.reverse){
+      const r=await JammyAPI.map.reverse(lat,lng);
+      const l=r&&r.data&&(r.data.label||r.data.town);
+      if(l)return l;
+    }
+  }catch(e){}
+  const near=CITIES.map(c=>[c,distMiles({lat,lng},{lat:c[1],lng:c[2]})]).sort((a,b)=>a[1]-b[1])[0];
+  return (near&&near[1]<18)?near[0][0]:"your area";
 }
 
 /* IP lookup. Routed through our own backend when live, so no third party
@@ -2560,21 +2603,27 @@ function cityFromName(name){
   return hit?{lat:hit[1],lng:hit[2],label:hit[0]}:null;
 }
 
-let locating=false;
+let locating=false, lastGpsErr=null;
 async function locateOnLaunch(opts){
-  opts=opts||{};
+  /*  Two callers pass `true` meaning "do it now"; the rest pass
+      options. explicit is someone pressing "Use my exact location":
+      it asks for a fresh, precise fix, renames their city, and if it
+      fails it says why and changes nothing - it does not quietly put
+      them back in the city on their profile. */
+  opts=opts===true?{force:true,explicit:true}:(opts||{});
   if(locating)return S.me.loc;
   if(!opts.force&&locFresh())return S.me.loc;
   locating=true;
   try{
-    const g=await gpsOnce();
-    if(g){
-      const near=CITIES.map(c=>[c,distMiles({lat:g.lat,lng:g.lng},{lat:c[1],lng:c[2]})])
-        .sort((a,b)=>a[1]-b[1])[0];
-      const label=(near&&near[1]<18)?near[0][0]:(S.me.city||"your area");
-      setLoc(g.lat,g.lng,label,"gps");
+    const g=await gpsOnce(opts.explicit?{precise:true,fresh:true}:{});
+    if(g&&g.lat!=null){
+      lastGpsErr=null;
+      const label=await placeLabel(g.lat,g.lng);
+      setLoc(g.lat,g.lng,label,"gps",!!opts.explicit);
       return S.me.loc;
     }
+    lastGpsErr=(g&&g.err)||"unavailable";
+    if(opts.explicit)return S.me.loc;
     const ip=await ipLocate();
     if(ip){setLoc(ip.lat,ip.lng,ip.label,"ip");return S.me.loc}
 
@@ -2597,6 +2646,32 @@ async function locateOnLaunch(opts){
   }
 }
 
+/*  Why "Use my exact location" didn't work, and the one thing to do
+    about it, for the device in front of them. Stella, 28 Dec: "it
+    still says im in boston even though right now im on bainbridge
+    island" - Chrome had location blocked for jammy.social, and the
+    app's only answer was a two-second toast. */
+function gpsFixText(err){
+  const ua=navigator.userAgent||"";
+  const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  const android=/Android/.test(ua);
+  const chrome=/Chrome\//.test(ua)&&!/Edg\//.test(ua);
+  const mac=/Macintosh/.test(ua)&&!ios;
+  if(err==="denied"){
+    if(ios)return "Location is turned off for websites. On your iPhone: Settings \u2192 Privacy & Security \u2192 Location Services \u2192 Safari Websites \u2192 While Using the App. Then try again.";
+    if(android)return "Location is blocked for Jammy. Tap the icon to the left of the address, then Permissions \u2192 Location \u2192 Allow. Then try again.";
+    if(chrome)return "Chrome is blocking location for "+location.hostname+". Click the icon just left of the address bar, choose Site settings, set Location to Allow, then come back and try again.";
+    return "Your browser is blocking location for Jammy. Allow it in the browser's settings for this site, then try again.";
+  }
+  if(err==="unavailable"){
+    if(mac)return "Your Mac couldn't tell the browser where you are. Check System Settings \u2192 Privacy & Security \u2192 Location Services is on, with your browser ticked. Then try again.";
+    return "Your phone couldn't work out where you are just now. Try again outside or near a window \u2014 or type your town below.";
+  }
+  if(err==="timeout")return "Finding you took too long. Try again \u2014 or type your town below.";
+  if(err==="unsupported")return "This browser can't share its location. Type your town below instead.";
+  return "";
+}
+
 const LOC_LABEL={gps:"GPS",ip:"Approximate",city:"From your city",manual:"Set by you",fallback:"Default"};
 function locSource(){return (S.me.loc&&S.me.loc.source)||"fallback"}
 function paintLocBadge(){
@@ -2610,35 +2685,58 @@ function paintLocBadge(){
 /* manual picker — the thing that means nobody is ever stuck with a wrong distance */
 function openLocationPicker(){
   const sb=$("#sheetbody"),src=locSource();
+  const why=lastGpsErr?gpsFixText(lastGpsErr):"";
   sb.innerHTML=`<div class="grabber"></div>
     <h2 style="font-size:21px;margin-bottom:4px">Where are you?</h2>
     <p class="dimtext" style="font-size:13.5px;margin:0 0 6px">Every distance in Jammy is measured from here.</p>
     <div class="locstate"><b>${esc(myLoc().label)}</b><span>${LOC_LABEL[src]}${
-      src==="ip"?" — accurate to about 25 miles":src==="gps"?" — accurate to a block or so":""}</span></div>
-    <button class="btn" id="lp-gps" style="width:100%;margin-bottom:9px">Use my exact location</button>
-    <p class="dimtext" style="font-size:12px;margin:0 0 14px">If nothing happens, location permission is off for Jammy. Turn it on in your phone's Settings, or pick a city below.</p>
+      src==="ip"?" \u2014 accurate to about 25 miles":src==="gps"?" \u2014 accurate to a block or so":""}</span></div>
+    ${why?`<div class="locwarn" role="alert"><b>Couldn't use your exact location</b><span>${esc(why)}</span></div>`:""}
+    <button class="btn" id="lp-gps" style="width:100%;margin-bottom:14px">Use my exact location</button>
+    <div class="field placefield"><label for="lp-town">Or type your town</label>
+      <div class="placein"><input id="lp-town" type="text" placeholder="e.g. Bainbridge Island" autocomplete="off" enterkeyhint="search">
+        <button type="button" class="placefind" id="lp-find" aria-label="Find your town">${ICON_PIN}<span>Find</span></button></div>
+      <div id="lp-panel" class="placepanel"></div></div>
     <div class="field"><label>Or choose a city</label>
       <div class="pickgrid" id="lp-cities">${CITIES.map(c=>
         `<button class="pick${myLoc().label===c[0]?" on":""}" data-c="${esc(c[0])}">${esc(c[0])}</button>`).join("")}</div></div>
-    <p class="dimtext" style="font-size:11.5px;margin:4px 0 0;line-height:1.5">Jammy stores your location rounded to about a mile and never shows anyone your coordinates — only how far away you are.</p>`;
+    <p class="dimtext" style="font-size:11.5px;margin:4px 0 0;line-height:1.5">Jammy stores your location rounded to about a mile and never shows anyone your coordinates \u2014 only how far away you are.</p>`;
   $("#sheet").classList.add("on");
-  $("#lp-gps").onclick=async()=>{
-    toast("Finding you…");
-    const before=JSON.stringify(S.me.loc||{});
-    await locateOnLaunch({force:true});
-    if(JSON.stringify(S.me.loc||{})===before&&locSource()!=="gps")
-      toast("Couldn't get GPS — pick a city instead");
-    else toast("Located · "+myLoc().label);
-    openLocationPicker();refreshDiscover();renderYou();
+  const done=label=>{
+    $("#sheet").classList.remove("on");
+    refreshDiscover();renderYou();paintLocBadge();
+    if(typeof loadFeed==="function"&&LIVE){feedCursor=null;feedCursorId=null;feedScore=null;feedAsOf=null;feedEnd=false;loadFeed()}
+    if(typeof loadGigs==="function"&&LIVE)loadGigs();
+    toast("Distances now measured from "+label);
   };
+  $("#lp-gps").onclick=async()=>{
+    const btn=$("#lp-gps");
+    btn.disabled=true;btn.textContent="Finding you\u2026";
+    await locateOnLaunch({force:true,explicit:true});
+    if(lastGpsErr){ btn.disabled=false; openLocationPicker(); return }
+    done(myLoc().label);
+  };
+  /*  Any town, not just the ones in the list below - found the same
+      way a venue is, with the same one-request-a-second manners. */
+  placeFinder({
+    input:$("#lp-town"), panel:$("#lp-panel"), findBtn:$("#lp-find"),
+    idp:"lp", noun:"town", setHelp:"", noHere:true,
+    idleNote:"Anywhere in the world \u2014 type it, press <b>Find</b>, and pick the right one.",
+    get:()=>null,
+    set:p=>{
+      if(!p)return;
+      const label=String(p.place||"").split(",").slice(0,2).join(",").trim()||$("#lp-town").value.trim();
+      lastGpsErr=null;
+      setLoc(p.lat,p.lng,label,"manual");
+      done(label);
+    }
+  });
   sb.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{
     const c=cityFromName(b.dataset.c);
     if(!c)return;
+    lastGpsErr=null;
     setLoc(c.lat,c.lng,c.label,"manual");
-    S.me.city=c.label;save();
-    $("#sheet").classList.remove("on");
-    refreshDiscover();renderYou();paintLocBadge();
-    toast("Distances now measured from "+c.label);
+    done(c.label);
   });
 }
 
@@ -2742,7 +2840,18 @@ async function loadBands(){
   if(!rows.length&&LIVEBANDS.length){
     return;   /* keep what we have and wait for a real answer */
   }
-  LIVEBANDS=rows.map(bandFromRow);
+  /*  Keep what each band's page already loaded - its diary, roster
+      and recordings. Rebuilding the list from bare rows threw those
+      away, so adding a gig and then refreshing the list left the band
+      page saying "Nothing on the calendar" until it was reopened. */
+  const prev=new Map(LIVEBANDS.map(b=>[b.id,b]));
+  LIVEBANDS=rows.map(r=>{
+    const fresh=bandFromRow(r), old=prev.get(fresh.id);
+    if(old)["members","events","tracks","clips","_requests","_request","myRole"].forEach(k=>{
+      if(old[k]!==undefined&&(k!=="myRole"||!r.my_role))fresh[k]=old[k];
+    });
+    return fresh;
+  });
   S.joined=LIVEBANDS.map(b=>b.id);
   save();
   if(document.querySelector("#bandlist.on"))openBandList();
@@ -2807,7 +2916,10 @@ async function loadBandDetail(id){
     b.events=(sr.data||[]).map(e=>({
       id:e.id,type:e.kind,at:e.starts_at,place:e.place||"",
       address:e.address||null,note:e.note||"",vis:e.visibility,
-      mine:!!e.mine
+      mine:!!e.mine,
+      /*  The venue's exact spot (45_band_events_edit.sql). Absent on a
+          database without it, which just means no pin. */
+      pin:(e.lat!=null&&e.lng!=null)?{lat:+e.lat,lng:+e.lng}:null
     }));
   }
   /* whoever runs the band also needs to see who is waiting */
@@ -2926,7 +3038,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28b";
+const BUILD="2026-12-28c";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3963,20 +4075,46 @@ function samePin(a,b){
     send Google Maps to the wrong Lilypad; a point cannot. What went
     is the little map under it and dropping a pin by hand. */
 function placeBox(kind,repaint){
-  const key=PLACE_FIELD[kind];
-  const input=$("#cf-"+key), panel=$("#cp-place"), findBtn=$("#cp-find");
+  return placeFinder({
+    input:$("#cf-"+PLACE_FIELD[kind]), panel:$("#cp-place"), findBtn:$("#cp-find"),
+    idp:"cp", noun:kind==="space"?"place":"venue",
+    setHelp:"Anyone who sees the post can tap this for directions",
+    get:()=>PIN, set:p=>{PIN=p}, onChange:repaint
+  });
+}
+/*  THE VENUE FINDER, shared.
+
+    Posting a gig had it; a band's own gigs and practices did not, so
+    a band typed "The Crocodile" and the app sent people to "The
+    Crocodile, Boston" because Boston is where the band lives. (Stella,
+    28 Dec: "make it so that when they type a location to set their
+    gig for their band, its just like the posting a gig feature and
+    they can 'find' the right one from several choices".)
+
+    One finder now, for both: type, press Find, pick one of the
+    matches, and the exact spot is what directions use. Ids inside
+    are prefixed (cp- in the post composer, ne- in the band's sheet)
+    so the two can never collide. */
+function placeFinder(o){
+  const {input,panel,findBtn,idp,noun,setHelp,get,set,onChange}=o;
+  /*  noHere: no "use where I am" link (the town box sits under a big
+      button that does exactly that). idleNote replaces the hint. */
+  const noHere=!!o.noHere;
+  const repaint=onChange||(()=>{});
   if(!input||!panel)return null;
   let mode="idle", hits=[], busy=false, lastQ="";
   const near=()=>{const l=myLoc();return (l&&typeof l.lat==="number")?{lat:l.lat,lng:l.lng}:null};
+  const $i=k=>panel.querySelector("#"+idp+"-"+k);
 
   function paint(){
-    if(PIN){
+    const pin=get();
+    if(pin){
       panel.innerHTML=`<div class="placeset">
-          <div class="pst">${ICON_PIN}<div><b>${esc(PIN.place||"Your location")}</b><span>Anyone who sees the post can tap this for directions</span></div></div>
-          <div class="placeacts"><button type="button" class="quiet" id="cp-pchange">Change</button>
-            <button type="button" class="quiet danger" id="cp-poff">Remove</button></div></div>`;
-      $("#cp-pchange").onclick=()=>{ mode="idle"; hits=[]; PIN=null; paint(); repaint(); input.focus() };
-      $("#cp-poff").onclick=()=>{ PIN=null; mode="idle"; paint(); repaint() };
+          <div class="pst">${ICON_PIN}<div><b>${esc(pin.place||"Your location")}</b><span>${esc(setHelp)}</span></div></div>
+          <div class="placeacts"><button type="button" class="quiet" id="${idp}-pchange">Change</button>
+            <button type="button" class="quiet danger" id="${idp}-poff">Remove</button></div></div>`;
+      $i("pchange").onclick=()=>{ mode="idle"; hits=[]; set(null); paint(); repaint(); input.focus() };
+      $i("poff").onclick=()=>{ set(null); mode="idle"; paint(); repaint() };
       return;
     }
     if(mode==="looking"){ panel.innerHTML=`<p class="placenote">Looking\u2026</p>`; return }
@@ -3985,42 +4123,43 @@ function placeBox(kind,repaint){
         ?`<div class="placehits">${hits.map((h,i)=>`<button type="button" class="placehit" data-i="${i}">${ICON_PIN}
             <span><b>${esc(h.name||h.place)}</b><span>${esc(String(h.full||"").split(",").slice(1,4).join(",").trim())}</span></span></button>`).join("")}</div>
           <p class="placenote">Not there? Add the town to what you typed and press Find again.</p>`
-        :`<p class="placenote">Nothing found for \u201C${esc(lastQ)}\u201D. Try adding the town \u2014 or <button type="button" class="linkish" id="cp-phere">use where you are</button>.</p>`;
+        :`<p class="placenote">Nothing found for \u201C${esc(lastQ)}\u201D. ${noHere?"Check the spelling, or add the state or country.":`Try adding the town \u2014 or <button type="button" class="linkish" id="${idp}-phere">use where you are</button>.`}</p>`;
       panel.querySelectorAll(".placehit").forEach(b=>b.onclick=()=>{
         const h=hits[+b.dataset.i]; if(!h)return;
-        PIN={lat:h.lat,lng:h.lng,place:h.place||h.name};
+        set({lat:h.lat,lng:h.lng,place:h.place||h.name});
         /* the field says what people will read: the venue's own name */
         if(h.name)input.value=h.name;
         mode="idle"; hits=[]; paint(); repaint();
       });
-      const hb=$("#cp-phere"); if(hb)hb.onclick=useHere;
+      const hb=$i("phere"); if(hb)hb.onclick=useHere;
       return;
     }
-    panel.innerHTML=`<p class="placenote">Type the ${kind==="space"?"place":"venue"}, then <b>Find</b>, so people can get directions.
-      <span class="placeor"><button type="button" class="linkish" id="cp-phere">Use where I am</button></span></p>`;
-    $("#cp-phere").onclick=useHere;
+    if(noHere){ panel.innerHTML=o.idleNote?`<p class="placenote">${o.idleNote}</p>`:""; return }
+    panel.innerHTML=`<p class="placenote">Type the ${esc(noun)}, then <b>Find</b>, so people can get directions.
+      <span class="placeor"><button type="button" class="linkish" id="${idp}-phere">Use where I am</button></span></p>`;
+    $i("phere").onclick=useHere;
   }
 
   function useHere(){
     if(!navigator.geolocation)return toast("This browser can't find where you are");
-    const b=$("#cp-phere"); if(b){b.disabled=true;b.textContent="Finding you\u2026"}
+    const b=$i("phere"); if(b){b.disabled=true;b.textContent="Finding you\u2026"}
     navigator.geolocation.getCurrentPosition(async pos=>{
       const lat=pos.coords.latitude,lng=pos.coords.longitude;
       let place=input.value.trim();
-      if(!place){ const r=await DB.placeAt(lat,lng); place=(r&&r.data&&r.data.place)||S.me.city||"" }
-      PIN={lat,lng,place:place||"Your location"};
+      if(!place){ const r=await DB.placeAt(lat,lng); place=(r&&r.data&&r.data.place)||"" }
+      set({lat,lng,place:place||"Your location"});
       mode="idle"; paint(); repaint();
     },err=>{
       if(b){b.disabled=false;b.textContent="Use where I am"}
       /*  A refused permission is a choice, not a failure. */
-      toast(err&&err.code===1?"Location is off for Jammy \u2014 type the venue and press Find instead"
-                              :"Couldn't work out where you are \u2014 type the venue and press Find");
+      toast(err&&err.code===1?"Location is off for Jammy \u2014 type the "+noun+" and press Find instead"
+                              :"Couldn't work out where you are \u2014 type the "+noun+" and press Find");
     },{enableHighAccuracy:true,timeout:9000,maximumAge:60000});
   }
 
-  async function find(fromPost){
+  async function find(quiet){
     const q=input.value.trim();
-    if(q.length<3){ if(!fromPost){toast("Type the venue's name first");input.focus()} return }
+    if(q.length<3){ if(!quiet){toast("Type the "+noun+"'s name first");input.focus()} return }
     if(busy)return;
     busy=true; lastQ=q; mode="looking"; paint();
     const r=await DB.findPlace(q,near());
@@ -4028,13 +4167,13 @@ function placeBox(kind,repaint){
     if(!document.body.contains(panel))return;
     if(r.error){ mode="idle"; paint(); return toast(r.error.message||"Couldn't look that up just now") }
     hits=(r.data||[]).slice(0,5); mode="results"; paint();
-    if(fromPost)panel.scrollIntoView({block:"center",behavior:"smooth"});
+    if(quiet)panel.scrollIntoView({block:"center",behavior:"smooth"});
   }
 
-  findBtn.onclick=()=>find(false);
+  if(findBtn)findBtn.onclick=()=>find(false);
   input.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); find(false) } });
   paint();
-  return { find, typed:()=>input.value.trim().length>=3 };
+  return { find, typed:()=>input.value.trim().length>=3, paint };
 }
 
 /*  A link that opens whatever maps app this person has, with the
@@ -8783,7 +8922,10 @@ async function loadGigs(){
   const bandGigs=(r.data||[]).map(g=>({
     id:g.event_id, bandId:g.band_id, band:g.band_name,
     genres:g.band_genres||[], at:g.starts_at,
+    /*  With a pin (45_band_events_edit.sql) the server sends the spot
+        and no city: the band's home town is not where that gig is. */
     place:g.place||"", city:g.city||"", miles:g.miles,
+    lat:g.lat!=null?+g.lat:null, lng:g.lng!=null?+g.lng:null,
     mine:!!g.i_am_member
   }));
   /*  Gigs announced in the feed, too.
@@ -12592,7 +12734,11 @@ const EV_LABEL={practice:"Practice",gig:"Gig",call:"Call"};
 function isBandMember(b){return !!b&&S.joined.includes(b.id)}
 const DEFAULT_VIS={gig:"public",practice:"members",call:"members",recording:"members"};
 function evVis(e){
-  if(S.eventVis&&S.eventVis[e.id])return S.eventVis[e.id];
+  /*  S.eventVis is what the old public/private sheet saved - on the
+      phone only. For a real band the database is the truth (and the
+      Edit sheet now saves visibility there), so a stale local choice
+      must not paint a members-only gig as public, or the reverse. */
+  if(!LIVE&&S.eventVis&&S.eventVis[e.id])return S.eventVis[e.id];
   return e.vis||DEFAULT_VIS[e.type]||"members";
 }
 function canAnnounce(e){return e.type==="gig"}
@@ -12790,13 +12936,20 @@ function openBand(id){
   if(!evs.length)h.appendChild(el("div","empty",`<p style="font-size:13.5px">Nothing on the calendar.</p>`));
   evs.forEach(e=>{
     const d=new Date(e.at);
-    const row=el("div","evrow"+(member?" statbtn":""));
+    /*  A member taps a date to see it, get directions, edit or delete
+        it. Anyone else sees public gigs only, and tapping one goes
+        straight to directions - the same as the Gigs list. */
+    const dir=!member?eventDirections(e):null;
+    const row=member?el("button","evrow statbtn"):dir?el("a","evrow"):el("div","evrow");
+    if(dir){row.href=dir;row.target="_blank";row.rel="noopener noreferrer";
+      row.setAttribute("aria-label","Directions to "+(e.place||"the gig"))}
     row.innerHTML=`<div class="when"><b>${DOW[d.getDay()].slice(0,3)} ${d.getDate()}</b><span>${clock(e.at)}</span></div>
        <div class="what"><b>${esc(e.place||EV_LABEL[e.type])}</b>
          <span>${dayPhrase(e.at)} · ${countdown(e.at)}${e.myJob?" · you: "+esc(e.myJob.toLowerCase()):""}</span>
          ${visBadge(e)}</div>
-       <span class="evtype ${e.type}">${EV_LABEL[e.type].toUpperCase()}</span>`;
-    if(member)row.onclick=()=>openEventPrivacy(b.id,e);
+       ${dir?`<span class="gigdir">${ICON_PIN}<i>Directions</i></span>`:`<span class="evtype ${e.type}">${EV_LABEL[e.type].toUpperCase()}</span>`}`;
+    if(member){row.type="button";row.setAttribute("aria-label",EV_LABEL[e.type]+", "+dayPhrase(e.at)+" — open to edit or delete");
+      row.onclick=()=>openEventSheet(b.id,e)}
     h.appendChild(row);
   });
   /*  (The band photo is changed by tapping the picture at the top -
@@ -13381,48 +13534,35 @@ function openAddMedia(bandId){
     toast(media==="track"?"Recording added":"Clip added");
   };
 }
-function openEventPrivacy(bandId,e){
-  const b=Bnd(bandId),pub=evVis(e)==="public",sb=$("#sheetbody");
-  sb.innerHTML=`<div class="grabber"></div>
-    <h2 style="font-size:21px;margin-bottom:3px">${esc(e.place||EV_LABEL[e.type])}</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">${EV_LABEL[e.type]} · ${dayPhrase(e.at)} at ${clock(e.at)} · ${esc(b.name)}</p>
-
-    <div class="vopt${!pub?" on":""}" data-v="members">
-      <div class="ic">${LOCK}</div>
-      <div class="tx"><b>${e.type==="gig"?"Private function":"Members only"}</b><span>${e.type==="gig"
-        ? "A wedding, a corporate booking, a private party. It stays on your schedule and in your reminders, but the client's venue and time are not published."
-        : "Just the "+((b.members||[]).length+1)+" of you. Nobody else can see the time, the place, or that it exists."}</span></div>
-      <span class="tick">${CHECK}</span></div>
-
-    ${canAnnounce(e)?`<div class="vopt${pub?" on":""}" data-v="public">
-      <div class="ic">${GLOBE}</div>
-      <div class="tx"><b>Public gig</b><span>Anyone can see the venue, date and set time, and it appears in the Boston feed. Your notes, jobs and pay split stay private.</span></div>
-      <span class="tick">${CHECK}</span></div>`
-    :`<div class="vopt locked">
-      <div class="ic">${LOCK}</div>
-      <div class="tx"><b>${EV_LABEL[e.type]}s can't be made public</b><span>A rehearsal time and address is never something Jammy will publish. Only gigs can be.</span></div>
-    </div>`}
-    <button class="btn" id="vp-save" style="width:100%;margin-top:14px">Done</button>`;
-  $("#sheet").classList.add("on");
-  let pick=pub?"public":"members";
-  sb.querySelectorAll(".vopt[data-v]").forEach(o=>o.onclick=()=>{
-    pick=o.dataset.v;
-    sb.querySelectorAll(".vopt[data-v]").forEach(x=>x.classList.toggle("on",x.dataset.v===pick));
-  });
-  $("#vp-save").onclick=()=>{
-    const was=evVis(e);
-    S.eventVis[e.id]=pick;save();
-    $("#sheet").classList.remove("on");openBand(bandId);
-    if(pick==="public"&&was!=="public"){
-      S.posts.unshift({id:"ue"+Date.now(),who:"me",t:"now",kind:"text",tag:"Show",
-        txt:`${b.name} — ${esc(e.place||"")}, ${dayPhrase(e.at)} at ${clock(e.at)}. Come out.`,likes:0,cm:0});
-      save();renderFeed();toast("Announced — it's in the feed now");
-    }else if(pick==="members"&&was==="public"){
-      toast("Back to members only");
-    }
-  };
+/*  A band's note carries "— You: <job>" at the end when whoever added
+    it gave themselves a job. Editing splits it back into the two boxes
+    it came from, so saving does not double it up. */
+function splitEventNote(note){
+  const n=String(note||"");
+  const i=n.lastIndexOf("You: ");
+  if(i<0)return {note:n.trim(),job:""};
+  return {note:n.slice(0,i).replace(/\s*\u2014\s*$/,"").trim(),job:n.slice(i+5).trim()};
 }
-function openAddEvent(bandId){
+function evPin(e){
+  return (e&&e.pin&&isFinite(e.pin.lat)&&isFinite(e.pin.lng))?e.pin:null;
+}
+/*  Directions to a band's date. The exact spot when the band picked
+    one; otherwise the words they typed - and never the band's home
+    town tacked on, which is what sent people to Boston for a gig in
+    Seattle. */
+function eventDirections(e){
+  const p=evPin(e);
+  if(p)return directionsUrl(p.lat,p.lng,e.place);
+  return e.place?directionsUrl(null,null,e.place):null;
+}
+
+/*  ADDING OR EDITING A GIG, PRACTICE OR CALL.
+
+    One sheet for both. Stella, 28 Dec: "make it so i can edit any gigs
+    or practices i post to my band ... you should also be able to
+    delete or edit a practice." editing is the event as the band page
+    has it; without it, this adds a new one. */
+function openAddEvent(bandId,editing){
   const b=Bnd(bandId),sb=$("#sheetbody");
   /* The band can be gone by the time this opens — you left it, or somebody
      removed you, possibly on another phone. Without this the sheet threw
@@ -13432,43 +13572,51 @@ function openAddEvent(bandId){
     toast("That band isn't on your list any more");
     openBandList();return;
   }
+  const ed=editing||null;
+  const parts=ed?splitEventNote(ed.note):{note:"",job:""};
+  const job0=ed?(ed.myJob||parts.job):"";
+  const d0=ed?new Date(ed.at):nextDow(5,19,0);
+  const hm0=ed?String(d0.getHours()).padStart(2,"0")+":"+String(d0.getMinutes()).padStart(2,"0"):"19:00";
+  let pin=ed?evPin(ed):null;
+  const word=t=>(EV_LABEL[t]||"date").toLowerCase();
   sb.innerHTML=`<div class="grabber"></div>
-    <h2 style="font-size:22px;margin-bottom:14px">Add to ${esc(b.name)}</h2>
-    <div class="field"><label>What is it</label><select id="ne-type">
+    <h2 style="font-size:22px;margin-bottom:14px">${ed?"Edit this "+esc(word(ed.type)):"Add to "+esc(b.name)}</h2>
+    <div class="field"><label for="ne-type">What is it</label><select id="ne-type">
       <option value="practice">Practice</option><option value="gig">Gig</option><option value="call">Video call</option></select></div>
     <div class="split" style="display:flex;gap:10px">
-      <!--  A real date, not a day of the week.
-
-            This was a dropdown of Mon–Sun and nextDow() turned it into
-            "the next one of those". So a gig on the 14th of March could
-            only ever be entered as "Saturday", and it landed on THIS
-            Saturday. Anything more than a week out was unenterable, and
-            a band announcing a show in three weeks got the wrong date on
-            their page with no way to correct it.
-
-            type="date" is a real calendar: iOS and Android both open
-            their own date picker for it, which is better than anything
-            drawn by hand here. min is today — a gig cannot be in the
-            past — and it opens on the coming Friday, since that is when
-            most of them are. -->
-      <div class="field" style="flex:1.4"><label>Date</label>
-        <input id="ne-date" type="date" value="${isoDay(nextDow(5,19,0))}" min="${isoDay(Date.now())}"></div>
-      <div class="field" style="flex:1"><label>Time</label><input id="ne-time" type="time" value="19:00"></div></div>
-    <div class="field"><label>Where</label><input id="ne-place" placeholder="Sound Museum, Room 214"></div>
-    <div class="field"><label>Notes for the band</label><input id="ne-note" placeholder="Running the set in order, twice"></div>
-    <div class="field"><label>Your job — this becomes your reminder</label><input id="ne-job" placeholder="Bring the PA"></div>
+      <!--  A real date, not a day of the week. type="date" opens the
+            phone's own calendar. min is today, except when editing a
+            date that has already started, which must still be savable. -->
+      <div class="field" style="flex:1.4"><label for="ne-date">Date</label>
+        <input id="ne-date" type="date" value="${isoDay(d0)}" min="${isoDay(Math.min(Date.now(),+d0))}"></div>
+      <div class="field" style="flex:1"><label for="ne-time">Time</label><input id="ne-time" type="time" value="${hm0}"></div></div>
+    <div class="field placefield"><label for="ne-place">Where</label>
+      <div class="placein"><input id="ne-place" type="text" placeholder="Sound Museum, Room 214" value="${esc(ed?ed.place||"":"")}" autocomplete="off" enterkeyhint="search">
+        <button type="button" class="placefind" id="ne-find" aria-label="Find it on the map">${ICON_PIN}<span>Find</span></button></div>
+      <div id="ne-placebox" class="placepanel"></div></div>
+    <div class="field"><label for="ne-note">Notes for the band</label><input id="ne-note" placeholder="Running the set in order, twice" value="${esc(parts.note)}"></div>
+    <div class="field"><label for="ne-job">Your job — this becomes your reminder</label><input id="ne-job" placeholder="Bring the PA" value="${esc(job0)}"></div>
     <div class="field"><label>Who can see it</label>
       <div class="pickgrid" id="ne-vis">
         <button class="pick" data-v="members" id="ne-priv">Members only</button>
         <button class="pick on" data-v="public" id="ne-pub">Public gig</button></div>
       <p class="dimtext" style="font-size:12px;margin:7px 0 0" id="ne-vishelp"></p></div>
-    <button class="btn" id="ne-go" style="width:100%">Add it</button>`;
+    <button class="btn" id="ne-go" style="width:100%">${ed?"Save changes":"Add it"}</button>
+    ${ed?`<div id="ne-delbox" style="margin-top:10px"><button class="quiet danger" id="ne-del" style="width:100%;min-height:44px">Delete this ${esc(word(ed.type))}</button></div>`:""}`;
   $("#sheet").classList.add("on");
+  if(ed)$("#ne-type").value=ed.type in EV_LABEL?ed.type:"practice";
+
   /* Two different things were sharing one variable: what the person chose,
      and what the rules force. A practice forces "members", and that then
      looked like a choice — so switching to a gig afterwards kept it private
      while the help text underneath said gigs are public by default. */
-  let vis="public",chosen=null;
+  let vis="public",chosen=ed&&ed.type==="gig"?(ed.vis==="public"?"public":"members"):null;
+  const finder=placeFinder({
+    input:$("#ne-place"), panel:$("#ne-placebox"), findBtn:$("#ne-find"),
+    idp:"ne", noun:"venue",
+    setHelp:"Tapping this gives exact directions",
+    get:()=>pin, set:p=>{pin=p}
+  });
   function syncVis(){
     const isGig=$("#ne-type").value==="gig";
     $("#ne-pub").style.display=isGig?"":"none";
@@ -13484,51 +13632,126 @@ function openAddEvent(bandId){
   $("#ne-type").onchange=syncVis;
   sb.querySelectorAll("#ne-vis .pick").forEach(o=>o.onclick=()=>{
     chosen=o.dataset.v;
-    sb.querySelectorAll("#ne-vis .pick").forEach(x=>x.classList.toggle("on",x.dataset.v===vis));
     syncVis();
   });
   syncVis();
+
   $("#ne-go").onclick=async()=>{
     const btn=$("#ne-go");
-    const [h,m]=$("#ne-time").value.split(":").map(Number);
+    const [h,m]=($("#ne-time").value||"19:00").split(":").map(Number);
     const type=$("#ne-type").value;
     /*  The date the person actually picked. Parsed as local time —
         new Date("2026-03-14") is parsed as UTC and lands on the 13th
-        for anybody west of Greenwich, which is all of Boston. */
+        for anybody west of Greenwich. */
     const at=dayTime($("#ne-date").value,h,m);
     if(!at)return toast("Pick a date for it");
     const place=$("#ne-place").value.trim();
+    /*  A typed gig venue nobody looked up is how people got sent to
+        the wrong town. Look it up first; picking one is a tap. A
+        practice can stay as words - it is for the band, who know. */
+    if(type==="gig"&&place&&!pin&&finder&&!btn.dataset.asked){
+      btn.dataset.asked="1";
+      await finder.find(true);
+      toast("Pick the venue from the list so people get the right directions \u2014 or press "+(ed?"Save":"Add")+" again to keep it as typed");
+      return;
+    }
     const note=$("#ne-note").value.trim();
     const job=$("#ne-job").value.trim();
+    const fullNote=[note,job?"You: "+job:""].filter(Boolean).join(" \u2014 ")||null;
+    const visOut=type==="gig"?vis:"members";
+    const fields={kind:type,startsAt:new Date(at).toISOString(),place,
+      /* The address only travels for the people who have to turn up.
+         The database refuses to publish a rehearsal whatever we send. */
+      address:place||null,note:fullNote,visibility:visOut,
+      lat:pin?pin.lat:null,lng:pin?pin.lng:null};
 
     if(LIVE){
-      btn.disabled=true;btn.textContent="Adding…";
-      const r=await DB.addBandEvent(bandId,{
-        kind:type,
-        startsAt:new Date(at).toISOString(),
-        place,
-        /* The address only travels for the people who have to turn up.
-           The database refuses to publish a rehearsal whatever we send. */
-        address:place||null,
-        note:[note,job?"You: "+job:""].filter(Boolean).join(" — ")||null,
-        visibility:type==="gig"?vis:"members"
-      });
-      btn.disabled=false;btn.textContent="Add";
+      btn.disabled=true;btn.textContent=ed?"Saving\u2026":"Adding\u2026";
+      const r=ed?await DB.editBandEvent(ed.id,fields):await DB.addBandEvent(bandId,fields);
+      btn.disabled=false;btn.textContent=ed?"Save changes":"Add it";
       if(r.error){toast(authMessage(r.error));return}
       bandDetailLoaded[bandId]=true;
-      await loadBandDetail(bandId);
       await loadBands();
+      await loadBandDetail(bandId);
       $("#sheet").classList.remove("on");openBand(bandId);
-      toast(EV_LABEL[type]+" added · "+dayPhrase(at)+" at "+clock(at));
+      if(typeof loadGigs==="function"&&type==="gig")loadGigs();
+      toast(EV_LABEL[type]+(ed?" updated":" added")+" \u00B7 "+dayPhrase(at)+" at "+clock(at));
       return;
     }
 
-    const ev={id:"ue"+Date.now(),type,at,
-      vis:type==="gig"?vis:"members",place,note,myJob:job};
-    S.bandEvents[bandId]=(S.bandEvents[bandId]||[]).concat([ev]);save();
+    const local={type,at,vis:visOut,place,note:note,myJob:job,pin:pin?{...pin}:null};
+    if(ed){
+      const list=(S.bandEvents&&S.bandEvents[bandId])||[];
+      const mine=list.find(x=>x.id===ed.id);
+      Object.assign(mine||(b.events||[]).find(x=>x.id===ed.id)||{},local);
+    }else{
+      S.bandEvents[bandId]=(S.bandEvents[bandId]||[]).concat([{id:"ue"+Date.now(),...local}]);
+    }
+    save();
     $("#sheet").classList.remove("on");openBand(bandId);
-    toast(EV_LABEL[ev.type]+" added · "+dayPhrase(ev.at)+" at "+clock(ev.at));
+    toast(EV_LABEL[type]+(ed?" updated":" added")+" \u00B7 "+dayPhrase(at)+" at "+clock(at));
   };
+
+  if(ed)$("#ne-del").onclick=()=>confirmDeleteEvent(bandId,ed,$("#ne-delbox"));
+}
+
+/*  "Delete" asks once, in the sheet - the app's frame refuses confirm()
+    dialogs, and a quiet second step is the right weight anyway. */
+function confirmDeleteEvent(bandId,e,box){
+  const w=(EV_LABEL[e.type]||"date").toLowerCase();
+  box.innerHTML=`<div class="delconfirm">
+      <p>Delete this ${esc(w)} for everyone in the band? This can't be undone.</p>
+      <div class="delacts"><button class="btn danger" id="ev-del-yes">Delete</button>
+        <button class="btn ghost" id="ev-del-no">Keep it</button></div></div>`;
+  $("#ev-del-no").onclick=()=>{
+    box.innerHTML=`<button class="quiet danger" id="ne-del" style="width:100%;min-height:44px">Delete this ${esc(w)}</button>`;
+    $("#ne-del").onclick=()=>confirmDeleteEvent(bandId,e,box);
+  };
+  $("#ev-del-yes").onclick=async()=>{
+    const yes=$("#ev-del-yes");
+    if(LIVE){
+      yes.disabled=true;yes.textContent="Deleting\u2026";
+      const r=await DB.cancelBandEvent(e.id);
+      if(r.error){yes.disabled=false;yes.textContent="Delete";toast(authMessage(r.error));return}
+      const b=Bnd(bandId);
+      if(b&&b.events)b.events=b.events.filter(x=>x.id!==e.id);
+      await loadBands();
+      await loadBandDetail(bandId);
+      if(e.type==="gig"&&typeof loadGigs==="function")loadGigs();
+    }else{
+      if(S.bandEvents&&S.bandEvents[bandId])S.bandEvents[bandId]=S.bandEvents[bandId].filter(x=>x.id!==e.id);
+      const b=Bnd(bandId);
+      if(b&&b.events)b.events=b.events.filter(x=>x.id!==e.id);
+      save();
+    }
+    $("#sheet").classList.remove("on");openBand(bandId);
+    toast(EV_LABEL[e.type]+" deleted");
+  };
+}
+
+/*  Tapping a date on the band page, as a member: what it is, the way
+    there, and Edit or Delete. (This replaced a sheet that only
+    switched public/private - and in the live app saved that choice to
+    the phone, never to the band.) */
+function openEventSheet(bandId,e){
+  const b=Bnd(bandId),sb=$("#sheetbody");
+  if(!b)return;
+  const pub=evVis(e)==="public", dir=eventDirections(e), pin=evPin(e);
+  const parts=splitEventNote(e.note);
+  const job=e.myJob||parts.job;
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 style="font-size:21px;margin-bottom:3px">${esc(e.place||EV_LABEL[e.type])}</h2>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 12px">${EV_LABEL[e.type]} \u00B7 ${dayPhrase(e.at)} at ${clock(e.at)} \u00B7 ${esc(b.name)}</p>
+    <div class="evsheetvis">${pub?GLOBE+" Public \u2014 anyone can see the venue, date and time":LOCK+(e.type==="gig"?" Private function \u2014 only the band sees it":" Members only \u2014 only the band sees it")}</div>
+    ${parts.note?`<div class="evsheetnote">${esc(parts.note)}</div>`:""}
+    ${job?`<div class="yourjob"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg><div><b>YOUR JOB</b><span>${esc(job)}</span></div></div>`:""}
+    ${dir?`<a class="btn ghost" id="ev-dir" href="${esc(dir)}" target="_blank" rel="noopener noreferrer" style="width:100%;margin-top:14px">${ICON_PIN} Directions</a>`:""}
+    ${dir&&!pin?`<p class="dimtext" style="font-size:12px;margin:6px 2px 0">No exact spot picked, so maps will search for \u201C${esc(e.place)}\u201D. Edit it and press Find to pin the right one.</p>`:""}
+    <button class="btn" id="ev-edit" style="width:100%;margin-top:10px">Edit</button>
+    <div id="ev-delbox" style="margin-top:10px"><button class="quiet danger" id="ne-del" style="width:100%;min-height:44px">Delete this ${esc((EV_LABEL[e.type]||"date").toLowerCase())}</button></div>`;
+  $("#sheet").classList.add("on");
+  $("#ev-edit").onclick=()=>openAddEvent(bandId,e);
+  $("#ne-del").onclick=()=>confirmDeleteEvent(bandId,e,$("#ev-delbox"));
 }
 
 /* ================= NOTIFICATIONS ================= */
@@ -13967,6 +14190,10 @@ const DB = {
   leaveBandSrv(id){ return JammyAPI.bands.leave(id); },
   addBandEvent(id,ev){ return JammyAPI.bands.addEvent(id,ev); },
   cancelBandEvent(id){ return JammyAPI.bands.cancelEvent(id); },
+  editBandEvent(id,ev){
+    if(!JammyAPI.bands.editEvent)return Promise.resolve({data:null,error:{message:"Editing needs the latest Jammy - reload the page"}});
+    return JammyAPI.bands.editEvent(id,ev);
+  },
   mySchedule(days){ return JammyAPI.bands.schedule_mine(days); },
 
   /* ---- the feed ---- */

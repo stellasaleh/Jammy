@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jammy — find someone to play with</title>
-<meta name="description" content="Jammy helps musicians find people to play with nearby, matched by instrument, genre and distance. Free. Built in Boston.">
+<meta name="description" content="Jammy helps musicians find people to play with nearby, run their band, share jam cards, put tracks on Jammy Radio and find live gigs. Free. Built in Boston.">
 <meta property="og:title" content="Jammy — find someone to play with">
 <meta property="og:description" content="Musicians near you, sorted by what you need and how far away they are. Free.">
 <meta name="theme-color" content="#120A0D" media="(prefers-color-scheme:dark)">
@@ -133,6 +133,63 @@ h2{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:clamp(
   border:1px solid color-mix(in srgb,var(--mag) 30%,transparent);font-size:14.5px}
 .job b{color:var(--mag);font-size:10.5px;letter-spacing:.07em;display:block;margin-bottom:3px}
 
+/* hero chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chips a{font-size:13.5px;font-weight:600;padding:7px 13px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+.chips a:hover{color:var(--text);border-color:var(--mag)}
+.mocknote{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.06em;color:var(--dim);text-align:center;margin:10px 0 0;text-transform:uppercase}
+
+/* jam card */
+.cardwrap{display:flex;flex-direction:column;align-items:center}
+.jamcard{position:relative;width:100%;max-width:300px;aspect-ratio:9/14;border-radius:26px;overflow:hidden;
+  box-shadow:0 30px 70px -30px rgba(0,0,0,.8);background:#2a1a20;color:#fff}
+.jcphoto{position:absolute;inset:0 0 38% 0;background:linear-gradient(160deg,#3b2a33,#1b1216);overflow:hidden}
+.jcphoto i{position:absolute;border-radius:50%;filter:blur(2px)}
+.jcphoto .s1{width:46%;aspect-ratio:1;left:8%;top:18%;background:radial-gradient(circle at 40% 35%,#d9a27c,#6b3f2c 70%)}
+.jcphoto .s2{width:38%;aspect-ratio:1;right:10%;top:30%;background:radial-gradient(circle at 45% 35%,#c98d6a,#4d2c22 72%)}
+.jcphoto .s3{width:70%;height:22%;left:15%;bottom:-6%;border-radius:40% 40% 0 0;background:linear-gradient(90deg,#8a5a2b,#c2843f 50%,#6a431f)}
+.jcfade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(176,19,68,.82) 58%,#B01344 70%,#D24E16 100%)}
+.jcbody{position:absolute;left:0;right:0;bottom:0;padding:20px 20px 18px;display:flex;flex-direction:column;gap:3px}
+.jctag{font-family:"JetBrains Mono",monospace;font-size:9.5px;letter-spacing:.12em;opacity:.85}
+.jcsong{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:30px;letter-spacing:-.035em;line-height:1.02;margin-top:4px}
+.jcmeta{font-size:13px;font-weight:600;opacity:.92}
+.jcwho{font-size:13px;opacity:.85}
+.jcwhere{font-size:12px;opacity:.75}
+.jcwave{display:flex;align-items:flex-end;gap:3px;height:34px;margin-top:10px}
+.jcwave i{flex:1;background:rgba(255,255,255,.85);border-radius:2px;min-height:3px}
+
+/* radio */
+.radio .rhead{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+.radio .rhead h3{margin:0}
+.radio .rhead span{margin-left:auto;font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.08em;color:var(--mag);text-transform:uppercase}
+.rrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.rrow:first-of-type{border-top:0}
+.rn{width:18px;font-family:"Bricolage Grotesque",sans-serif;font-weight:800;color:var(--mag);text-align:center}
+.rart{width:42px;height:42px;border-radius:11px;flex:none}
+.rart.a1{background:linear-gradient(135deg,#E5285C,#F58220)}
+.rart.a2{background:linear-gradient(135deg,#7b2ff2,#E5285C)}
+.rart.a3{background:linear-gradient(135deg,#F58220,#f2c14e)}
+.rt{flex:1;min-width:0}
+.rt b{display:block;font-size:15px}
+.rt span{font-size:12.5px;color:var(--dim)}
+.rplay{width:34px;height:34px;border-radius:50%;background:var(--mag);flex:none;position:relative}
+.rplay::after{content:"";position:absolute;left:13px;top:10px;border-left:10px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent}
+.rnow{margin-top:12px;padding:13px 15px;border-radius:15px;background:var(--s2)}
+.rnowt b{font-size:14px;display:block}.rnowt span{font-size:12px;color:var(--dim)}
+.rbar{display:flex;align-items:center;gap:10px;margin-top:9px;font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--dim)}
+.rbar i{flex:1;height:4px;border-radius:4px;background:var(--line);position:relative}
+.rbar em{position:absolute;left:0;top:0;bottom:0;width:29%;border-radius:4px;background:var(--mag)}
+.rbar em::after{content:"";position:absolute;right:-7px;top:-5px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.rnew{margin-top:12px;padding:13px 15px;border-radius:15px;border:1px dashed color-mix(in srgb,var(--mag) 50%,transparent)}
+.rnew b{display:block;font-size:14px;color:var(--mag)}.rnew span{font-size:13px;color:var(--dim)}
+.dirchip{flex:none;font-size:11px;font-weight:700;color:var(--mag);border:1px solid color-mix(in srgb,var(--mag) 40%,transparent);padding:4px 10px;border-radius:999px}
+
+/* advertising */
+.adrules{display:grid;gap:12px;grid-template-columns:1fr;margin:0 auto 26px;max-width:860px;text-align:left}
+@media (min-width:760px){.adrules{grid-template-columns:repeat(3,1fr)}}
+.adrules span{display:block;padding:15px 17px;border-radius:16px;background:var(--bg);border:1px solid var(--line);font-size:14px;color:var(--dim)}
+.adrules b{display:block;color:var(--text);font-size:15px;margin-bottom:3px}
+
 .cta{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:46px 30px;text-align:center}
 .cta h2{margin-bottom:12px}
 .cta .lead{margin:0 auto 26px}
@@ -161,8 +218,9 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
   <div class="navlinks">
     <a href="#how">How it works</a>
     <a href="#bands">For bands</a>
-    <a href="#gigs">For listeners</a>
-    <a href="advertise.html">For venues</a>
+    <a href="#radio">Radio</a>
+    <a href="#gigs">Gigs</a>
+    <a href="#advertising">Advertising</a>
   </div>
   <div class="navcta"><a class="btn" href="app/">Open Jammy</a></div>
 </div></nav>
@@ -179,6 +237,9 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
         <a class="btn big ghost" href="#how">How it works</a>
       </div>
       <div class="freeline"><b>Free</b> · no subscription, ever · built in Boston</div>
+      <div class="chips" aria-label="What's in Jammy">
+        <a href="#how">Matching</a><a href="#cards">Jam cards</a><a href="#bands">Bands &amp; schedules</a>
+        <a href="#radio">Jammy Radio</a><a href="#gigs">Gigs near you</a></div>
     </div>
 
     <div class="phonewrap"><div class="phone">
@@ -227,6 +288,38 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
     </div>
   </section>
 
+  <section id="cards">
+    <div class="split">
+      <div>
+        <h2>Played something good? Make a jam card.</h2>
+        <p class="lead">A photo from the session, with the facts of the jam laid over it: <strong>the song, the key, how long you played, who was there and where</strong>. The recording plays behind it.</p>
+        <ul class="featlist">
+          <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
+            <span><b>Made to be shared.</b> Post it to your Instagram story or send it to the group chat — it's sized for both.</span></li>
+          <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
+            <span><b>Everyone who played is on it</b>, so the drummer you met on Tuesday gets the credit too.</span></li>
+          <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
+            <span><b>Your cards live at the top of the feed</b>, where you and the people near you can play them back.</span></li>
+        </ul>
+      </div>
+      <div class="cardwrap">
+        <div class="jamcard" role="img" aria-label="An example jam card: a session photo with the song, key, length, players and place over it">
+          <div class="jcphoto"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>
+          <div class="jcfade"></div>
+          <div class="jcbody">
+            <span class="jctag">JAMMY · JAM CARD</span>
+            <b class="jcsong">Cissy Strut</b>
+            <span class="jcmeta">C major · 42 min · Tuesday</span>
+            <span class="jcwho">Kai · Marcus · Ana</span>
+            <span class="jcwhere">Sound Museum, Allston</span>
+            <div class="jcwave" aria-hidden="true"><i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:80%"></i><i style="height:62%"></i><i style="height:95%"></i><i style="height:48%"></i><i style="height:70%"></i><i style="height:36%"></i><i style="height:88%"></i><i style="height:58%"></i><i style="height:74%"></i><i style="height:42%"></i><i style="height:66%"></i><i style="height:90%"></i><i style="height:52%"></i><i style="height:34%"></i><i style="height:60%"></i><i style="height:78%"></i><i style="height:46%"></i><i style="height:28%"></i><i style="height:64%"></i><i style="height:84%"></i><i style="height:50%"></i><i style="height:38%"></i><i style="height:72%"></i><i style="height:56%"></i><i style="height:44%"></i></div>
+          </div>
+        </div>
+        <p class="mocknote">Example card</p>
+      </div>
+    </div>
+  </section>
+
   <section id="bands">
     <div class="split">
       <div>
@@ -234,11 +327,15 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
         <p class="lead">Bands rarely break up over music. They break up over logistics — whose turn it is to book the room, what time doors are, who said they'd bring the PA.</p>
         <ul class="featlist">
           <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
-            <span><b>Every band gets a page</b> with the roster, what everyone plays, and the full schedule.</span></li>
+            <span><b>Every band gets a page</b> with the roster, what everyone plays, recordings and the full schedule.</span></li>
           <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
-            <span><b>Practices stay private.</b> Only your band sees the time and the address — a rehearsal room is often someone's home.</span></li>
+            <span><b>Schedule practices and gigs in seconds.</b> Type the venue, press Find and pick the right one, so directions go to the right door — even for a show in another city. Anyone in the band can edit or delete a date.</span></li>
           <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
-            <span><b>Shows are public</b>, so people can actually come.</span></li>
+            <span><b>Practices stay private.</b> Only your band sees the time and the address — a rehearsal room is often someone's home. <b>Gigs are public</b>, so people can actually come.</span></li>
+          <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
+            <span><b>A group chat for the band</b>, with voice and video clips — play someone the riff instead of describing it.</span></li>
+          <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
+            <span><b>Post as the band</b>, not just as yourself, and your band's picture goes with it.</span></li>
           <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
             <span><b>Reminders that mean something.</b> Not "event at 9pm" — "you promised to bring the PA."</span></li>
         </ul>
@@ -254,9 +351,44 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
         <div class="evrow">
           <div class="evwhen"><b>Sat 13</b><span>9:00 PM</span></div>
           <div class="evwhat"><b>The Lilypad, Cambridge</b><span>45 minute set · $150 + door</span></div>
-          <span class="evtag g">PUBLIC SHOW</span>
+          <span class="evtag g">PUBLIC GIG</span>
+        </div>
+        <div class="evrow">
+          <div class="evwhen"><b>Fri 26</b><span>9:30 PM</span></div>
+          <div class="evwhat"><b>The Crocodile, Seattle</b><span>On tour · venue pinned for directions</span></div>
+          <span class="evtag g">PUBLIC GIG</span>
         </div>
         <div class="job"><b>YOUR JOB</b>You promised to bring the PA — don't forget.</div>
+        <p class="mocknote" style="text-align:left;margin-top:12px">Example band</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="radio">
+    <div class="split flip">
+      <div class="panel radio">
+        <div class="rhead"><h3>Top this week</h3><span>Jammy Radio</span></div>
+        <div class="rrow"><span class="rn">1</span><span class="rart a1"></span><span class="rt"><b>Basement Waltz</b><span>Hasan Oro · D minor</span></span><span class="rplay" aria-hidden="true"></span></div>
+        <div class="rrow"><span class="rn">2</span><span class="rart a2"></span><span class="rt"><b>Porch Song</b><span>The Flamingos · G</span></span><span class="rplay" aria-hidden="true"></span></div>
+        <div class="rrow"><span class="rn">3</span><span class="rart a3"></span><span class="rt"><b>Night Bus</b><span>Ragtime Kid · F</span></span><span class="rplay" aria-hidden="true"></span></div>
+        <div class="rnow">
+          <div class="rnowt"><b>Basement Waltz</b><span>Hasan Oro</span></div>
+          <div class="rbar"><span>1:42</span><i><em></em></i><span>5:58</span></div>
+        </div>
+        <div class="rnew"><b>Discover a new artist</b><span>Someone near you who's never been played. Tap them to hear their music and see their page.</span></div>
+        <p class="mocknote" style="text-align:left;margin-top:12px">Example chart</p>
+      </div>
+      <div>
+        <h2>Jammy Radio: put your music where musicians are listening</h2>
+        <p class="lead">Upload a song — up to six minutes, so a whole track fits — and it goes into the rotation. <strong>The most-played tracks each week make the chart</strong>, and every week someone new gets a turn in "Discover a new artist".</p>
+        <ul class="featlist">
+          <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
+            <span><b>Charts by what people actually play</b> — most played, new this week, and near you.</span></li>
+          <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
+            <span><b>Only what you choose goes on the radio.</b> Band recordings stay on the band's page unless you put them there.</span></li>
+          <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
+            <span><b>Drag to rewind</b> and hear the good part again.</span></li>
+        </ul>
       </div>
     </div>
   </section>
@@ -264,32 +396,42 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
   <section id="gigs">
     <div class="split flip">
       <div class="panel">
-        <h3>This week near you</h3>
+        <h3>Gigs near you</h3>
         <div class="evrow">
           <div class="evwhen"><b>Thu</b><span>8:30</span></div>
-          <div class="evwhat"><b>The Lilypad</b><span>Marcus Bell Quartet · free entry</span></div>
+          <div class="evwhat"><b>The Lilypad</b><span>Marcus Bell Quartet · free entry · 1.2 mi</span></div>
+          <span class="dirchip">Directions</span>
         </div>
         <div class="evrow">
           <div class="evwhen"><b>Fri</b><span>9:00</span></div>
-          <div class="evwhat"><b>O'Brien's, Allston</b><span>Three bands · $10</span></div>
+          <div class="evwhat"><b>O'Brien's, Allston</b><span>Three bands · $10 · 2.8 mi</span></div>
+          <span class="dirchip">Directions</span>
         </div>
         <div class="evrow">
           <div class="evwhen"><b>Sat</b><span>7:00</span></div>
-          <div class="evwhat"><b>Backyard, Jamaica Plain</b><span>Monthly roda · bring a chair</span></div>
+          <div class="evwhat"><b>Backyard, Jamaica Plain</b><span>Monthly roda · bring a chair · 4.1 mi</span></div>
+          <span class="dirchip">Directions</span>
         </div>
+        <p class="mocknote" style="text-align:left;margin-top:12px">Example listings</p>
       </div>
       <div>
         <h2>Not a musician? Still useful.</h2>
-        <p class="lead">Every show a band announces on Jammy is public. If you just want to hear live music, you can see what's happening near you this week — <strong>posted by the bands playing it</strong>, not scraped from a listings site three weeks out of date.</p>
+        <p class="lead">Every gig a band announces on Jammy is public. If you just want to hear live music, you can see what's on near you — <strong>posted by the bands playing it</strong>, not scraped from a listings site three weeks out of date.</p>
+        <p class="lead" style="margin-top:16px">Tap a gig and your maps app opens with directions to the door. The feed shows what's happening near you first, and a gig comes back to the top the day before it happens.</p>
         <p class="lead" style="margin-top:16px">Small shows in small rooms are the hardest thing to find out about and the best thing to go to.</p>
       </div>
     </div>
   </section>
 
-  <section>
+  <section id="advertising">
     <div class="cta">
-      <h2>For venues, studios and shops</h2>
-      <p class="lead">Jammy is free for musicians because the businesses who want to reach them pay for placement. Promoted listings start at $40 a week, every one reviewed by a person.</p>
+      <h2>Advertising</h2>
+      <p class="lead">Jammy is free for musicians because the businesses who want to reach them pay for placement — <strong>local venues, studios and shops, and the brands musicians use</strong>. Venues can reach the musicians in their city; brands can reach everyone.</p>
+      <div class="adrules">
+        <span><b>Read by a person</b>every placement is reviewed before it runs</span>
+        <span><b>Clearly labelled</b>marked Sponsored or Promoted, never dressed up as a post</span>
+        <span><b>Never takes over</b>at most one in every eight posts, so the feed stays the feed</span>
+      </div>
       <a class="btn big" href="advertise.html">See rates and request a placement</a>
     </div>
   </section>
@@ -299,7 +441,7 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
       <h2>Questions</h2>
     </div>
     <details><summary>Is it really free?</summary>
-      <p>Yes, and there's no plan to change that. No subscription, no premium tier, no paywall on messaging. Venues and music businesses pay for promoted listings, and that's what funds it.</p></details>
+      <p>Yes, and there's no plan to change that. No subscription, no premium tier, no paywall on messaging. Venues, music businesses and brands pay for clearly labelled promotions, and that's what funds it.</p></details>
     <details><summary>Is this a dating app?</summary>
       <p>No. It borrows the swipe because it's a good way to go through a lot of profiles quickly, and nothing else. Jammy matches people on complementary instruments and rehearsal schedules. Romantic approaches are against the rules and get accounts removed.</p></details>
     <details><summary>Do I have to be good?</summary>
@@ -309,7 +451,7 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
     <details><summary>Where does it work?</summary>
       <p>Boston first, deliberately. An app like this is only useful when there are enough musicians in a few square miles — a hundred people in one neighbourhood beats a thousand spread across the country. More cities follow once Boston works.</p></details>
     <details><summary>What do you do with my location?</summary>
-      <p>Jammy stores it rounded to about a mile and never shows anyone your coordinates — other musicians only ever see how far away you are. Rehearsal addresses are visible only to your own bandmates.</p></details>
+      <p>Jammy stores where you are rounded to about a mile and never shows anyone your coordinates — other musicians only ever see how far away you are. It's also used to show what's near you first in the feed and the gigs list. Rehearsal addresses are visible only to your own bandmates. The full detail is in the <a href="privacy.html" style="color:var(--mag)">privacy policy</a>.</p></details>
     <details><summary>How old do I have to be?</summary>
       <p>18 or over. Jammy has private messaging and location-based discovery between strangers, so we keep it to adults.</p></details>
   </section>
@@ -334,12 +476,14 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
       <h4>APP</h4>
       <a href="app/">Open Jammy</a>
       <a href="#how">How it works</a>
+      <a href="#cards">Jam cards</a>
       <a href="#bands">For bands</a>
+      <a href="#radio">Jammy Radio</a>
       <a href="#gigs">Find local gigs</a>
     </div>
     <div>
       <h4>MORE</h4>
-      <a href="advertise.html">Advertise on Jammy</a>
+      <a href="advertise.html">Advertising</a>
       <a href="privacy.html">Privacy policy</a>
       <a href="terms.html">Terms of service</a>
       <a href="mailto:contact@jammy.social">Contact</a>

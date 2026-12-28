@@ -156,6 +156,7 @@ function makeAPI(opts = {}) {
       join: async (b) => { log.push("joinBand:" + b); return { data: true, error: null }; },
       leave: async (b) => { log.push("leaveBand:" + b); return { data: true, error: null }; },
       addEvent: async (b, ev) => { log.push("addEvent:" + ev.kind + ":" + (ev.visibility || "")); return opts.addEventFails ? err(opts.addEventFails) : { data: "ev1", error: null }; },
+      editEvent: async (id, ev) => { log.push("editEvent:" + id + ":" + ev.kind); return { data: id, error: null }; },
       cancelEvent: async () => ({ data: true, error: null }),
       schedule_mine: async () => ({ data: [], error: null }),
       gigsNearMe: async (m, d) => { log.push("gigsNearMe:" + m); return { data: opts.gigs || [], error: null }; },
@@ -1029,6 +1030,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     w.document.querySelector("#ne-type").value = "gig";
     w.document.querySelector("#ne-type").dispatchEvent(new w.Event("change"));
     w.document.querySelector("#ne-place").value = "Lilypad";
+    /*  The first press on an unpicked venue looks it up instead of
+        saving, so nobody gets sent to the wrong door. The second
+        press saves it as typed. */
+    w.document.querySelector("#ne-go").click(); await wait(140);
+    ok(!api._log.some((l) => l.startsWith("addEvent:")), "the first press looks the venue up instead of saving");
     w.document.querySelector("#ne-go").click(); await wait(140);
     ok(api._log.some((l) => l === "addEvent:gig:public"), "a gig is announced");
   }

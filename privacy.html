@@ -64,7 +64,7 @@ footer a{white-space:nowrap}
 <body>
 <nav><div class="wrap navin"><a class="word" href="index.html">Jammy</a><a class="back" href="index.html">Back to Jammy</a></div></nav>
 <div class="wrap">
-<header><h1>Privacy Policy</h1><div class="updated">Last updated 24 November 2026</div></header>
+<header><h1>Privacy Policy</h1><div class="updated">Last updated 28 December 2026</div></header>
 
 <div class="plain">
   <h2>The short version</h2>
@@ -82,14 +82,15 @@ footer a{white-space:nowrap}
 <h2>What we collect</h2>
 <table>
   <tr><th>What</th><th>Why</th></tr>
-  <tr><td>Email address or phone number</td><td>To create your account and sign you in with a one-time code. Never shown to other members.</td></tr>
+  <tr><td>Email address or phone number</td><td>To create your account and sign you in, either with a one-time code or with Google. If you choose Google, Google tells us your email address, name and profile picture, and nothing else. Never shown to other members.</td></tr>
   <tr><td>Date of birth</td><td>To confirm you are 18 or over. It is stored once at signup, cannot be changed afterwards, and <strong>cannot be read by anyone but you</strong>.</td></tr>
   <tr><td>Name, handle, photo, bio</td><td>Your profile, visible to other signed-in members.</td></tr>
   <tr><td>Instruments, genres, availability</td><td>To match you with musicians who need what you play.</td></tr>
-  <tr><td>Approximate location</td><td>To show musicians near you. <strong>Rounded to about one mile on your device, before it is sent to us.</strong></td></tr>
+  <tr><td>Approximate location</td><td>To show musicians near you, and to put nearby posts and gigs first in your feed. <strong>Rounded on your device to a grid about half a mile across, before it is sent to us.</strong></td></tr>
   <tr><td>Recordings, photos and video you upload</td><td>To show on your profile, in posts, on the radio, or in messages you send.</td></tr>
   <tr><td>Messages and comments</td><td>To deliver them to the people you send them to.</td></tr>
   <tr><td>Bands, schedules and tasks</td><td>To run your band page. Practices are visible only to that band's members.</td></tr>
+  <tr><td>Venue locations you pick</td><td>When you post a gig or add one to your band's schedule, you can pick the venue on a map so people can get directions. That venue's exact position is saved with the gig and shown to whoever can see the gig.</td></tr>
   <tr><td>Plays, likes and comments</td><td>To build the weekly chart and show counts on posts. A play is counted after fifteen seconds.</td></tr>
   <tr><td>Who you swiped past, and who you blocked</td><td>So we do not show you the same person twice, and so a block holds.</td></tr>
   <tr><td>Reports you make or receive</td><td>To act on them, and to recognise repeat behaviour.</td></tr>
@@ -98,7 +99,7 @@ footer a{white-space:nowrap}
 <h2>What we do not collect</h2>
 <p>These are worth naming, because many apps like this one do collect them:</p>
 <ul>
-  <li><strong>No precise location.</strong> We ask your device for coarse accuracy only, and only while you are using the app — never in the background.</li>
+  <li><strong>No precise location of you, stored.</strong> Your own position is rounded on your device before it reaches us, and we only ask for it while you are using the app — never in the background.</li>
   <li><strong>No contacts, no calendar, no photo library.</strong> We only ever receive a file you choose to upload.</li>
   <li><strong>No advertising or analytics trackers.</strong> There is no Google Analytics, no Meta pixel, no advertising SDK anywhere in Jammy.</li>
   <li><strong>No push notifications, and no device tokens.</strong> Jammy does not send push notifications at all yet, so nothing identifying your device is stored.</li>
@@ -109,8 +110,10 @@ footer a{white-space:nowrap}
 <p>Jammy is built around distance, so location matters more here than in most apps, and so does handling it carefully.</p>
 <ul>
   <li>We ask for location permission once. If you say no, you pick your city by hand instead, and <strong>the app works either way</strong>.</li>
-  <li>We request <strong>coarse accuracy only</strong>, never precise positioning, and only while the app is open.</li>
-  <li>Your coordinates are <strong>rounded to roughly one mile on your own device</strong>, before they are sent to us. We never receive a precise position, so we could not reveal one even if we were compelled to.</li>
+  <li>Normally we ask your device for a rough position only. If you press <strong>Use my exact location</strong>, or <strong>Use where I am</strong> while picking a venue, your device is asked for an accurate fix. Either way, we only ask while the app is open.</li>
+  <li>Your own coordinates are <strong>rounded on your own device</strong> to a grid about half a mile across, before they are sent to us, even after an accurate fix. We never store a precise position of you, so we could not reveal one even if we were compelled to.</li>
+  <li>The one exception is a venue you deliberately pin for a gig. That is a place, not you, and its exact position is saved so that the Directions button goes to the right door. If you pin your own home as a venue, it will be visible to whoever can see that gig.</li>
+  <li>We use your rounded location to show nearby musicians and to rank your feed and gig list, so things near you come first. It is not used for anything else.</li>
   <li>Other members are shown a <strong>computed distance</strong> such as "3.1 miles away". The stored coordinate itself is readable by nobody — not other members, and not by any query a member could send to our database.</li>
   <li>Rehearsal addresses attached to a band event are visible only to the members of that band, and are never included in anything public. A practice can never be made public, because the address is usually somebody's home.</li>
 </ul>
@@ -136,7 +139,7 @@ footer a{white-space:nowrap}
 <h2>What we never do</h2>
 <ul>
   <li><strong>We do not sell your personal information</strong> to anyone, for any purpose.</li>
-  <li><strong>We do not give your data to advertisers.</strong> An advertiser chooses a city and a genre. They never receive a list of who saw their ad, and they have no way to query for one.</li>
+  <li><strong>We do not give your data to advertisers.</strong> An advertiser chooses a city, and optionally genres and instruments. They never receive a list of who saw their ad, and they have no way to query for one.</li>
   <li><strong>We do not read your private messages</strong>, except when a message is reported to us, in which case we look at what was reported and nothing else.</li>
 </ul>
 <p>We do keep a record of which ads were shown and clicked, including which account they were shown to, so that we can tell an advertiser how many people saw their ad. That record stays with us.</p>
@@ -146,7 +149,9 @@ footer a{white-space:nowrap}
 <ul>
   <li><strong>Supabase</strong> — our database, sign-in and file storage. Everything described above is stored there.</li>
   <li><strong>GitHub Pages</strong> — serves the app itself. Like any web host, it sees the internet address of visitors.</li>
-  <li><strong>Google Fonts</strong> — Jammy loads two typefaces from Google's font service, which means Google receives your internet address when a page loads. No account information is sent, and we do not use any other Google service.</li>
+  <li><strong>Google</strong> — two things. Jammy loads two typefaces from Google's font service, which means Google receives your internet address when a page loads. And if you choose <strong>Continue with Google</strong>, Google handles that sign-in and tells us your email address, name and profile picture. If you sign in with an email code instead, no account information goes to Google.</li>
+  <li><strong>OpenStreetMap (Nominatim)</strong> — when you search for a town or a venue, or press a button that names the place you are in, that search or position is sent from your device to OpenStreetMap's free place-search service. It is not linked to your Jammy account.</li>
+  <li><strong>Google Maps</strong> — only if you tap <strong>Directions</strong> on a gig. That opens Google Maps with the venue's position, under Google's own privacy policy. Jammy sends nothing else.</li>
 </ul>
 <p>We may also disclose information if we are legally required to, or where it is necessary to protect someone from harm.</p>
 
@@ -164,7 +169,7 @@ footer a{white-space:nowrap}
   <li><strong>See your data.</strong> Settings, then Account and safety, then Download my data. It includes your date of birth and your rounded coordinates, because they are yours.</li>
   <li><strong>Correct it.</strong> Edit your profile at any time. Your date of birth is the exception: it is fixed at signup, so that an account cannot change its age later.</li>
   <li><strong>Delete it.</strong> Settings, then Delete account. Permanent, immediate, and not hidden behind an email request.</li>
-  <li><strong>Withdraw permissions.</strong> Turn off location in your phone settings. Jammy keeps working.</li>
+  <li><strong>Withdraw permissions.</strong> Turn off location in your phone or browser settings. Jammy keeps working: you type your town instead.</li>
   <li><strong>Object or complain.</strong> Email us. If you are in the EU or UK you may also complain to your local data protection authority.</li>
 </ul>
 <p>If you are a California resident, you have these rights under the CCPA, including the right not to be treated differently for using them. We are far below the size at which that law applies to a business, so we are giving you these rights because we think you should have them, not because we are required to.</p>
