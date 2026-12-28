@@ -2833,7 +2833,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27k";
+const BUILD="2026-12-27l";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -7081,6 +7081,10 @@ function postEl(post){
       for as long as you had liked it. Sophia liked one thing and the
       app said two. */
   const likeCount=Math.max(0,(post.likes||0)+((!LIVE&&liked)?1:0));
+  /*  Signed in, the count is the server's. It used to count only the
+      comments kept on this phone, so somebody else's comment - the one
+      under The Flamingos' post - showed as 0. */
+  const cmCount=LIVE?Math.max(0,post.comments||0):commentsOf(post.id).length;
   const t=PT(post.type), mine=post.who==="me";
   const d=el("div","post");
   let media="";
@@ -7185,7 +7189,7 @@ function postEl(post){
       <button data-like="${post.id}" class="${liked?"on":""}" aria-label="Like" aria-pressed="${liked}">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20s-7-4.6-7-9.3A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.7C19 15.4 12 20 12 20z"/></svg>${likeCount}</button>
       <button data-cm="${post.id}" aria-label="Comments">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.6A8 8 0 1 1 21 11.5z"/></svg>${commentsOf(post.id).length}</button>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.6A8 8 0 1 1 21 11.5z"/></svg>${cmCount}</button>
       <button data-save="${post.id}" class="${saved?"on":""}" aria-label="Save post" aria-pressed="${saved}">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg></button>
     </div>`;
@@ -7505,6 +7509,19 @@ const SEED_COMMENTS={
  p4:[{who:"a9",t:"Third session is where songs go to die. Agreed."}],
  p5:[{who:"a13",t:"Is the PA still there? I'd take Wednesdays."}]
 };
+/*  The one place a post's comment number changes, in every list the
+    post can be in. Returns true if it moved. */
+function setCommentCount(postId,n){
+  let moved=false;
+  [LIVEPOSTS,(typeof MYPOSTS!=="undefined"&&MYPOSTS)||[]].forEach(list=>{
+    (list||[]).forEach(p=>{if(p.id===postId&&p.comments!==n){p.comments=n;moved=true}});
+  });
+  return moved;
+}
+function cmNow(postId){
+  const p=LIVEPOSTS.find(x=>x.id===postId)||((typeof MYPOSTS!=="undefined"&&MYPOSTS)||[]).find(x=>x.id===postId);
+  return (p&&p.comments)||0;
+}
 function commentsOf(id){return (SEED_COMMENTS[id]||[]).concat(S.comments[id]||[]).filter(c=>c.who==="me"||!isBlocked(c.who))}
 let commentWatch=null, commentPost=null;
 function closeComments(){
@@ -7554,7 +7571,7 @@ function openComments(postId){
         rows=rows.filter(r=>String(r.id)!==String(id));paint();
         const r=await DB.deleteComment(id,postId);
         if(r.error){toast("Couldn't delete that");load()}
-        else renderFeed();
+        else{setCommentCount(postId,Math.max(0,cmNow(postId)-1));renderFeed()}
       });
     }
 
@@ -7577,8 +7594,7 @@ function openComments(postId){
       if(r.data&&r.data.id){temp.id=r.data.id}
       /* the card's comment count has to move too, or the comment appears in
          the sheet and the post still says none */
-      const row=LIVEPOSTS.find(p=>p.id===postId);
-      if(row)row.comments=(row.comments||0)+1;
+      setCommentCount(postId,cmNow(postId)+1);
       renderFeed();
     };
     sb.querySelector("#cm-send").onclick=send;
@@ -7592,6 +7608,8 @@ function openComments(postId){
     loading=false;
     if(r.error){rows=[];paint();toast("Couldn't load comments");return}
     rows=r.data||[];paint();
+    /* opening the comments also puts the card's number right */
+    if(rows.length<30&&setCommentCount(postId,rows.length))renderFeed();
   };
 
   paint();load();

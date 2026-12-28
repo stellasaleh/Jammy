@@ -1336,6 +1336,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(w.__peek("SEED_POSTS.length > 0") === true,
        "(the demo posts still exist, for the signed-out demo)");
     ok(w.__peek("allStories().length") === 0, "and no invented stories either");
+    /*  Stella: "the comments say that there are 0 comments when really
+        there is one under the post by The Flamingos". The card counted
+        only comments kept on this phone, never the server's number. */
+    const cmN = [...w.document.querySelectorAll("#feed .post [data-cm]")].map((b) => b.textContent.trim());
+    ok(cmN[0] === "1" && cmN[1] === "0", "each post shows how many comments it really has", JSON.stringify(cmN));
   }
 
   console.log("\n43b. SIGNED OUT, the demo is still the demo");
