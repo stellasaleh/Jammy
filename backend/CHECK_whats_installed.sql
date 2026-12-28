@@ -6,8 +6,7 @@
 --
 --  One row per update file, 01 to 47, with something that file
 --  leaves behind. "ok" means it is in place; "MISSING" means that
---  file still needs to be run. Under it: the two storage buckets,
---  and a count of add_post() versions (there should be one).
+--  file still needs to be run. The first row adds them up.
 --
 --  Updated 28 Dec 2026 to cover everything up to 47_track_covers.
 -- ============================================================
