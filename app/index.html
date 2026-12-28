@@ -1744,6 +1744,64 @@ div.ptype+.fieldrow{margin-top:10px}
 .rp .cm-add{display:block;margin:6px 0 -4px;min-height:36px}
 .rp-busy{margin:4px 2px!important}
 
+/* the new-artist card opens their profile: it looks pressable */
+.newartist{cursor:pointer;transition:background .15s}
+.newartist:active{background:var(--surface2)}
+.newartist:focus-visible{outline:2px solid var(--mag);outline-offset:2px}
+.na-who b{display:flex!important;align-items:center;gap:4px}
+.na-go{width:16px;height:16px;flex:none;fill:none;stroke:var(--dim);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- where a gig is: the venue field with the map in it ---------- */
+.placein{display:flex;gap:8px;align-items:stretch}
+.placein input{flex:1;min-width:0}
+.placefind{flex:none;display:inline-flex;align-items:center;gap:6px;padding:0 14px;min-height:48px;border-radius:14px;
+  background:var(--text);color:var(--bg);font-weight:700;font-size:14px;border:0;cursor:pointer}
+.placefind svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.placepanel{margin-top:8px}
+.placenote{margin:4px 2px 0;font-size:12.5px;line-height:1.5;color:var(--dim)}
+.placeor{display:block;margin-top:2px}
+.linkish{background:none;border:0;padding:4px 0;color:var(--mag-ink);font-weight:650;font-size:12.5px;cursor:pointer;min-height:28px}
+.placehits{display:flex;flex-direction:column;border-radius:16px;background:var(--surface);overflow:hidden}
+.placehit{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;text-align:left;border:0;background:none;
+  border-bottom:1px solid var(--line);color:var(--text);cursor:pointer;min-height:48px}
+.placehit:last-child{border-bottom:0}
+.placehit:active{background:var(--surface2)}
+.placehit svg{width:18px;height:18px;flex:none;margin-top:2px;fill:none;stroke:var(--mag-ink);stroke-width:2}
+.placehit b{display:block;font-size:14.5px;font-weight:650}
+.placehit span span{display:block;font-size:12px;color:var(--dim);margin-top:1px}
+.placeset{border-radius:18px;background:var(--surface);overflow:hidden}
+.pst{display:flex;gap:10px;align-items:flex-start;padding:12px 14px}
+.pst svg{width:20px;height:20px;flex:none;fill:var(--mag);stroke:var(--mag);stroke-width:1.5}
+.pst svg circle{fill:var(--surface);stroke:none}
+.pst b{display:block;font-size:14.5px;font-weight:650}
+.pst span{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.placemap{height:130px;background:var(--surface2);position:relative;z-index:0}
+.placemap.big{height:240px;border-radius:18px;overflow:hidden}
+.placeacts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:6px 12px 8px}
+.placeacts .quiet{margin:0;padding:10px 2px}
+.placeacts .btn{margin:0}
+.placedrop{position:relative}
+.dropcross{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);pointer-events:none;z-index:500}
+.dropcross svg{width:38px;height:38px;fill:var(--mag);stroke:#fff;stroke-width:1.4;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.dropcross svg circle{fill:#fff;stroke:none}
+/* Jammy's own pin on every map */
+.jampin{background:none;border:0}
+.jampin svg{width:34px;height:34px;fill:var(--mag);stroke:#fff;stroke-width:1.4;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.jampin svg circle{fill:#fff;stroke:none}
+.jampin.gig svg{fill:#F58220}
+
+/* Discover's empty deck: your connections, a tap from their profiles */
+.matelist{display:flex;flex-direction:column;margin:12px auto 0;max-width:360px;border-radius:18px;background:var(--surface);overflow:hidden;text-align:left}
+.materow{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);cursor:pointer;min-height:60px;width:100%}
+.materow:last-child{border-bottom:0}
+.materow:active{background:var(--surface2)}
+.materow .av{width:40px;height:40px;flex:none}
+.materow .t{flex:1;min-width:0}
+.materow .t b{display:block;font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.materow .t span{display:block;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+
 </style>
 </head>
 <body>
@@ -2785,7 +2843,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-27f";
+const BUILD="2026-12-27g";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3159,12 +3217,19 @@ function freshState(){
     joined:["b1","b2","b3","b4"],
     firstRun:true,onboarded:false,account:null,myBands:[],bandEvents:{},readAlerts:[],eventVis:{},
     bandMedia:{},blocks:[],reports:[],comments:{},saved:{},bandPhotos:{},adRequests:[],adStats:{},
-    filters:{radius:0,needs:[],genreMode:"any",minGenres:0,excludeSame:true,remoteOk:false,view:"deck"}};
+    filters:{radius:0,needs:[],genreMode:"any",minGenres:0,excludeSame:false,remoteOk:false,view:"deck"}};
 }
 let S=freshState();
 try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-S.filters=Object.assign({radius:0,needs:[],genreMode:"any",minGenres:0,excludeSame:true,remoteOk:false,view:"deck"},S.filters||{});
+S.filters=Object.assign({radius:0,needs:[],genreMode:"any",minGenres:0,excludeSame:false,remoteOk:false,view:"deck"},S.filters||{});
+/*  "Complementary players only" used to be ON for everybody from the
+    start, and it hides anyone who shares ANY instrument with you - a
+    keys-and-flute player vanished for a trumpet-and-keys player, and
+    nobody had chosen that. It is now off unless you turn it on, and
+    this turns it off once for everyone who only had it by default.
+    The ranking still puts complementary players first. */
+if(!S.filtersV2){ S.filters.excludeSame=false; S.filtersV2=true; }
 /* The signed-out demo is set in Boston, so its invented musicians need a
    Boston to stand in. A real account must never be given a location it
    did not provide: somebody in Seattle was being quietly placed at
@@ -3529,6 +3594,34 @@ function waveBars(uid,n){
    everybody, which meant the first screen a real person opened was mostly
    invented. They belong to the signed-out demo and nowhere else. */
 let LIVEPOSTS=[];
+/*  Your own posts, all of them, for the You page - loaded on their own
+    (DB.myPosts) because the feed is only everybody's newest twenty. */
+let MYPOSTS=null, myPostsLoading=false;
+async function loadMyPosts(){
+  /* signed in only: on the way in there is no "you" to ask about */
+  if(!LIVE||!S.onboarded||myPostsLoading)return;
+  myPostsLoading=true;
+  const r=await DB.myPosts();
+  myPostsLoading=false;
+  if(r.error)return;
+  /*  The table has no names on it, so they come from what the app
+      already knows: you, and the bands you are in. */
+  MYPOSTS=(r.data||[]).map(row=>{
+    const band=row.band_id&&(BANDBY[row.band_id]||(S.bands||[]).find(b=>b.id===row.band_id));
+    return dbRowToPost(Object.assign({mine:true,
+      author_name:S.me.name,author_handle:S.me.handle,author_city:S.me.city,
+      band_name:band?band.name:"Your band",band_avatar:band?band.avatar_path:null},row));
+  });
+  const y=$("#v-you"); if(y&&y.classList.contains("on"))renderYou();
+}
+/*  A post by id wherever it is on screen: the feed, or your own list. */
+function postById(id){
+  return allPosts().find(p=>p.id===id)||(MYPOSTS||[]).find(p=>p.id===id)||null;
+}
+function postByMedia(id){
+  const has=p=>p.media&&p.media.id===id;
+  return allPosts().find(has)||(MYPOSTS||[]).find(has)||null;
+}
 function allPosts(){
   const pool=LIVE?LIVEPOSTS:[...S.posts,...SEED_POSTS];
   return pool.filter(p=>p.who==="me"||!isBlocked(p.who));
@@ -3618,7 +3711,7 @@ async function loadFeed(more){
       their own timer: they are the strip directly above the posts,
       and the two should never disagree about how fresh they are.
       Not awaited - a slow answer must not hold up the feed. */
-  if(!more)loadCards();
+  if(!more){loadCards();loadMyPosts()}
   if(more&&feedEnd)return;
   feedLoading=true;
   const r=await DB.feedPage(more?feedCursor:null,20,more?feedCursorId:null);
@@ -3666,6 +3759,172 @@ async function loadFeed(more){
     ============================================================ */
 let PIN=null;          /* the pin on the post being written */
 
+/*  WHERE A GIG IS - IN THE VENUE FIELD ITSELF.
+
+    Stella, 27 Dec: "People should be able to drop a location for their
+    gig when they post it that automatically connects to the map so it
+    can appear visible to everyone."
+
+    It used to be a separate "Add the location" button below the form,
+    and that button opened its search in the SAME panel the post was
+    being written in - so choosing a place threw the post away. No gig
+    ever made it onto the map that way.
+
+    Now the venue IS the location: type it, press Find, pick it, and it
+    is pinned. Or drop the pin by hand, or use where you are. The post
+    carries lat/lng/place (41_jam_map.sql) and the map and Discover's
+    Gigs list read them from there. */
+const PLACE_FIELD={show:"venue",space:"where"};
+const ICON_PIN='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+function samePin(a,b){
+  if(!a&&!b)return true;
+  if(!a||!b)return false;
+  return Math.abs(a.lat-b.lat)<1e-6&&Math.abs(a.lng-b.lng)<1e-6&&(a.place||"")===(b.place||"");
+}
+/*  A small map that only shows a pin. Leaflet is loaded the first time
+    it is needed (loadLeaflet), and a static view needs no handlers. */
+/*  Every small map still alive. A vector map holds a WebGL context,
+    and a browser keeps only so many (about sixteen) - so each time a
+    new one is made, the ones whose box has left the screen are taken
+    down properly first. */
+const PREVIEW_MAPS=[];
+function prunePreviewMaps(){
+  for(let i=PREVIEW_MAPS.length-1;i>=0;i--){
+    const m=PREVIEW_MAPS[i];
+    if(!document.body.contains(m.getContainer())){ try{m.remove()}catch(e){} PREVIEW_MAPS.splice(i,1) }
+  }
+}
+async function pinPreview(host,pin,opts){
+  opts=opts||{};
+  let L; try{ L=await loadLeaflet() }catch(e){ host.innerHTML=""; return null }
+  if(!document.body.contains(host))return null;
+  prunePreviewMaps();
+  host.innerHTML="";
+  const m=L.map(host,{zoomControl:!!opts.interactive,attributionControl:true,
+    dragging:!!opts.interactive,scrollWheelZoom:!!opts.interactive,doubleClickZoom:!!opts.interactive,
+    touchZoom:!!opts.interactive,boxZoom:false,keyboard:!!opts.interactive})
+    .setView([pin.lat,pin.lng],opts.zoom||16);
+  mapBase(L).addTo(m);
+  if(!opts.noMarker)L.marker([pin.lat,pin.lng],{icon:jamIcon(L)}).addTo(m);
+  PREVIEW_MAPS.push(m);
+  /*  Measured once it has its size - unless the box was replaced in
+      the meantime, when Leaflet would trip over the missing pane. */
+  setTimeout(()=>{ if(document.body.contains(m.getContainer()))try{m.invalidateSize()}catch(e){} },60);
+  return m;
+}
+/*  Jammy's own pin instead of Leaflet's blue one. */
+function jamIcon(L,kind){
+  return L.divIcon({className:"jampin"+(kind?" "+kind:""),html:ICON_PIN,iconSize:[34,34],iconAnchor:[17,32],popupAnchor:[0,-28]});
+}
+
+function placeBox(kind,repaint){
+  const key=PLACE_FIELD[kind];
+  const input=$("#cf-"+key), panel=$("#cp-place"), findBtn=$("#cp-find");
+  if(!input||!panel)return null;
+  let mode="idle", hits=[], dropMap=null, shownMap=null, busy=false, lastQ="";
+  const near=()=>{const l=myLoc();return (l&&typeof l.lat==="number")?{lat:l.lat,lng:l.lng}:null};
+
+  function paint(){
+    /* the maps drawn last time go before their boxes do */
+    if(dropMap){ try{dropMap.remove()}catch(e){} dropMap=null }
+    if(shownMap){ try{shownMap.remove()}catch(e){} shownMap=null }
+    if(mode==="drop")return paintDrop();
+    if(PIN){
+      panel.innerHTML=`<div class="placeset">
+          <div class="pst">${ICON_PIN}<div><b>${esc(PIN.place||"Dropped pin")}</b><span>On the map \u00B7 anyone who sees the post can get directions</span></div></div>
+          <div class="placemap" id="cp-placemap"></div>
+          <div class="placeacts"><button type="button" class="quiet" id="cp-pchange">Change</button>
+            <button type="button" class="quiet" id="cp-pdrop">Move the pin</button>
+            <button type="button" class="quiet danger" id="cp-poff">Take it off the map</button></div></div>`;
+      pinPreview($("#cp-placemap"),PIN).then(m=>{ shownMap=m });
+      $("#cp-pchange").onclick=()=>{ mode="idle"; hits=[]; PIN=null; paint(); repaint(); input.focus() };
+      $("#cp-pdrop").onclick=()=>{ mode="drop"; paint() };
+      $("#cp-poff").onclick=()=>{ PIN=null; mode="idle"; paint(); repaint() };
+      return;
+    }
+    if(mode==="looking"){ panel.innerHTML=`<p class="placenote">Looking\u2026</p>`; return }
+    if(mode==="results"){
+      panel.innerHTML=hits.length
+        ?`<div class="placehits">${hits.map((h,i)=>`<button type="button" class="placehit" data-i="${i}">${ICON_PIN}
+            <span><b>${esc(h.name||h.place)}</b><span>${esc(String(h.full||"").split(",").slice(1,4).join(",").trim())}</span></span></button>`).join("")}</div>
+          <p class="placenote">Not there? <button type="button" class="linkish" id="cp-pdrop">Drop a pin on the map</button></p>`
+        :`<p class="placenote">Nothing found for \u201C${esc(lastQ)}\u201D. Try adding the town \u2014 or <button type="button" class="linkish" id="cp-pdrop">drop a pin on the map</button>.</p>`;
+      panel.querySelectorAll(".placehit").forEach(b=>b.onclick=()=>{
+        const h=hits[+b.dataset.i]; if(!h)return;
+        PIN={lat:h.lat,lng:h.lng,place:h.place||h.name};
+        /* the field says what people will read: the venue's own name */
+        if(h.name)input.value=h.name;
+        mode="idle"; hits=[]; paint(); repaint();
+      });
+      const dp=$("#cp-pdrop"); if(dp)dp.onclick=()=>{ mode="drop"; paint() };
+      return;
+    }
+    panel.innerHTML=`<p class="placenote">Type the ${kind==="space"?"place":"venue"}, then <b>Find</b> puts it on the map.
+      <span class="placeor"><button type="button" class="linkish" id="cp-phere">Use where I am</button> \u00B7
+      <button type="button" class="linkish" id="cp-pdrop">Drop a pin</button></span></p>`;
+    $("#cp-pdrop").onclick=()=>{ mode="drop"; paint() };
+    $("#cp-phere").onclick=useHere;
+  }
+
+  /*  Drop a pin: the map moves under a pin fixed in the middle, which
+      is far easier with a thumb than tapping one exact spot. */
+  async function paintDrop(){
+    const start=PIN||near()||{lat:42.3601,lng:-71.0589};
+    panel.innerHTML=`<div class="placedrop"><div class="placemap big" id="cp-dropmap"></div>
+        <div class="dropcross" aria-hidden="true">${ICON_PIN}</div></div>
+      <p class="placenote">Move the map until the pin sits on the spot.</p>
+      <div class="placeacts"><button type="button" class="btn" id="cp-dropok">Put the pin here</button>
+        <button type="button" class="quiet" id="cp-dropno">Cancel</button></div>`;
+    $("#cp-dropno").onclick=()=>{ mode="idle"; paint() };
+    dropMap=await pinPreview($("#cp-dropmap"),start,{interactive:true,noMarker:true,zoom:PIN?17:14});
+    $("#cp-dropok").onclick=async()=>{
+      if(!dropMap)return;
+      const c=dropMap.getCenter();
+      const typed=input.value.trim();
+      const okb=$("#cp-dropok"); okb.disabled=true; okb.textContent="Putting it there\u2026";
+      let place=typed;
+      if(!place){ const r=await DB.placeAt(c.lat,c.lng); place=(r&&r.data&&r.data.place)||"" }
+      PIN={lat:c.lat,lng:c.lng,place:place||"Dropped pin"};
+      mode="idle"; paint(); repaint();
+    };
+  }
+
+  function useHere(){
+    if(!navigator.geolocation)return toast("This browser can't find where you are");
+    const b=$("#cp-phere"); if(b){b.disabled=true;b.textContent="Finding you\u2026"}
+    navigator.geolocation.getCurrentPosition(async pos=>{
+      const lat=pos.coords.latitude,lng=pos.coords.longitude;
+      let place=input.value.trim();
+      if(!place){ const r=await DB.placeAt(lat,lng); place=(r&&r.data&&r.data.place)||S.me.city||"" }
+      PIN={lat,lng,place:place||"Dropped pin"};
+      mode="idle"; paint(); repaint();
+    },err=>{
+      if(b){b.disabled=false;b.textContent="Use where I am"}
+      /*  A refused permission is a choice, not a failure. */
+      toast(err&&err.code===1?"Location is off for Jammy \u2014 type the venue and press Find instead"
+                              :"Couldn't work out where you are \u2014 type the venue and press Find");
+    },{enableHighAccuracy:true,timeout:9000,maximumAge:60000});
+  }
+
+  async function find(fromPost){
+    const q=input.value.trim();
+    if(q.length<3){ if(!fromPost){toast("Type the venue's name first");input.focus()} return }
+    if(busy)return;
+    busy=true; lastQ=q; mode="looking"; paint();
+    const r=await DB.findPlace(q,near());
+    busy=false;
+    if(!document.body.contains(panel))return;
+    if(r.error){ mode="idle"; paint(); return toast(r.error.message||"Couldn't look that up just now") }
+    hits=(r.data||[]).slice(0,5); mode="results"; paint();
+    if(fromPost)panel.scrollIntoView({block:"center",behavior:"smooth"});
+  }
+
+  findBtn.onclick=()=>find(false);
+  input.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); find(false) } });
+  paint();
+  return { find, typed:()=>input.value.trim().length>=3 };
+}
+
 /*  A link that opens whatever maps app this person has, with the
     destination already in it. On an iPhone this offers Apple Maps;
     on Android, Google Maps; on a laptop it opens the website. No
@@ -3674,77 +3933,6 @@ function directionsUrl(lat,lng,place){
   const q=encodeURIComponent(place||(lat+","+lng));
   return "https://www.google.com/maps/dir/?api=1&destination="+
          encodeURIComponent(lat+","+lng)+"&destination_place_id=&dir_action=navigate#"+q;
-}
-
-function openPinPicker(){
-  const sb=$("#sheetbody");
-  sb.innerHTML=`<div class="grabber"></div>
-    <h2 class="sheeth">Where is it?</h2>
-    <p class="dimtext" style="margin:-4px 0 12px;font-size:13.5px">
-      <b>Anybody who can see this post can see this location</b> and tap through for directions. Put the venue or the corner, not your front door.</p>
-    <button class="btn ghost" id="pin-here" style="width:100%;margin-bottom:10px">Use where I am now</button>
-    <div class="field"><label for="pin-q">Or search for it</label>
-      <input id="pin-q" type="text" placeholder="The Lilypad, Cambridge" autocomplete="off"></div>
-    <div id="pin-results"></div>
-    ${PIN?`<button class="btn ghost" id="pin-clear" style="width:100%;margin-top:6px">Take the location off</button>`:""}`;
-  $("#sheet").classList.add("on");
-
-  const results=$("#pin-results");
-  const choose=(lat,lng,place)=>{
-    PIN={lat,lng,place};
-    const hint=$("#cp-pinhint"),btn=$("#cp-pin");
-    if(hint)hint.textContent=place||`${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-    if(btn)btn.classList.add("on");
-    $("#sheet").classList.remove("on");
-    toast("Location added");
-  };
-
-  $("#pin-here").onclick=()=>{
-    if(!navigator.geolocation)return toast("This browser can't find where you are");
-    const b=$("#pin-here");b.disabled=true;b.textContent="Finding you…";
-    navigator.geolocation.getCurrentPosition(
-      pos=>choose(pos.coords.latitude,pos.coords.longitude,S.me.city||""),
-      err=>{b.disabled=false;b.textContent="Use where I am now";
-        /*  A refused permission is a choice, not a failure, and
-            saying "something went wrong" about a choice is a lie. */
-        toast(err&&err.code===1
-          ?"You turned location off for Jammy — search for the place instead"
-          :"Couldn't work out where you are — try searching for it");},
-      {enableHighAccuracy:true,timeout:9000,maximumAge:60000});
-  };
-
-  if($("#pin-clear"))$("#pin-clear").onclick=()=>{
-    PIN=null;
-    const hint=$("#cp-pinhint"),btn=$("#cp-pin");
-    if(hint)hint.textContent="So people can get directions";
-    if(btn)btn.classList.remove("on");
-    $("#sheet").classList.remove("on");
-  };
-
-  /*  Debounced with a token, so a slow answer to an old query
-      cannot land on top of a newer one — the same bug the band
-      invite search had. */
-  let tick=0,timer=null;
-  $("#pin-q").oninput=e=>{
-    const q=e.target.value;
-    clearTimeout(timer);
-    timer=setTimeout(async()=>{
-      const mine=++tick;
-      results.innerHTML=`<p class="dimtext" style="font-size:13px">Looking…</p>`;
-      const r=await DB.findPlace(q);
-      if(mine!==tick)return;
-      if(r.error){results.innerHTML=`<p class="dimtext" style="font-size:13px">${esc(r.error.message)}</p>`;return}
-      if(!r.data.length){results.innerHTML=`<p class="dimtext" style="font-size:13px">Nothing found. Try the venue name and the city.</p>`;return}
-      results.innerHTML="";
-      r.data.forEach(hit=>{
-        const b=el("button","crow");
-        b.style.cssText="padding-left:0;padding-right:0;text-align:left";
-        b.innerHTML=`<div class="t"><b>${esc(hit.place)}</b><span>${esc(hit.full||"")}</span></div>`;
-        b.onclick=()=>choose(hit.lat,hit.lng,hit.place);
-        results.appendChild(b);
-      });
-    },420);
-  };
 }
 
 /*  THE MAP.
@@ -3778,8 +3966,62 @@ function loadLeaflet(){
     js.onload=()=>res(window.L);
     js.onerror=()=>rej(new Error("map"));
     document.head.appendChild(js);
+  }).then(async L=>{
+    /*  The vector map that draws the streets (see mapBase). Optional:
+        if it cannot load or this phone cannot draw it, the map falls
+        back to plain OpenStreetMap pictures and still works. */
+    if(!L.maplibreGL&&canDrawVectorMaps()){
+      try{
+        const add=(tag,attrs)=>new Promise((ok,no)=>{
+          const e=document.createElement(tag); Object.assign(e,attrs);
+          e.onload=ok; e.onerror=()=>no(new Error("vector map")); document.head.appendChild(e) });
+        await add("link",{rel:"stylesheet",href:"maplibre-gl.css"});
+        if(!window.maplibregl)await add("script",{src:"maplibre-gl.js"});
+        await add("script",{src:"leaflet-maplibre-gl.js"});
+      }catch(e){ /* the plain map it is */ }
+    }
+    return L;
   }).catch(e=>{MAPLIB=null;throw e});
   return MAPLIB;
+}
+
+/*  WHAT THE MAP LOOKS LIKE.
+
+    Stella, 27 Dec: "Can we use a google maps api to get a better map
+    in its place there? is that scalable?"
+
+    The streets used to come from tile.openstreetmap.org - the busy,
+    colourful OpenStreetMap picture - and that server's own rules
+    forbid heavy use by an app people install without permission
+    first: it is volunteer-run and blocks apps that lean on it. Fine
+    for twelve testers, a wall at launch.
+
+    Now they come from OpenFreeMap: the same OpenStreetMap data, drawn
+    in the "Liberty" style - buildings, parks, transit stops, clear
+    street names, much like Google's - with no key, no account, no
+    card and no limit on map views. MapLibre draws it (vendored, like
+    Leaflet), underneath the Leaflet map, so pins, popups and dropping
+    a pin are exactly as they were.
+
+    A phone that cannot draw vector maps (no WebGL) gets the old
+    picture tiles instead, so nobody gets a blank box. */
+const MAP_STYLE="https://tiles.openfreemap.org/styles/liberty";
+const MAP_CREDIT='<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> '+
+  '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">&copy; OpenMapTiles</a> '+
+  'Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+let VECTOR_OK=null;
+function canDrawVectorMaps(){
+  if(VECTOR_OK!==null)return VECTOR_OK;
+  try{ const c=document.createElement("canvas");
+       VECTOR_OK=!!(c.getContext("webgl2")||c.getContext("webgl")) }catch(e){ VECTOR_OK=false }
+  return VECTOR_OK;
+}
+function mapBase(L){
+  if(L.maplibreGL&&window.maplibregl&&canDrawVectorMaps()){
+    try{ return L.maplibreGL({style:MAP_STYLE,attribution:MAP_CREDIT}) }catch(e){}
+  }
+  return L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
 }
 
 async function openJamMap(){
@@ -3802,12 +4044,9 @@ async function openJamMap(){
     host.innerHTML="";
     JMAP=L.map(host,{zoomControl:true,attributionControl:true})
       .setView([me.lat,me.lng],12);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
-      maxZoom:19,
-      /*  OpenStreetMap's licence requires this credit, and it is
-          the reason this map costs nothing. */
-      attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    }).addTo(JMAP);
+    /*  The credit OpenStreetMap's licence requires rides along in
+        mapBase(), whichever picture is used. */
+    mapBase(L).addTo(JMAP);
     JMAP_LAYER=L.layerGroup().addTo(JMAP);
   }
   /*  The container was display:none until a moment ago, so Leaflet
@@ -3827,8 +4066,8 @@ async function openJamMap(){
   rows.forEach(j=>{
     pts.push([j.lat,j.lng]);
     const who=esc(j.band_name||j.author_name||"Someone");
-    const when=j.fields&&j.fields.when?esc(niceDay(j.fields.when)):"";
-    L.marker([j.lat,j.lng]).addTo(JMAP_LAYER).bindPopup(
+    const when=j.fields&&j.fields.when?esc(niceDay(j.fields.when)+(j.fields.time?" \u00B7 "+j.fields.time:"")):"";
+    L.marker([j.lat,j.lng],{icon:jamIcon(L,j.tag==="show"?"gig":"")}).addTo(JMAP_LAYER).bindPopup(
       `<b>${esc(j.place||"Jam")}</b><br>${who}${when?" · "+when:""}` +
       `<br>${esc(String(j.body||"").slice(0,90))}` +
       `<br><a href="${esc(directionsUrl(j.lat,j.lng,j.place))}" target="_blank" rel="noopener noreferrer">Directions</a>`);
@@ -7099,12 +7338,15 @@ function postEl(post){
       paragraph. The post's own question stays, small, at the end of
       that row; Connect moves to the post's menu and the person's
       profile, which is where you go to decide that. */
-  let cta="";
-  if(!mine){
-    if(post.type==="space")cta=`<button class="pcta" data-reply="${post.id}">Ask about it</button>`;
-    else if(post.type==="gear")cta=`<button class="pcta" data-reply="${post.id}">Still available?</button>`;
-    else if(post.type==="show")cta=`<button class="pcta" data-reply="${post.id}">I'll be there</button>`;
-  }
+  /*  No action pill under a post at all any more.
+
+      Stella, 27 Dec: "remove the 'i'll be there' button and any others
+      that you may populate like that." "I'll be there", "Still
+      available?" and "Ask about it" each opened a chat with a line
+      already typed in - a heavier thing to send than it looked. The
+      way to answer a post is the comment bubble beside the heart, and
+      the way to reach the person is their name, which opens their
+      profile. */
   /*  The author opens their profile.
 
       Nothing in a post was tappable except the menu behind the three
@@ -7149,7 +7391,7 @@ function postEl(post){
     ${t.short?`<div class="ptype ${esc(post.type)}">${esc(t.short)}</div>`:""}
     ${fieldChips(post)}
     ${pinRow(post)}
-    <p class="ptxt">${esc(post.txt)}</p>${mediaBlock(post.media)}${media}
+    ${post.txt?`<p class="ptxt">${esc(post.txt)}</p>`:""}${mediaBlock(post.media)}${media}
     <div class="pacts">
       <button data-like="${post.id}" class="${liked?"on":""}" aria-label="Like" aria-pressed="${liked}">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20s-7-4.6-7-9.3A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.7C19 15.4 12 20 12 20z"/></svg>${likeCount}</button>
@@ -7157,14 +7399,13 @@ function postEl(post){
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.6A8 8 0 1 1 21 11.5z"/></svg>${commentsOf(post.id).length}</button>
       <button data-save="${post.id}" class="${saved?"on":""}" aria-label="Save post" aria-pressed="${saved}">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg></button>
-      ${cta}
     </div>`;
   return d;
 }
 
 /* overflow menu — edit and delete your own posts, which was impossible before */
 function openPostMenu(id){
-  const post=allPosts().find(p=>p.id===id);if(!post)return;
+  const post=postById(id);if(!post)return;
   const mine=post.who==="me",sb=$("#sheetbody");
   const saved=!!(S.saved||{})[id];
   sb.innerHTML=`<div class="grabber"></div>
@@ -7189,10 +7430,12 @@ function openPostMenu(id){
          screen only would leave the post up for everybody else, which is
          the opposite of what deleting means. */
       if(LIVE){
-        const keep=LIVEPOSTS.slice();
-        LIVEPOSTS=LIVEPOSTS.filter(p=>p.id!==id);renderFeed();renderYou();
+        const keep=LIVEPOSTS.slice(), keepMine=MYPOSTS&&MYPOSTS.slice();
+        LIVEPOSTS=LIVEPOSTS.filter(p=>p.id!==id);
+        if(MYPOSTS)MYPOSTS=MYPOSTS.filter(p=>p.id!==id);
+        renderFeed();renderYou();
         DB.deletePost(id).then(r=>{
-          if(r.error){LIVEPOSTS=keep;renderFeed();renderYou();toast(authMessage(r.error))}
+          if(r.error){LIVEPOSTS=keep;MYPOSTS=keepMine;renderFeed();renderYou();toast(authMessage(r.error))}
           else toast("Post deleted");
         });
         return;
@@ -7200,8 +7443,8 @@ function openPostMenu(id){
       S.posts=S.posts.filter(p=>p.id!==id);save();renderFeed();renderYou();toast("Post deleted");return;
     }
     if(a==="save"){
-      S.saved=S.saved||{};S.saved[id]=!S.saved[id];save();renderFeed();
-      toast(S.saved[id]?"Saved":"Removed from saved");return;
+      S.saved=S.saved||{};S.saved[id]=!S.saved[id];save();renderFeed();renderYou();
+      toast(S.saved[id]?"Saved \u2014 it's on your You page":"Removed from saved");return;
     }
     if(a==="copy"){
       try{navigator.clipboard.writeText(post.txt);toast("Copied")}catch(e){toast("Couldn't copy here")}return;
@@ -7328,13 +7571,18 @@ const EMPTY_FEED={all:"Nothing posted yet",mine:"You haven't posted yet",
   looking:"Nobody is looking for anyone yet",show:"No gigs posted yet",
   track:"No tracks posted yet",gear:"No gear for sale yet",
   space:"No practice spaces yet",saved:"You haven't saved anything yet"};
-const FEED_TABS=[["all","All"],["looking","Looking for"],["show","Gigs"],
-                 ["track","Tracks"],["gear","Gear"],["space","Spaces"],["saved","Saved"],["mine","Yours"]];
+/*  Four, not eight. Stella, 27 Dec: "There are too many labels under
+    the feed page. Remove the 'tracks' 'spaces' 'saved' and 'yours'
+    filters it is too complicated."
+
+    Nothing they showed is lost: tracks and rooms are still in All,
+    and your own posts and the ones you saved are on your You page,
+    which is where somebody looks for their own things. */
+const FEED_TABS=[["all","All"],["looking","Looking for"],["show","Gigs"],["gear","Gear"]];
 function feedFiltered(){
   const all=allPosts();
+  if(!FEED_TABS.some(t=>t[0]===feedTab))feedTab="all";
   if(feedTab==="all")return all;
-  if(feedTab==="mine")return all.filter(p=>p.who==="me");
-  if(feedTab==="saved")return all.filter(p=>(S.saved||{})[p.id]);
   return all.filter(p=>p.type===feedTab);
 }
 function renderFeed(){
@@ -7342,10 +7590,7 @@ function renderFeed(){
 
   const tabs=el("div","pills feedtabs");
   FEED_TABS.forEach(([k,label])=>{
-    const n=k==="all"?allPosts().length
-      :k==="mine"?allPosts().filter(p=>p.who==="me").length
-      :k==="saved"?allPosts().filter(p=>(S.saved||{})[p.id]).length
-      :allPosts().filter(p=>p.type===k).length;
+    const n=k==="all"?allPosts().length:allPosts().filter(p=>p.type===k).length;
     const b=el("button","pill"+(feedTab===k?" on":""),label+(n?` <i>${n}</i>`:""));
     b.onclick=()=>{feedTab=k;feedShown=FEED_PAGE;renderFeed();};
     tabs.appendChild(b);
@@ -7365,11 +7610,7 @@ function renderFeed(){
   }
   if(!posts.length){
     f.appendChild(el("div","empty",
-      feedTab==="mine"
-      ? `<h3>You haven't posted yet</h3><p>Tap the + button. Looking for a drummer is the most answered kind of post there is.</p>`
-      : feedTab==="saved"
-      ? `<h3>Nothing saved yet</h3><p>Tap the bookmark on any post to keep it here.</p>`
-      : `<h3>${esc(EMPTY_FEED[feedTab]||"Nothing here yet")}</h3><p>Be the first — tap the + button.</p>`));
+      `<h3>${esc(EMPTY_FEED[feedTab]||"Nothing here yet")}</h3><p>Be the first — tap the + button.</p>`));
     renderStories();return;
   }
   let adi=0;
@@ -7459,29 +7700,13 @@ $("#feed").addEventListener("click",e=>{
   if(pm){
     const card=pm.closest(".post");
     const id=pm.dataset.media;
-    const post=allPosts().find(x=>x.media&&x.media.id===id);
-    openMediaViewer(id,post);return;
+    openMediaViewer(id,postByMedia(id));return;
   }
   const mo=e.target.closest("[data-more]");
   if(mo){openPostMenu(mo.dataset.more);return}
   const sv=e.target.closest("[data-save]");
-  if(sv){const id=sv.dataset.save;S.saved=S.saved||{};S.saved[id]=!S.saved[id];save();renderFeed();
-    toast(S.saved[id]?"Saved":"Removed from saved");return}
-  const rp=e.target.closest("[data-reply]");
-  if(rp){
-    const post=allPosts().find(x=>x.id===rp.dataset.reply);
-    if(!post)return;
-    const t=PT(post.type);
-    const opener=post.type==="looking"
-      ? `Saw your post looking for ${(post.fields&&post.fields.instrument||"someone").toLowerCase()}. I play ${myInstruments().join(" and ")||"a bit of everything"} — still looking?`
-      : post.type==="space" ? `Saw your post about the room${post.fields&&post.fields.where?" at "+post.fields.where:""}. Is it still free?`
-      : post.type==="gear"  ? `Is the ${(post.fields&&post.fields.item||"item").toLowerCase()} still available?`
-      : `Saw you're playing${post.fields&&post.fields.venue?" at "+post.fields.venue:""} — I'll try to come down.`;
-    if(!connected(post.who))connect(post.who,true);
-    go("chats");openChat(post.who);
-    setTimeout(()=>{const i=$("#ch-input");if(i){i.value=opener;i.dispatchEvent(new Event("input"));i.focus()}},260);
-    return;
-  }
+  if(sv){const id=sv.dataset.save;S.saved=S.saved||{};S.saved[id]=!S.saved[id];save();renderFeed();renderYou();
+    toast(S.saved[id]?"Saved \u2014 it's on your You page":"Removed from saved");return}
   const tr=e.target.closest("[data-track]");
   if(tr){const[w,ix]=tr.dataset.track.split("|");const who=w==="me"?S.me:A(w);
     if(who&&who.tracks&&who.tracks[+ix])play(who.tracks[+ix],who);return}
@@ -7499,7 +7724,7 @@ function closeComments(){
   commentPost=null;
 }
 function openComments(postId){
-  const post=allPosts().find(p=>p.id===postId);if(!post)return;
+  const post=postById(postId);if(!post)return;
   const sb=$("#sheetbody");
   commentPost=postId;
   let rows=[], loading=true;
@@ -7687,6 +7912,9 @@ function openComposer(editing){
 }
 
 function composerForm(kind,editing,carry){
+  /*  An edit starts from the location the post already has, whichever
+      way the form was opened. */
+  if(editing)PIN=editing.pin?Object.assign({},editing.pin):null;
   const t=PT(kind),b=$("#sheetbody");
   const f=(editing&&editing.fields)||{};
   const myTracks=(S.me.tracks||[]);
@@ -7698,7 +7926,11 @@ function composerForm(kind,editing,carry){
         <span class="dimtext" style="font-size:12.5px">${editing?"Changes show straight away":esc(t.blurb)}</span></div>
     </div>
 
-    ${t.fields.length?`<div class="fieldsbox">${t.fields.map(([key,label,ph,ty])=>`
+    ${t.fields.length?`<div class="fieldsbox">${t.fields.map(([key,label,ph,ty])=>key===PLACE_FIELD[kind]?`
+      <div class="field placefield"><label for="cf-${key}">${esc(label)}</label>
+        <div class="placein"><input id="cf-${key}" data-f="${key}" type="text" placeholder="${esc(ph||"")}" value="${esc(f[key]||"")}" autocomplete="off" enterkeyhint="search">
+          <button type="button" class="placefind" id="cp-find" aria-label="Find it on the map">${ICON_PIN}<span>Find</span></button></div>
+        <div id="cp-place" class="placepanel"></div></div>`:`
       <div class="field"><label for="cf-${key}">${esc(label)}</label>
         <input id="cf-${key}" data-f="${key}" type="${ty||"text"}"${ty==="date"?` min="${isoDay(Date.now())}"`:""} placeholder="${esc(ph||"")}" value="${esc(f[key]||"")}" autocomplete="off"></div>`).join("")}
       </div>`:""}
@@ -7743,11 +7975,7 @@ function composerForm(kind,editing,carry){
           address is members-only by design in 17_gigs.sql. The
           server enforces that too — a pin on anything else is
           refused — so this is the explanation, not the rule. -->
-    ${["show","jam","space"].includes(kind)?`<div class="pinbox" id="cp-pinbox">
-      <button class="attachbtn" id="cp-pin" type="button">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
-        <span><b>Add the location</b><span id="cp-pinhint">So people can get directions</span></span>
-      </button></div>`:""}
+
 
     <div class="attachbox" id="cp-attach">
       <label class="attachbtn" for="cp-file">
@@ -7913,6 +8141,7 @@ function composerForm(kind,editing,carry){
       trk:$("#cp-trk")?+$("#cp-trk").value:0,likes:(editing&&editing.likes)||0,
       track:nt?{title:nt.title,key:nt.key,bpm:nt.bpm,plays:0}:null,
       noTrack:kind==="track"&&trkMode==="new"&&!nt,
+      pin:(PLACE_FIELD[kind]&&PIN)?Object.assign({},PIN):null,
       /* so "How it will look" actually shows the band's name and
          picture rather than yours, which is the whole point of
          choosing one */
@@ -7956,8 +8185,17 @@ function composerForm(kind,editing,carry){
   $("#cp-back").onclick=()=>{editing?$("#sheet").classList.remove("on"):openComposer()};
   if($("#cp-cancel"))$("#cp-cancel").onclick=()=>$("#sheet").classList.remove("on");
 
-  if($("#cp-pin"))$("#cp-pin").onclick=()=>openPinPicker();
+  const place=PLACE_FIELD[kind]?placeBox(kind,repaint):null;
+  let placeNudged=false;
   $("#cp-go").onclick=async()=>{
+    /*  A gig with a venue typed but nothing on the map: once, look the
+        venue up and ask them to pick it, so the gig lands on the map.
+        Pressing Post again posts it as it is. */
+    if(place&&!PIN&&!placeNudged&&!editing&&place.typed()){
+      placeNudged=true;
+      place.find(true);
+      return toast("Pick the venue so it shows on the map \u2014 or press Post again to skip");
+    }
     const d=draft();
     const nt=(kind==="track"&&trkMode==="new")?newTrack():null;
     if(kind==="track"){
@@ -8054,16 +8292,22 @@ function composerForm(kind,editing,carry){
           repost does that honestly, and takes the replies with it. */
       if(LIVE&&editing.server){
         const go=$("#cp-go");go.disabled=true;go.textContent="Saving…";
-        const r=await DB.editPost(editing.id,{body:d.txt,fields:d.fields,
+        const r=await DB.editPost(editing.id,{body:d.txt==="…"?"":d.txt,fields:d.fields,
           trackId:(myTracks[d.trk]||{}).id||null});
+        if(r.error){go.disabled=false;go.textContent="Save changes";return toast(authMessage(r.error))}
+        /*  The location is saved on its own (edit_post() does not take
+            one), and only when it actually changed. */
+        if(PLACE_FIELD[kind]&&!samePin(PIN,editing.pin)){
+          const pr=await DB.setPin(editing.id,PIN);
+          if(pr.error)toast("Saved \u2014 but the location didn't change: "+authMessage(pr.error));
+        }
         go.disabled=false;go.textContent="Save changes";
-        if(r.error)return toast(authMessage(r.error));
         /*  Show the change straight away, then let the server have
             the last word — so a failed reload cannot leave the old
             wording on screen as though the edit never happened. */
         const at=LIVEPOSTS.findIndex(p=>p.id===editing.id);
         if(at>=0)LIVEPOSTS[at]=Object.assign({},LIVEPOSTS[at],
-          {txt:d.txt,fields:d.fields,edited:true});
+          {txt:d.txt==="…"?"":d.txt,fields:d.fields,edited:true,pin:PIN?Object.assign({},PIN):null});
         $("#sheet").classList.remove("on");renderFeed();renderYou();
         toast("Post updated");
         feedCursor=null;feedCursorId=null;feedEnd=false;
@@ -8072,7 +8316,8 @@ function composerForm(kind,editing,carry){
       }
       const i=S.posts.findIndex(p=>p.id===editing.id);
       if(i>=0)S.posts[i]=Object.assign({},S.posts[i],
-        {txt:d.txt,fields:d.fields,trk:d.trk,media:media,edited:true});
+        {txt:d.txt==="…"?"":d.txt,fields:d.fields,trk:d.trk,media:media,edited:true,
+         pin:PIN?Object.assign({},PIN):null});
       save();$("#sheet").classList.remove("on");renderFeed();toast("Post updated");
       return;
     }
@@ -8083,7 +8328,9 @@ function composerForm(kind,editing,carry){
       trk=S.me.tracks.length-1;
     }
     S.posts.unshift({id:"u"+Date.now(),who:"me",at:new Date().toISOString(),
-      type:kind,txt:d.txt==="…"?"":d.txt,fields:d.fields,trk,media:media,likes:0});
+      type:kind,txt:d.txt==="…"?"":d.txt,fields:d.fields,trk,media:media,likes:0,
+      pin:(PLACE_FIELD[kind]&&PIN)?Object.assign({},PIN):null});
+    PIN=null;
     save();$("#sheet").classList.remove("on");
     feedTab="all";feedShown=FEED_PAGE;renderFeed();renderYou();
     toast("Posted");
@@ -8421,7 +8668,8 @@ function refreshDiscover(){
   $("#deck").style.display=S.filters.view==="deck"?"":"none";
   $("#v-deck").classList.toggle("on",S.filters.view==="deck");
   $("#v-radar").classList.toggle("on",S.filters.view==="radar");
-  document.querySelector(".dacts").style.display=S.filters.view==="deck"?"":"none";
+  /* Skip and Connect have nothing to act on when the deck is empty */
+  document.querySelector(".dacts").style.display=(S.filters.view==="deck"&&queue().length)?"":"none";
 }
 $("#m-people").onclick=()=>{S.discMode="people";save();refreshDiscover()};
 $("#m-gigs").onclick  =()=>{S.discMode="gigs";  save();refreshDiscover()};
@@ -8429,6 +8677,42 @@ $("#m-gigs").onclick  =()=>{S.discMode="gigs";  save();refreshDiscover()};
 /* ---------- gigs near you ---------- */
 let LIVEGIGS=null,gigsLoading=false;
 
+/*  An announced gig, opened from the Gigs list: where, when, who, the
+    map, and the way there. */
+function openGigPost(g){
+  const sb=$("#sheetbody");
+  const when=g.at?new Date(g.at).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"})+" \u00B7 "+clock(g.at)
+                 :"Date to be announced";
+  sb.innerHTML=`<div class="grabber"></div>
+    <div class="eyebrow" style="color:var(--amber)">Gig</div>
+    <h2 class="sheeth" style="margin-top:4px">${esc(g.place||"Venue to be announced")}</h2>
+    <p class="dimtext" style="margin:2px 0 12px;font-size:14px">${esc(g.band)} \u00B7 ${esc(when)}${g.price?" \u00B7 "+esc(g.price):""}${g.miles!=null?" \u00B7 "+distLabel(g.miles):""}</p>
+    ${g.body?`<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${esc(g.body)}</p>`:""}
+    ${g.lat!=null?`<div class="placemap big" id="gp-map" style="margin-bottom:12px"></div>`:""}
+    ${g.lat!=null?`<a class="btn" style="width:100%" href="${esc(directionsUrl(g.lat,g.lng,g.place))}" target="_blank" rel="noopener noreferrer">Get directions</a>`:""}
+    <button class="quiet" id="gp-who">${g.bandId?"See the band":"See who posted it"}</button>`;
+  $("#sheet").classList.add("on");
+  if(g.lat!=null)pinPreview($("#gp-map"),{lat:g.lat,lng:g.lng},{zoom:15});
+  $("#gp-who").onclick=()=>{ $("#sheet").classList.remove("on"); g.bandId?openBand(g.bandId):openProfile(g.authorId) };
+}
+/*  A gig post as a row in the Gigs list. Its date is the one the poster
+    picked; one with no date counts as "soon" for two weeks after it was
+    posted and then drops off, rather than sitting there for ever. */
+function gigFromPost(j){
+  const f=j.fields||{};
+  let at=null;
+  if(f.when&&/^\d{4}-\d{2}-\d{2}$/.test(f.when)){
+    at=new Date(f.when+"T"+(/^\d{2}:\d{2}$/.test(f.time||"")?f.time:"20:00")).toISOString();
+    if(new Date(at)<Date.now()-3*3600e3)return null;      /* it has happened */
+  }else{
+    if(new Date(j.created_at)<Date.now()-14*86400e3)return null;
+    at=null;
+  }
+  return {id:"p:"+j.id, postId:j.id, post:true, at, undated:!at, created:j.created_at,
+    band:j.band_name||j.author_name||"Someone", bandId:j.band_id||null, authorId:j.author_id,
+    genres:[], place:j.place||f.venue||"", city:"", miles:j.miles, price:f.price||"",
+    body:j.body||"", lat:j.lat, lng:j.lng, mine:false};
+}
 async function loadGigs(){
   if(!LIVE||gigsLoading)return;
   gigsLoading=true;
@@ -8438,12 +8722,27 @@ async function loadGigs(){
   const r=await DB.gigsNearMe(miles,60);
   gigsLoading=false;
   if(r.error){LIVEGIGS=[];renderGigs(r.error);return}
-  LIVEGIGS=(r.data||[]).map(g=>({
+  const bandGigs=(r.data||[]).map(g=>({
     id:g.event_id, bandId:g.band_id, band:g.band_name,
     genres:g.band_genres||[], at:g.starts_at,
     place:g.place||"", city:g.city||"", miles:g.miles,
     mine:!!g.i_am_member
   }));
+  /*  Gigs announced in the feed, too.
+
+      Stella, 27 Dec: "I see a map where people's gigs can show up. How
+      does that connect to when people announce a gig?" It didn't: this
+      list was only gigs added to a band's schedule. A gig announced
+      with "Announce a gig" now appears here as well, as long as it was
+      put on the map - which the venue field now does as you write it. */
+  let postGigs=[];
+  const me=myLoc();
+  if(me&&typeof me.lat==="number"&&me!==NO_LOC){
+    const j=await DB.jamsNearby(me.lat,me.lng,miles>0?miles:12500,120);
+    if(!j.error)postGigs=(j.data||[]).filter(x=>x.tag==="show").map(gigFromPost).filter(Boolean);
+  }
+  const t=g=>g.at?new Date(g.at).getTime():Infinity;     /* undated last */
+  LIVEGIGS=bandGigs.concat(postGigs).sort((a,b)=>t(a)-t(b));
   renderGigs();
 }
 
@@ -8470,7 +8769,7 @@ function renderGigs(err){
   if(!LIVEGIGS.length){
     host.appendChild(el("div","empty",
       `<h3>No gigs coming up</h3>
-       <p>Nothing booked ${miles>0?"within "+miles+" miles":"anywhere"} in the next two months. When a band near you posts a show, it lands here.</p>`));
+       <p>Nothing booked ${miles>0?"within "+miles+" miles":"anywhere"} in the next two months. When someone near you announces a gig and puts it on the map, it lands here.</p>`));
     const wider=el("button","btn ghost",miles>0?"Look anywhere":"Try again");
     wider.style.cssText="width:calc(100% - 32px);margin:0 16px";
     wider.onclick=()=>{
@@ -8486,6 +8785,16 @@ function renderGigs(err){
 
   let lastDay="";
   LIVEGIGS.forEach(g=>{
+    if(g.undated){
+      if(lastDay!=="SOON"){lastDay="SOON";host.appendChild(el("div","bgroup","DATE TO BE ANNOUNCED"))}
+      const row=el("button","evrow statbtn");
+      row.innerHTML=`<div class="when"><b>TBA</b><span>&nbsp;</span></div>
+        <div class="what"><b>${esc(g.band)}</b><span>${esc(g.place||"Venue to be announced")}${g.miles!=null?" \u00B7 "+distLabel(g.miles):""}</span></div>
+        <span class="evtype gig">GIG</span>`;
+      row.onclick=()=>openGigPost(g);
+      host.appendChild(row);
+      return;
+    }
     const d=new Date(g.at), day=dayPhrase(g.at);
     if(day!==lastDay){lastDay=day;host.appendChild(el("div","bgroup",day.toUpperCase()))}
     const row=el("button","evrow statbtn");
@@ -8494,7 +8803,7 @@ function renderGigs(err){
         <span>${esc(g.place||"Venue to be announced")}${g.city?" · "+esc(g.city):""}${g.miles!=null?" · "+distLabel(g.miles):""}</span>
         ${g.genres.length?`<span style="opacity:.75">${esc(g.genres.join(" · "))}</span>`:""}</div>
       <span class="evtype gig">${g.mine?"YOURS":"GIG"}</span>`;
-    row.onclick=()=>openBand(g.bandId);
+    row.onclick=()=>g.post?openGigPost(g):openBand(g.bandId);
     host.appendChild(row);
   });
 
@@ -8573,9 +8882,44 @@ function renderDeck(){
       return;
     }
 
-    const e=el("div","empty",`<h3>Nobody matches that yet</h3>
-      <p>${f.radius>0?"No one within "+f.radius+" miles fits these filters.":"No one fits these filters."}
-      ${POOL().filter(a=>!S.seen[a.id]).length?" Loosening the distance usually helps most.":" You've seen everyone — reset the deck below."}</p>`);
+    /*  Where everybody went.
+
+        Stella, 27 Dec: "how come I can't see the profiles of Sophia,
+        Ragtime Kid, or Stella?" The account she was in had connected
+        with all three - and Discover is for people you HAVEN'T met
+        yet, so a connection never comes back into the deck. The old
+        message ("Nobody matches that yet ... reset the deck") said
+        none of that, and "Start over" could not bring them back
+        either. Now it names them and says where they are. */
+    const acts=document.querySelector(".dacts"); if(acts)acts.style.display="none";
+    const mates=(S.connections||[]).map(id=>A(id)).filter(a=>a&&a.name);
+    const names=mates.slice(0,3).map(a=>a.name.split(" ")[0]);
+    const nameList=names.length<2?names.join(""):names.slice(0,-1).join(", ")+" and "+names[names.length-1];
+    const filtered=f.radius>0||f.excludeSame||f.needs.length||f.minGenres>0;
+    const e=el("div","empty",`<h3>${filtered?"Nobody else fits your filters":"You've seen everyone for now"}</h3>
+      <p>${filtered
+        ?(f.radius>0?"No one new within "+f.radius+" miles fits what you've set.":"No one new fits what you've set.")+" Loosening the distance usually helps most."
+        :"New people appear here as they join Jammy."}</p>
+      ${mates.length?`<p style="margin-top:10px">Discover only shows people you haven't met yet. ${esc(nameList)}${mates.length>3?" and "+(mates.length-3)+" more":""} ${mates.length===1?"is":"are"} already connected with you:</p>`:""}`);
+    /*  The people themselves, one tap from their profiles - so "where
+        did Sophia go?" is answered by Sophia, right here. */
+    if(mates.length){
+      const list=el("div","matelist");
+      mates.slice(0,6).forEach(a=>{
+        const row=el("button","materow");
+        row.setAttribute("aria-label","Open "+a.name+"'s profile");
+        row.innerHTML=`<div class="av">${avatarOf(a)}</div>
+          <div class="t"><b>${esc(a.name)}</b><span>${esc([(a.instruments||[]).slice(0,2).join(", ")||a.role,a.city].filter(Boolean).join(" \u00B7 "))}</span></div>
+          <svg class="na-go" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>`;
+        row.onclick=()=>openProfile(a.id);
+        list.appendChild(row);
+      });
+      e.appendChild(list);
+      if(mates.length>6){
+        const c=el("button","quiet","All "+mates.length+" connections");
+        c.onclick=openConnections; e.appendChild(c);
+      }
+    }
     if(POOL().filter(a=>!S.seen[a.id]).length&&f.radius>0){
       const b=el("button","btn",wider===0?"Show any distance":"Widen to "+wider+" miles");
       b.style.marginTop="14px";
@@ -8583,7 +8927,13 @@ function renderDeck(){
       e.appendChild(b);
       const b2=el("button","btn ghost","Open filters");b2.style.cssText="margin-top:9px";
       b2.onclick=openFilters;e.appendChild(b2);
-    }else{
+    }else if(filtered){
+      const b2=el("button","btn ghost","Open filters");b2.style.marginTop=mates.length?"9px":"14px";
+      b2.onclick=openFilters;e.appendChild(b2);
+    }else if(!LIVE){
+      /*  Only the demo can deal again: signed in, the server remembers
+          every swipe, and a button that clears this phone's memory of
+          them brings nobody back. */
       const b=el("button","btn ghost","Start over");b.style.marginTop="14px";
       b.onclick=()=>{S.seen={};save();refreshDiscover();loadDeckSoon()};e.appendChild(b);
     }
@@ -8929,7 +9279,7 @@ function openFilters(){
     save();$("#sheet").classList.remove("on");refreshDiscover();loadDeckSoon();
   };
   $("#f-clear").onclick=()=>{
-    S.filters=Object.assign(S.filters,{radius:0,needs:[],genreMode:"any",minGenres:0,excludeSame:true,remoteOk:true});
+    S.filters=Object.assign(S.filters,{radius:0,needs:[],genreMode:"any",minGenres:0,excludeSame:false,remoteOk:true});
     save();$("#sheet").classList.remove("on");refreshDiscover();loadDeckSoon();toast("Filters reset");
   };
   paintRad();
@@ -9153,7 +9503,14 @@ function renderNewArtist(r){
   r.appendChild(el("div","sechead",
     `<h2>Discover a new artist</h2><span class="more">${RISING.plays===0?"Not played yet":nfmt(RISING.plays)+" "+(RISING.plays===1?"play":"plays")}</span>`));
 
+  /*  The card IS the way to their profile. Stella, 27 Dec: "remove the
+      button that says 'show me sophia's profile'. you should just be
+      able to click on her and have it take you to her page, no extra
+      button necessary." The play button keeps its own job. */
   const card=el("div","newartist");
+  card.setAttribute("role","link");
+  card.tabIndex=0;
+  card.setAttribute("aria-label","Open "+a.name+"'s profile");
   const bits=[
     a.city||"",
     RISING.miles!=null?distLabel(RISING.miles):"",
@@ -9163,7 +9520,7 @@ function renderNewArtist(r){
   card.innerHTML=`
     <div class="na-top">
       <div class="av">${avatarOf(a)}</div>
-      <div class="na-who"><b>${esc(a.name)}</b><span>${esc(bits)}</span></div>
+      <div class="na-who"><b>${esc(a.name)}<svg class="na-go" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></b><span>${esc(bits)}</span></div>
       <button class="pbtn" data-play="${esc(RISING.uid)}" data-naplay="1"
         aria-label="Play ${esc(RISING.track.title)}">${nowPlaying===RISING.uid?ICON_PAUSE:ICON_PLAY}</button>
     </div>
@@ -9173,21 +9530,24 @@ function renderNewArtist(r){
                RISING.days!=null?"added "+RISING.days+" days ago":""]
               .filter(Boolean).join(" · ")}</span></div>
     ${a.bio?`<p class="na-bio">${esc(a.bio.length>150?a.bio.slice(0,150).trim()+"…":a.bio)}</p>`:""}
-    ${RISING.shared.length?`<div class="na-tags">${RISING.shared.slice(0,3).map(g=>`<span>${esc(g)}</span>`).join("")}<em>you both play this</em></div>`:""}
-    <button class="btn ghost" data-naprofile="1" style="width:100%;margin-top:10px">See ${esc(a.name.split(" ")[0])}'s profile</button>`;
+    ${RISING.shared.length?`<div class="na-tags">${RISING.shared.slice(0,3).map(g=>`<span>${esc(g)}</span>`).join("")}<em>you both play this</em></div>`:""}`;
 
   card.querySelector("[data-naplay]").onclick=ev=>{
     ev.preventDefault();ev.stopPropagation();play(RISING.track,RISING.artist);
   };
-  card.querySelector("[data-naprofile]").onclick=()=>{
+  const openIt=()=>{
     remember([rowToArtist({id:a.id,display_name:a.name,handle:a.name,city:a.city,
       photo_path:a.photo_path,instruments:a.instruments,genres:a.genres})]);
     openProfile(a.id);
   };
+  card.addEventListener("click",ev=>{ if(!ev.target.closest(".pbtn"))openIt() });
+  card.addEventListener("keydown",ev=>{
+    if((ev.key==="Enter"||ev.key===" ")&&ev.target===card){ev.preventDefault();openIt()}
+  });
   r.appendChild(card);
 
-  const another=el("button","btn ghost","Show me somebody else");
-  another.style.cssText="width:calc(100% - 32px);margin:9px 16px 0";
+  /*  A quiet line, not a second full-width button under the card. */
+  const another=el("button","quiet","Show me somebody else");
   another.onclick=()=>{RISING=null;renderRadio();loadRising()};
   r.appendChild(another);
 }
@@ -10332,6 +10692,7 @@ function confirmDisconnect(p){
 }
 
 /* ============ you ============ */
+const YOU_OPEN={};
 function renderYou(){
   const y=$("#you"),me=S.me;
   const myPosts=S.posts.length;
@@ -10407,42 +10768,71 @@ function renderYou(){
     y.lastChild.addEventListener("click",go2);
     y.appendChild(bs);
   }
-  const myPostList=S.posts.slice();
+  /*  Every press inside a list of posts on this page, in one place,
+      for both lists below. */
+  const postClicks=e=>{
+    const mo=e.target.closest("[data-more]");
+    if(mo){openPostMenu(mo.dataset.more);return}
+    const cm=e.target.closest("[data-cm]");
+    if(cm){openComments(cm.dataset.cm);return}
+    const lk=e.target.closest("[data-like]");
+    /*  The same like, through the same door.
+
+        This used to flip S.likes and stop there — no server call at
+        all. So a like given from your own profile looked exactly
+        like a like given from the feed, and simply was not saved:
+        it survived until the next reload and then vanished, and
+        nobody else ever saw it.
+
+        likePost() is now the single way a like happens anywhere,
+        so the two cannot drift apart again. */
+    if(lk){likePost(lk.dataset.like,()=>{renderYou();renderFeed()});return}
+    const sv=e.target.closest("[data-save]");
+    if(sv){const id=sv.dataset.save;S.saved=S.saved||{};S.saved[id]=!S.saved[id];save();renderFeed();renderYou();
+      toast(S.saved[id]?"Saved":"Removed from saved");return}
+    const pm=e.target.closest("[data-media]");
+    if(pm){openMediaViewer(pm.dataset.media,postByMedia(pm.dataset.media));return}
+    const tr=e.target.closest("[data-track]");
+    if(tr){const[w,ix]=tr.dataset.track.split("|");const who=w==="me"?S.me:A(w);
+      if(who&&who.tracks&&who.tracks[+ix])play(who.tracks[+ix],who);return}
+  };
+  /*  Three, then the rest on request, here on the page. "See all in
+      the feed" used to switch to the Yours filter, which is gone. */
+  const postList=(list,key)=>{
+    const wrap=el("div");
+    const open=!!(YOU_OPEN[key]);
+    list.slice(0,open?list.length:3).forEach(p=>wrap.appendChild(postEl(p)));
+    if(list.length>3&&!open){
+      const more=el("button","loadmore",`Show all ${list.length}`);
+      more.onclick=()=>{YOU_OPEN[key]=true;renderYou()};
+      wrap.appendChild(more);
+    }
+    wrap.addEventListener("click",postClicks);
+    return wrap;
+  };
+
+  /*  Signed in, your posts come from the server (MYPOSTS) - all of
+      them, not just the ones that happen to be among the feed's
+      newest twenty. Until they arrive, whatever of yours the feed has
+      stands in, so the section is never wrongly empty. */
+  const myPostList=LIVE?(MYPOSTS||allPosts().filter(p=>p.who==="me")):S.posts.slice();
   const ph=el("div","sechead",`<h2>Your posts</h2><button class="more">New post</button>`);
   ph.querySelector("button").onclick=()=>openComposer();
   y.appendChild(ph);
   if(!myPostList.length){
-    const e=el("div","empty",`<p style="font-size:13.5px">Nothing posted yet. Looking for a drummer, selling a pedal, announcing a show — it all goes here.</p>`);
+    const e=el("div","empty",`<p style="font-size:13.5px">${LIVE&&MYPOSTS===null?"Loading your posts\u2026":"Nothing posted yet. Looking for a drummer, selling a pedal, announcing a show — it all goes here."}</p>`);
     y.appendChild(e);
+    if(LIVE&&MYPOSTS===null)loadMyPosts();
   }else{
-    const wrap=el("div");
-    myPostList.slice(0,4).forEach(p=>wrap.appendChild(postEl(p)));
-    if(myPostList.length>4){
-      const more=el("button","loadmore",`See all ${myPostList.length} in the feed`);
-      more.onclick=()=>{feedTab="all";go("feed")};
-      wrap.appendChild(more);
-    }
-    wrap.addEventListener("click",e=>{
-      const mo=e.target.closest("[data-more]");
-      if(mo){openPostMenu(mo.dataset.more);return}
-      const cm=e.target.closest("[data-cm]");
-      if(cm){openComments(cm.dataset.cm);return}
-      const lk=e.target.closest("[data-like]");
-      /*  The same like, through the same door.
+    y.appendChild(postList(myPostList,"mine"));
+  }
 
-          This used to flip S.likes and stop there — no server call at
-          all. So a like given from your own profile looked exactly
-          like a like given from the feed, and simply was not saved:
-          it survived until the next reload and then vanished, and
-          nobody else ever saw it.
-
-          likePost() is now the single way a like happens anywhere,
-          so the two cannot drift apart again. */
-      if(lk){likePost(lk.dataset.like,()=>{renderYou();renderFeed()});return}
-      const pm=e.target.closest("[data-media]");
-      if(pm){openMediaViewer(pm.dataset.media,allPosts().find(x=>x.media&&x.media.id===pm.dataset.media));return}
-    });
-    y.appendChild(wrap);
+  /*  What you saved with the bookmark - it used to be a filter on the
+      feed. Shown only once there is something in it. */
+  const savedList=allPosts().filter(p=>(S.saved||{})[p.id]);
+  if(savedList.length){
+    y.appendChild(el("div","sechead",`<h2>Saved</h2><span class="more">${savedList.length}</span>`));
+    y.appendChild(postList(savedList,"saved"));
   }
 
   const th=el("div","sechead",`<h2>Your tracks</h2><button class="more">Upload a track</button>`);
@@ -10611,6 +11001,8 @@ function clearThisDevice(quiet){
   try{localStorage.removeItem(KEY)}catch(e){}
   S=freshState();S.firstRun=false;
   LIVEPOSTS=[];LIVEBANDS=[];OTHERBANDS=[];BANDREQS=[];REQUESTS=[];
+  /* the next person to sign in here must not see this one's posts */
+  MYPOSTS=null;TRACKS_OF.clear();
   feedCursor=null;feedCursorId=null;feedEnd=false;
   save();renderAll();signOut();
   /*  And land on the way back in.
@@ -13390,6 +13782,7 @@ const DB = {
 
   /* ---- the feed ---- */
   feedPage(before,n,beforeId){ return JammyAPI.feed.posts(before,n,beforeId); },
+  myPosts(){ return JammyAPI.feed.mine?JammyAPI.feed.mine(60):Promise.resolve({data:[],error:null}); },
   watchPosts(fn){ return JammyAPI.chat.watchPosts(fn); },
   unwatch(ch){ return JammyAPI.chat.unsubscribe(ch); },
   /*  Free to jam. 39_free_to_jam.sql explains why the strip at the
@@ -13429,7 +13822,9 @@ const DB = {
     if(!JammyAPI.free)return Promise.resolve({data:[],error:null});
     return JammyAPI.free.nearby(radius,limit);
   },
-  findPlace(q){ return JammyAPI.map?JammyAPI.map.search(q):Promise.resolve({data:[],error:null}); },
+  findPlace(q,near){ return JammyAPI.map?JammyAPI.map.search(q,near):Promise.resolve({data:[],error:null}); },
+  placeAt(lat,lng){ return (JammyAPI.map&&JammyAPI.map.reverse)?JammyAPI.map.reverse(lat,lng):Promise.resolve({data:null,error:null}); },
+  setPin(id,pin){ return (JammyAPI.feed&&JammyAPI.feed.setPin)?JammyAPI.feed.setPin(id,pin):Promise.resolve({data:null,error:null}); },
   jamsNearby(lat,lng,radius,limit){
     return JammyAPI.map?JammyAPI.map.nearby(lat,lng,radius,limit)
                        :Promise.resolve({data:[],error:null});
@@ -13460,7 +13855,6 @@ const DB = {
     if(bandId)args.p_band_id=bandId;
     return JammyAPI.sb.rpc("add_post",args).then(r=>({data:r.data,error:r.error}));
   },
-  myBands(){ return JammyAPI.bands.mine(); },
   uploadMedia(blob,kind){ return JammyAPI.feed.upload(blob,kind); },
   mediaUrl(path){ return JammyAPI.feed.mediaUrl(path); },
   /* toggleLike, comments, addComment and deleteComment already live further
@@ -13497,7 +13891,6 @@ const DB = {
   /* ---- your account ---- */
   exportMyData(){ return JammyAPI.account.export(); },
   deleteMyAccount(word){ return JammyAPI.account.remove(word); },
-  myPosts(n){ return JammyAPI.sb.rpc("my_posts",{limit_n:n||50}).then(r=>({data:r.data,error:r.error})); },
   postsBy(who,n){ return JammyAPI.sb.rpc("posts_by",{who,limit_n:n||50}).then(r=>({data:r.data,error:r.error})); },
 
   /* ---- gigs, and getting into a band ---- */

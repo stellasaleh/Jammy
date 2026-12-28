@@ -922,6 +922,27 @@
       call(() => sb.rpc("feed_page", {
         before: before, page_size: pageSize, before_id: beforeId,
       })),
+
+    /*  Everything you have posted, newest first, for your You page.
+
+        Read straight from the table - the "read posts" policy already
+        lets a signed-in person read posts - because the feed is the
+        wrong source for this: it is a page of everybody's newest
+        twenty, so your own post from last week was simply not in it,
+        and the You page said "Nothing posted yet" to people who had.
+        The columns are the ones feed_page() returns, so the app turns
+        these rows into posts the same way. */
+    mine: (limit = 60) =>
+      call(async () => {
+        const me = await uid();
+        if (!me) return { data: [], error: null };
+        return sb.from("posts")
+          .select("id,author_id,body,tag,track_id,media_path,fields,created_at," +
+                  "like_count,comment_count,band_id,edited_at,poster_path,lat,lng,place")
+          .eq("author_id", me)
+          .order("created_at", { ascending: false })
+          .limit(limit);
+      }),
     /*  bandId is the VOICE the post speaks in, never its author.
 
         author_id stays the person who wrote it, always. That is what
@@ -992,6 +1013,15 @@
         rules about what an edit may touch (not the author, not the
         picture, not the band it speaks for) belong in one place on
         the server. See 36_edit_post.sql. */
+    /*  Move, add or take off the location of your own post. edit_post()
+        does not take one, and the "write own posts" policy already
+        lets you update your own row, so this goes straight to it. Only
+        ever called for a gig or a room - the kinds of post that are
+        meant to be found. */
+    setPin: (postId, pin) =>
+      call(() => sb.from("posts").update(pin && isFinite(pin.lat) && isFinite(pin.lng)
+        ? { lat: pin.lat, lng: pin.lng, place: pin.place ? String(pin.place).slice(0, 120) : null }
+        : { lat: null, lng: null, place: null }).eq("id", postId)),
     edit: (postId, { body, fields, trackId } = {}) =>
       call(() => sb.rpc("edit_post", {
         p_id: postId,
@@ -1084,29 +1114,88 @@
       call(() => sb.rpc("jams_nearby", {
         p_lat: lat, p_lng: lng, radius_miles: radiusMiles, max_results: limit })),
 
-    /*  Turn what somebody typed into a point. Nominatim asks for a
-        real referrer and no more than one request a second, which a
-        person typing an address will never approach. It answers in
-        English so the result reads the way the app does. */
-    async search(q) {
+    /*  Turn what somebody typed into a point.
+
+        Nominatim (OpenStreetMap's free search) has three rules for
+        apps that use its public server, and this keeps all three:
+
+          - no search-as-you-type. The app only searches when somebody
+            presses Find (or Enter) - never on each keystroke, which is
+            what the first version did.
+          - no more than one request a second for the WHOLE app. Calls
+            here queue behind each other, a little over a second apart.
+          - cache what you can. The same words asked twice are answered
+            from memory.
+
+        `near` ({lat,lng}) leans the results toward where the person is
+        without fencing them in, so "The Lilypad" finds the one in
+        Cambridge first, not one in another country. */
+    async search(q, near) {
       if (!q || q.trim().length < 3) return { data: [], error: null };
-      try {
-        const r = await fetch(
-          "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=1&q=" +
-          encodeURIComponent(q.trim()),
-          { headers: { "Accept-Language": "en" } });
-        if (!r.ok) return fail(new Error("Couldn't look that up just now"));
-        const j = await r.json();
-        return { data: (j || []).map(x => ({
+      const key = q.trim().toLowerCase() + "|" + (near ? near.lat.toFixed(1) + "," + near.lng.toFixed(1) : "");
+      if (PLACE_CACHE.has(key)) return { data: PLACE_CACHE.get(key), error: null };
+      let url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=1&namedetails=1&q=" +
+        encodeURIComponent(q.trim());
+      if (near && isFinite(near.lat) && isFinite(near.lng)) {
+        const d = 0.6;
+        url += "&viewbox=" + [near.lng - d, near.lat + d, near.lng + d, near.lat - d].map(n => n.toFixed(4)).join(",") +
+               "&bounded=0";
+      }
+      const r = await politeFetch(url);
+      if (r.error) return r;
+      const out = (r.data || []).map(x => {
+        const parts = String(x.display_name || "").split(",").map(t => t.trim()).filter(Boolean);
+        const name = (x.namedetails && (x.namedetails.name || x.namedetails["name:en"])) || x.name || parts[0] || "";
+        const a = x.address || {};
+        const town = a.city || a.town || a.village || a.suburb || a.county || "";
+        return {
           lat: Number(x.lat), lng: Number(x.lon),
-          /*  display_name is the whole postal hierarchy and is far
-              too long for a line in a post. The leading part is the
-              name people would actually say. */
-          place: String(x.display_name || "").split(",").slice(0, 3).join(",").trim(),
-          full: x.display_name })), error: null };
-      } catch (e) { return fail(new Error("Couldn't look that up just now")) }
+          /*  display_name is the whole postal hierarchy and far too
+              long for a line in a post. The name people would say,
+              and the town, are enough. */
+          name,
+          place: [name, town && town !== name ? town : ""].filter(Boolean).join(", "),
+          full: x.display_name,
+        };
+      }).filter(x => isFinite(x.lat) && isFinite(x.lng));
+      PLACE_CACHE.set(key, out);
+      return { data: out, error: null };
+    },
+
+    /*  The name of the spot under a dropped pin. One request per pin
+        dropped, through the same queue. */
+    async reverse(lat, lng) {
+      const r = await politeFetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&namedetails=1&lat=" +
+        encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lng));
+      if (r.error) return r;
+      const x = r.data || {};
+      const a = x.address || {};
+      const name = (x.namedetails && x.namedetails.name) || x.name ||
+        [a.house_number, a.road].filter(Boolean).join(" ") || "";
+      const town = a.city || a.town || a.village || a.suburb || "";
+      return { data: { name, place: [name, town && town !== name ? town : ""].filter(Boolean).join(", ") }, error: null };
     },
   };
+
+  /*  One request at a time to Nominatim, at least 1.1 seconds apart,
+      whoever asks. */
+  const PLACE_CACHE = new Map();
+  let placeChain = Promise.resolve(), placeLast = 0;
+  function politeFetch(url) {
+    const run = async () => {
+      const wait = placeLast + 1100 - Date.now();
+      if (wait > 0) await new Promise(res => setTimeout(res, wait));
+      placeLast = Date.now();
+      try {
+        const r = await fetch(url, { headers: { "Accept-Language": "en" } });
+        if (!r.ok) return fail(new Error("Couldn't look that up just now"));
+        return { data: await r.json(), error: null };
+      } catch (e) { return fail(new Error("Couldn't look that up just now")); }
+    };
+    const p = placeChain.then(run, run);
+    placeChain = p.catch(() => {});
+    return p;
+  }
 
   const ads = {
     /*  Whether this account can run the business. is_staff() takes

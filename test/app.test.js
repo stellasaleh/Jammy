@@ -144,7 +144,10 @@ function makeAPI(opts = {}) {
       mediaUrl: (p) => p ? "https://files.example/" + p : null,
       remove: async (id) => { log.push("deletePost:" + id); return opts.deletePostFails ? err(opts.deletePostFails) : { data: null, error: null }; }, posts: async (before, n, beforeId) => { log.push("feedPage:" + (before ? "more" : "first")); return { data: opts.feed || [], error: null }; }, comments: async () => ({ data: [], error: null }), comment: async () => ({ data: {}, error: null }), deleteComment: async () => ({ data: {}, error: null }), subscribeComments: () => ({}), unsubscribe: () => {}, like: async () => ({ data: {}, error: null }), likers: async () => ({ data: [], error: null }), post: async () => ({ data: {}, error: null }),
       /* the real one writes, so this one records what it was asked to write */
-      edit: async (id, patch) => { log.push("editPost:" + id + ":" + (patch && patch.body)); return opts.editPostFails ? err(opts.editPostFails) : { data: true, error: null }; } },
+      edit: async (id, patch) => { log.push("editPost:" + id + ":" + (patch && patch.body)); return opts.editPostFails ? err(opts.editPostFails) : { data: true, error: null }; },
+      /* every post of yours, for the You page; and a gig's pin moved */
+      mine: async () => { log.push("myPosts"); return { data: opts.myPosts || [], error: null }; },
+      setPin: async (id, pin) => { log.push("setPin:" + id + ":" + (pin ? pin.place : "off")); return { data: null, error: null }; } },
     bands: {
       mine: async () => { log.push("myBands"); return { data: opts.bands || [], error: null }; },
       roster: async (b) => { log.push("roster:" + b); return { data: opts.roster || [], error: null }; },
@@ -215,6 +218,7 @@ function makeAPI(opts = {}) {
     map: {
       nearby: async () => ({ data: opts.jams || [], error: null }),
       search: async (q) => { log.push("map.search:" + q); return { data: opts.places || [], error: null }; },
+      reverse: async (lat, lng) => ({ data: { name: "", place: opts.placeAt || "" }, error: null }),
     },
     clips: {
       send: async (c, blob, meta) => { log.push("sendClip:" + c); return opts.clipFails ? err(opts.clipFails) : { data: { id: "m1" }, error: null }; },
@@ -358,6 +362,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(first && first.dataset.m === "email",
        "which is email — the one that actually works",
        "first: " + (first && first.dataset.m));
+    if (api._log.length) console.log("      sent: " + api._log.join(", "));
     ok(api._log.length === 0, "nothing was sent to the server just by looking");
   }
 
@@ -2033,10 +2038,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(w.__peek('document.querySelector("[data-naplay]").dataset.play') === w.__peek("nowPlaying"),
        "and the button knows it, so its icon can flip to pause");
 
-    w.document.querySelector("[data-naprofile]").click();
+    /*  Since 27 Dec there is no "See X's profile" button: the card
+        itself opens the profile (Stella: "no extra button necessary"). */
+    ok(!w.document.querySelector("[data-naprofile]"), "there is no separate profile button");
+    w.document.querySelector(".newartist .na-who").click();
     await wait(200);
     ok(/Bo Kerrigan/.test(w.document.querySelector("#sheetbody").textContent),
-       "and the other opens their profile");
+       "and tapping the card opens their profile");
   }
 
   console.log("\n54c. WITH NOBODY NEW, it shows nothing rather than an empty box");
@@ -3014,6 +3022,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(land.y === 0.4 && land.z > 1, "any other photo starts lifted, so a face is not where the colour begins", JSON.stringify(land));
     ok(/cardBakePhoto\(CM\.photoImg,CM\.frame\)/.test(src),
        "and what is posted is the photo with the framing baked in");
+  }
+
+  console.log("\n44a. NO TWO DB METHODS SHARE A NAME");
+  {
+    /*  In an object literal the LAST of two same-named methods wins,
+        silently. On 27 Dec a new DB.myPosts (every post of yours,
+        from the table) was shadowed by an old unused one calling a
+        server function from before band posts and locations, and the
+        You page quietly showed nothing. */
+    const src = fs.readFileSync(APP, "utf8");
+    const i = src.indexOf("const DB = {");
+    const body = src.slice(i, src.indexOf("\n};", i));
+    const keys = [...body.matchAll(/^  ([A-Za-z_$][\w$]*)\s*\(/gm)].map(m => m[1]);
+    const dup = keys.filter((k, j) => keys.indexOf(k) !== j);
+    ok(keys.length > 50 && dup.length === 0, "every DB method name is used once", "duplicates: " + dup.join(", "));
   }
 
   console.log("\n44. THE STYLESHEET HOLDS TOGETHER");

@@ -701,7 +701,7 @@ const PRIME = `try { localStorage.setItem("jammy:v1", JSON.stringify({ onboarded
       ok(await page.evaluate(() => nowPlaying === "t:tr9"), "and it starts");
       await page.evaluate(() => stopAudio());
     }
-    if (await clickIt("[data-naprofile]", "and their profile can be opened")) {
+    if (await clickIt(".newartist .na-who", "and tapping the card opens their profile")) {
       pass++; console.log("  ✓ and their profile can be opened");
       await page.waitForTimeout(300);
       ok(/Bo Kerrigan/.test(await page.textContent("#sheetbody")), "and it is them");
