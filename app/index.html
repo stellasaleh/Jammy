@@ -2102,8 +2102,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-28t"></script>
-<script src="api.js?v=2026-12-28t"></script>
+<script src="config.js?v=2026-12-28u"></script>
+<script src="api.js?v=2026-12-28u"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3138,7 +3138,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28t";
+const BUILD="2026-12-28u";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3634,7 +3634,7 @@ function stopAudio(){
    moment real musicians upload real recordings it becomes the wrong thing —
    it replaces somebody's music with a computer-generated melody and leaves
    their name on it. So a track with a file plays the file. */
-let realAudio=null, realPlayedFor=0, realTimer=null, realTrackId=null;
+let realAudio=null, realPlayedFor=0, realTimer=null, realTrackId=null, realLastT=null;
 
 /* Written once. The database's roll_up_play trigger holds the same number
    and is the one that decides; this only avoids reporting a play the
@@ -3748,7 +3748,7 @@ function stopRealAudio(){
     try{if(realAudio.parentNode)realAudio.parentNode.removeChild(realAudio)}catch(e){}
     realAudio=null;
   }
-  realTrackId=null;realPlayedFor=0;
+  realTrackId=null;realPlayedFor=0;realLastT=null;
 }
 
 function playReal(track,artist,uid){
@@ -3803,8 +3803,28 @@ function playReal(track,artist,uid){
   /* A play counts at fifteen seconds, which is the server's rule too. What
      stops the chart being climbed by tapping play is not the length but the
      dedupe: one play per person per track per day, however often. */
-  realPlayedFor=0;
-  realTimer=setInterval(()=>{if(!realAudio||realAudio.paused)return;realPlayedFor++;if(realPlayedFor===PLAY_COUNTS_AT)reportPlay()},1000);
+  /*  COUNT WHAT WAS HEARD, BY THE SONG'S OWN CLOCK.
+
+      This used to count fifteen ticks of a timer that started the
+      moment play was pressed, then send how far into the song the
+      player had got. A phone takes a moment to fetch the song before
+      it starts, so at the fifteenth tick the song was at 14 seconds -
+      and the server, which wants 15, threw the listen away. Ragtime
+      Kid listened to 20 seconds of his own song and it never counted;
+      neither did Sophia's listen.
+
+      Now the seconds come from the player itself, only while sound is
+      actually moving forward (a jump from seeking is not listening),
+      and the play is sent the moment fifteen of them have been heard. */
+  realPlayedFor=0;realLastT=null;
+  realTimer=setInterval(()=>{
+    if(!realAudio||realAudio.paused){realLastT=null;return}
+    const t=realAudio.currentTime;
+    if(!isFinite(t))return;
+    if(realLastT!==null){const dt=t-realLastT;if(dt>0&&dt<2.5)realPlayedFor+=dt}
+    realLastT=t;
+    if(realPlayedFor>=PLAY_COUNTS_AT)reportPlay();
+  },500);
 
   /* play() returns a promise in current browsers and nothing at all in
      older Safari, so it cannot be assumed to have .catch */
@@ -3861,10 +3881,20 @@ function reportPlay(finished){
   /* the media's own clock where we have it: our interval keeps
      ticking even when nothing is playing, which is exactly how a
      silent video looked like a working one */
-  const heard=(realAudio&&isFinite(realAudio.currentTime)&&realAudio.currentTime>0)
-    ?realAudio.currentTime:realPlayedFor;
-  const id=realTrackId,secs=Math.max(0,Math.round(heard));
-  DB.logPlay(id,secs,"radio").then(()=>{setTimeout(()=>{delete reportedPlays[id]},60000)});
+  /*  At least fifteen once fifteen have been heard - rounding 14.6
+      down is how listens used to go missing. Played to the end, it
+      is however long the song is. */
+  const pos=(realAudio&&isFinite(realAudio.currentTime))?realAudio.currentTime:0;
+  const id=realTrackId;
+  const secs=finished?Math.max(Math.ceil(realPlayedFor),Math.round(pos))
+                     :Math.max(PLAY_COUNTS_AT,Math.ceil(realPlayedFor));
+  DB.logPlay(id,secs,"radio").then(r=>{
+    setTimeout(()=>{delete reportedPlays[id]},60000);
+    /*  And the number moves now, not the next time somebody happens
+        to reopen the radio: the count is fetched again as soon as
+        the server has it. */
+    if(r&&!r.error)setTimeout(()=>{loadChart();loadRising();loadMyTracks()},800);
+  });
 }
 
 function play(track,artist){
@@ -9996,7 +10026,7 @@ function renderRadio(){
 
   const pod=el("div","podium");
   podium.forEach((row,i)=>{
-    const b=el("button","podrow p"+(i+1)+(row.me?" me":""));
+    const b=el("button","podrow p"+(i+1));
     b.innerHTML=`<span class="place">${PLACE[i]}</span>
       <div class="cov">${trackArt(row.track,row.uid,{k:"lb"})}</div>
       <div class="t"><b>${esc(row.track.title)}</b>
@@ -10013,7 +10043,7 @@ function renderRadio(){
       `<h2>${rest.length===1?"Fourth":"4 to "+chart.length}</h2>`));
     const list=el("div");
     rest.forEach((row,i)=>{
-      const b=el("button","lbrow"+(row.me?" me":""));
+      const b=el("button","lbrow");
       b.innerHTML=`<span class="rank">${i+4}</span><div class="cov">${trackArt(row.track,row.uid,{k:"lb"})}</div>
         <div class="t"><b>${esc(row.track.title)}</b><span>${esc(row.artist.name)} · ${nfmt(row.plays)} ${plural(row.plays,"play")}</span></div>`;
       b.onclick=()=>play(row.track,row.artist);
@@ -10024,14 +10054,8 @@ function renderRadio(){
 
   renderNewArtist(r);
 
-  /*  This said "a play counts after fifteen seconds" and stopped
-      being true with 33_short_tracks_count.sql — a track shorter
-      than that now counts when you hear all of it, which is most of
-      what people actually record on a phone. A rule printed on the
-      screen has to match the one in the database, or the first
-      person to notice stops believing the numbers. */
-  const note=el("div","empty",`<p style="font-size:13px">A play counts after fifteen seconds — or after the whole thing, if it's shorter than that. Once per person per track per day. Every listen you give someone moves them up.</p>`);
-  r.appendChild(note);
+  /*  The paragraph explaining how plays are counted is gone
+      (Stella, 28 Dec: "that entire paragraph can go"). */
   np.querySelector("[data-rplay]").onclick=()=>play(top.track,top.artist);
 }
 
@@ -10504,9 +10528,6 @@ function renderChats(){
   }
   /* newest first; conversations with nothing in them yet go last, in the order they came */
   items.map((it,i)=>({it,i})).sort((x,y)=>(y.it.at-x.it.at)||(x.i-y.i)).forEach(({it})=>c.appendChild(it.draw()));
-  /* no band chats yet: say where they come from */
-  if(LIVE&&!LIVECONVOS.some(r=>r.kind==="band"&&String(r.band_name||"").trim()))
-    c.appendChild(el("div","empty",`<p style="font-size:13px">Every band gets its own group chat here. Start one from your profile, or ask to join one from a gig.</p>`));
   if(!LIVE)c.appendChild(el("div","empty",`<p style="font-size:13px">Group chats are how bands run. Start one from any conversation in the full build.</p>`));
 }
 let chatId=null,isBand=false;

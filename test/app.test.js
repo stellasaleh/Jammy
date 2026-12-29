@@ -139,6 +139,7 @@ function makeAPI(opts = {}) {
          posting, the way the real realtime channel would */
       watchPosts: (fn) => { log.push("watchPosts"); api._onNewPost = fn; return { ch: "feed:new" }; },
       markRead: async (c) => { log.push("markRead:" + c); return { data: {}, error: null }; },
+      deleteMessage: async (id) => { log.push("deleteMessage:" + id); return { data: null, error: null }; },
     },
     feed: {
       upload: async (blob, kind) => { log.push("upload:" + kind); return opts.uploadFails ? err(opts.uploadFails) : { data: "u1/posts/x.jpg", error: null }; },
@@ -777,10 +778,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(90);
     const chats = w.document.querySelector("#chats").textContent;
     ok(!/Flaming Weirdos|Buttheads/i.test(chats), "none of the demo bands appear");
-    /* The copy used to say bands weren't ready. They are, so an empty
-       list should point at the two ways in, not apologise for a gap. */
-    ok(/Start one from your profile|ask to join one/i.test(chats),
-       "and the empty list says how to get a band instead");
+    /* Stella, 28 Dec: the "Every band gets its own group chat
+       here..." paragraph should go. */
+    ok(!/Every band gets its own group chat/i.test(chats),
+       "and the paragraph about band group chats is gone");
     ok(!/arrive with the bands feature/i.test(chats),
        "with no leftover copy claiming bands don't work yet");
   }
@@ -1852,6 +1853,25 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     w.__peek("realPlayedFor = 15; reportPlay()");
     await wait(140);
     ok(api._log.some((l) => l.startsWith("logPlay:t1")), "fifteen is");
+  }
+
+  console.log("\n52a. FIFTEEN SECONDS HEARD IS SENT AS FIFTEEN, NOT 14");
+  {
+    /*  Ragtime Kid, 28 Dec: 20 seconds of his song, never counted.
+        The player starts a moment after play is pressed, so it stood
+        at 14.2 seconds when fifteen had been heard - and "14" was
+        sent, and the server threw it away. */
+    const TRACKS = [{ id: "t1", title: "Christmas Time Is Here", key: "", bpm: 0,
+                      audio_path: "u1/tracks/x.mp3", plays: 0 }];
+    const { w, api } = await boot(true, signedIn({ myTracks: TRACKS }));
+    await wait(260);
+    w.__peek('play(S.me.tracks[0], {id:"u1", name:"Ragtime Kid"})');
+    await wait(120);
+    w.__peek('Object.defineProperty(realAudio,"currentTime",{configurable:true,get:()=>14.2}); realPlayedFor = 15.1; reportPlay()');
+    await wait(140);
+    const sent = api._log.filter((l) => l.startsWith("logPlay:t1:")).map((l) => Number(l.split(":")[2]));
+    ok(sent.length === 1 && sent[0] >= 15, "a fifteen-second listen is reported as at least 15 seconds", JSON.stringify(sent));
+    ok(/const dt=t-realLastT/.test(fs.readFileSync(APP, "utf8")), "and the seconds are counted by the song's own clock, not a timer");
   }
 
   console.log("\n52b. AND ONLY THE DATABASE DECIDES WHAT COUNTS");
