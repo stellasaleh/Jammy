@@ -283,7 +283,9 @@ const SILENT_WAV = (() => {
 
   /* ---------------------------------------------------------- */
   console.log("\n5. OFFLINE ENTIRELY");
-  await page.evaluate(() => { document.querySelector("#onb").classList.remove("on"); });
+  /*  Signed back in (section 3 signed out): a signed-out person has
+      no feed to load, and the app no longer asks for one. */
+  await page.evaluate(() => { S.onboarded = true; save(); document.querySelector("#onb").classList.remove("on"); });
   await ctx.setOffline(true);
   errors.length = 0;
   await page.evaluate(() => { go("feed"); if (typeof loadFeed === "function") loadFeed(); });

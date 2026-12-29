@@ -365,6 +365,40 @@ const LAG = 700;
     await ctx.close();
   }
 
+  /* ---------------------------------------------------------- */
+  console.log("\n10. SIGNED OUT, SWITCHING AWAY AND BACK (the friend's phone)");
+  {
+    /*  He opened the link from Messages, went back to Messages, came
+        back - and the welcome screen said "permission denied for
+        function feed_ranked". Coming back asked the server for an
+        account's feed, messages, blocks and bands with no account. */
+    const { ctx, p, errs } = await fresh();
+    await p.waitForTimeout(LAG + 400);
+    const got = await p.evaluate(async () => {
+      const asked = [];
+      const spy = (k) => { const f = DB[k]; DB[k] = (...a) => { asked.push(k); return f.apply(DB, a) } };
+      ["feedRanked", "feedPage", "feedAds", "convos", "blocked", "myBands", "cardsRecent"].forEach(k => { if (DB[k]) spy(k) });
+      const shown = [];
+      const t = document.querySelector("#toast");
+      new MutationObserver(() => shown.push(t.textContent)).observe(t, { childList: true, characterData: true, subtree: true });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+      await new Promise(r => setTimeout(r, 400));
+      return { asked, shown, onb: document.querySelector("#onb").classList.contains("on"), step: obStep };
+    });
+    ok(got.asked.length === 0, "nothing that needs an account is asked for", got.asked.join(", "));
+    ok(!got.shown.some(x => /permission|denied|function/i.test(x)), "and no server error appears on the welcome screen", got.shown.join(" | "));
+    ok(got.onb && got.step === 0, "the welcome screen stays where it was");
+    /*  And if the server ever does say it, a person reads English. */
+    const said = await p.evaluate(() => authMessage({ message: "permission denied for function feed_ranked" }));
+    ok(!/feed_ranked|function/i.test(said) && /sign/i.test(said), "a refusal is put into plain words", said);
+    ok(errs.length === 0, "and nothing threw", errs.join(" | "));
+    await ctx.close();
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await b.close(); srv.close();
   process.exit(fail ? 1 : 0);

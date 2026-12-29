@@ -477,7 +477,7 @@ function media(name) {
   /*  The demo is what Jammy is with no server configured, so this
       opens a second page whose config has no keys in it. */
   const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } });
-  await ctx2.route("**/config.js", r => r.fulfill({ contentType: "text/javascript",
+  await ctx2.route("**/config.js*", r => r.fulfill({ contentType: "text/javascript",
     body: "window.JAMMY_CONFIG={url:'PASTE_',anonKey:'PASTE_'};window.JAMMY_LIVE=false;" }));
   const d = await ctx2.newPage();
   d.on("pageerror", e => errors.push("demo: " + e.message));

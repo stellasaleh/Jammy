@@ -2094,8 +2094,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-28p"></script>
-<script src="api.js?v=2026-12-28p"></script>
+<script src="config.js?v=2026-12-28q"></script>
+<script src="api.js?v=2026-12-28q"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3130,7 +3130,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28p";
+const BUILD="2026-12-28q";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -4101,7 +4101,7 @@ function serverMedia(path,posterPath){
 }
 
 async function loadFeed(more){
-  if(!LIVE||feedLoading)return;
+  if(!signedIn()||feedLoading)return;
   /*  The jam cards are refreshed alongside the feed rather than on
       their own timer: they are the strip directly above the posts,
       and the two should never disagree about how fresh they are.
@@ -9057,7 +9057,7 @@ function ensureScreenData(view){
    between tabs doesn't hammer the server. */
 let lastConvoCheck=0, convoChecking=false;
 function refreshConvos(force){
-  if(!LIVE||convoChecking)return;
+  if(!signedIn()||convoChecking)return;
   const now=Date.now();
   if(!force&&now-lastConvoCheck<8000)return;
   lastConvoCheck=now;convoChecking=true;
@@ -9126,8 +9126,12 @@ async function loadBlocks(){
    commenting all refresh it already; this is for everything somebody
    ELSE did. */
 let lastFeedCheck=0, feedChecking=false;
+/*  Signed in and through onboarding. Everything that reads an
+    account's own things (the feed, messages, blocks, bands) waits
+    for this; the server refuses all of it to somebody signed out. */
+function signedIn(){ return !!(LIVE&&S&&S.onboarded) }
 function refreshFeed(force){
-  if(!LIVE||feedChecking||feedLoading)return;
+  if(!signedIn()||feedChecking||feedLoading)return;
   const now=Date.now();
   if(!force&&now-lastFeedCheck<8000)return;
   lastFeedCheck=now;feedChecking=true;
@@ -9149,10 +9153,26 @@ function stopWatchingFeed(){
 /* An app left open in a background tab learns nothing. Coming back to
    it is the moment to find out what changed while it was away — a
    connection ended, a message arrived, somebody posted. */
+/*  ONLY FOR SOMEBODY WHO IS SIGNED IN.
+
+    Stella's friend opened the link she texted him, switched to
+    another app and back - and the welcome screen said "permission
+    denied for function feed_ranked". Coming back to the page asked
+    the server for the feed, the messages, the blocks and the bands
+    of an account that did not exist yet. The server rightly said
+    no, and the no was printed, word for word, on the first screen a
+    new person ever sees. It looks broken, and he did not get as far
+    as asking for a code.
+
+    Somebody signed out has nothing to refresh. Only the "is there a
+    newer Jammy" check is for everyone. */
 document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible"){refreshConvos(true);refreshFeed(true);loadBlocks();loadMyBands(true);checkForUpdate()}
+  if(document.visibilityState!=="visible")return;
+  checkForUpdate();
+  if(!signedIn())return;
+  refreshConvos(true);refreshFeed(true);loadBlocks();loadMyBands(true);
 });
-window.addEventListener("focus",()=>{refreshConvos();refreshFeed()});
+window.addEventListener("focus",()=>{ if(!signedIn())return; refreshConvos();refreshFeed() });
 
 function refreshDiscover(){
   const gigMode=discoverMode()==="gigs";
@@ -14909,6 +14929,10 @@ function authMessage(e){
     return "New accounts are switched off for this project right now.";
   if(m.includes("failed to fetch")||m.includes("network"))
     return "Couldn't reach the server. Check your connection and try again.";
+  /*  The server's own words for "you are not signed in" - never to
+      be shown as they are. */
+  if(m.includes("permission denied")||m.includes("jwt expired")||m.includes("jwt")&&m.includes("invalid"))
+    return "You're not signed in right now. Reload Jammy and sign in to carry on.";
   if(m.includes("duplicate")||m.includes("unique")){
     if(m.includes("handle"))return "That handle is taken — pick another.";
     return "That's already registered.";
