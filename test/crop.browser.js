@@ -323,7 +323,8 @@ async function drag(page, dx, dy) {
       const i = document.querySelector(".cropbox img").getBoundingClientRect();
       return { box: Math.round(b.width), imgW: Math.round(i.width), imgH: Math.round(i.height) };
     });
-    ok(seen.box < 264, `the box really is narrower here (${seen.box}px)`);
+    /* the box is at most 320px; on a 320px phone it is 84% of the width */
+    ok(seen.box < 320, `the box really is narrower here (${seen.box}px)`);
     /*  The photo must still COVER that box at rest. With the old
         hardcoded 264 the image was sized for a bigger box, so it
         overhung — and the saved crop was taken from the wrong place. */

@@ -1076,37 +1076,44 @@ button.bavbig,button.avbig{cursor:pointer}
 .toggle.on .sw::after{left:21px;background:#fff}
 /* Framing a profile picture. Sits above the sheet it was opened from,
    so the circle is never half-hidden behind it. */
-.cropwrap{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:14px;padding:20px;
+.cropwrap{--cb:min(320px,84vw,46vh);position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;padding:20px;overflow-y:auto;
   padding-top:max(20px,env(safe-area-inset-top,0px));
   padding-bottom:max(20px,env(safe-area-inset-bottom,0px));
-  background:rgba(8,8,12,.86);backdrop-filter:blur(6px)}
-.cropbox{position:relative;width:264px;height:264px;max-width:80vw;max-height:80vw;
-  overflow:hidden;border-radius:18px;background:#000;touch-action:none;cursor:grab}
+  background:rgba(8,8,12,.9);backdrop-filter:blur(6px);color:#fff}
+.cropbox{position:relative;width:var(--cb);height:var(--cb);flex:none;
+  overflow:hidden;border-radius:18px;background:#000;touch-action:none;cursor:grab;outline:none}
+.cropbox:focus-visible{box-shadow:0 0 0 3px var(--mag)}
 .cropbox:active{cursor:grabbing}
-.cropbox img{position:absolute;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.cropbox img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
 /* the circle: a ring of shadow rather than a clip, so the parts being
-   cropped away stay faintly visible while you aim.
-
-   "closest-side" matters. A bare "circle" is sized to the box's
-   CORNER, so 50% of it was a circle only 70% as wide as the box -
-   while every avatar in the app shows the full circle that touches
-   the edges. The window was far smaller than the picture people
-   actually see, so a head that fitted perfectly looked cut off
-   (Ragtime Kid, 28 Dec). Now the clear circle is exactly the avatar. */
+   cropped away stay faintly visible while you aim. "closest-side" makes
+   the clear circle exactly the avatar everybody sees - a bare "circle"
+   is sized to the corner, and showed a circle 70% too small (28 Dec). */
 .cropmask{position:absolute;inset:0;border-radius:18px;pointer-events:none;
   box-shadow:0 0 0 999px rgba(8,8,12,.55) inset;
   -webkit-mask:radial-gradient(circle closest-side at 50% 50%,transparent 99.4%,#000 100%);
   mask:radial-gradient(circle closest-side at 50% 50%,transparent 99.4%,#000 100%)}
+.cropwrap.square .cropmask{display:none}
 .cropring{position:absolute;inset:0;border-radius:50%;pointer-events:none;
   box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9)}
-.cropwrap.square .cropring{border-radius:18px;box-shadow:none}
-.cropwrap .crophint{font-size:12.5px;text-align:center;margin:0;color:rgba(255,255,255,.82);max-width:264px;line-height:1.45}
+.cropwrap.square .cropring{border-radius:18px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)}
+.cropzoom{display:flex;align-items:center;gap:8px;width:var(--cb);flex:none}
+.cropzoom input{flex:1;min-width:0;accent-color:var(--mag);height:44px}
+.czbtn{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.35);
+  color:#fff;font-size:22px;line-height:1;display:grid;place-items:center}
+.croptools{display:flex;align-items:center;gap:6px;width:var(--cb);flex:none;flex-wrap:wrap}
+.ctool{display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:0 12px;border-radius:99px;
+  border:1px solid rgba(255,255,255,.3);color:#fff;font-size:13px;font-weight:600}
+.ctool svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cropinfo{display:flex;align-items:center;gap:12px;width:var(--cb);flex:none}
+.cropprev{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}
+.cropprev canvas{width:44px;height:44px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(255,255,255,.6)}
+.cropwrap.square .cropprev canvas{border-radius:8px}
+.cropprev small{font-size:10.5px;color:rgba(255,255,255,.7)}
+.cropwrap .crophint{font-size:12.5px;text-align:left;margin:0;color:rgba(255,255,255,.82);flex:1;min-width:0;line-height:1.45}
 .cropwrap .btn.ghost{color:#fff;border-color:rgba(255,255,255,.4);background:transparent}
-.cropzoom{display:flex;align-items:center;gap:10px;width:264px;max-width:80vw;color:#fff}
-.cropzoom span{font-size:12px;opacity:.75;flex:none}
-.cropzoom input{flex:1;accent-color:var(--mag)}
-.croprow{display:flex;gap:9px;width:264px;max-width:80vw}
+.croprow{display:flex;gap:9px;width:var(--cb);flex:none}
 .venn{display:block;width:100%;max-width:260px;margin:6px auto 2px}
 /* The Venn's words, in HTML rather than SVG text, so they wrap instead
    of hanging off the sides of the circles. Wraps to two rows on a
@@ -1694,6 +1701,24 @@ div.ptype+.fieldrow{margin-top:10px}
 .youmeta{margin-top:8px}
 .youbio{font-size:15px;line-height:1.5;margin:12px 0 0}
 .youtags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+/*  Sign-up text can be selected and copied (Stella, 29 Dec: "none of
+    the text is selectable which is annoying for the entire sign up").
+    The app as a whole turns selection off so a long press on a button
+    does not highlight it; the buttons here keep that. */
+#onb{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#onb button,#onb .pick{-webkit-user-select:none;user-select:none}
+#ob-inst h1{margin-bottom:16px}
+.moretoggle{display:inline-flex;align-items:center;gap:6px;margin:14px 0 0;padding:10px 16px;min-height:44px;
+  border-radius:99px;border:1px solid var(--line);font-weight:600;font-size:14.5px;color:var(--text)}
+.moretoggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.moretoggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+.morepanel{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.morepanel input[type=search]{width:100%;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);
+  background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+.morecat h3{margin:16px 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.morecat[hidden],.morepanel [data-p][hidden]{display:none}
+.morepanel .addpick{margin-top:10px;border-style:dashed}
+.morenone{margin:12px 0 0;font-size:13.5px;color:var(--dim)}
 .oblisten{display:block;margin:16px auto 0;border:0;background:none;color:var(--dim);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:10px;cursor:pointer}
 /* what someone is looking for is a sentence, not a genre: plain text (Stella, 28 Dec: "I only want genre bubbles") */
 .youedit{width:100%;margin-top:18px}
@@ -2116,8 +2141,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-28v"></script>
-<script src="api.js?v=2026-12-28v"></script>
+<script src="config.js?v=2026-12-29a"></script>
+<script src="api.js?v=2026-12-29a"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -2870,7 +2895,7 @@ function openLocationPicker(){
 /* ---------- the overlap engine ---------- */
 /* Only genuine duplicates collapse together. A trumpet player and a sax player are
    NOT the same instrument — that was a bug. Keys/Synths and Producer/Engineer do collapse. */
-const SAME={Keys:"keys",Synths:"keys",Producer:"studio",Engineer:"studio",DJ:"studio"};
+const SAME={Keys:"keys",Synths:"keys",Piano:"keys",Organ:"keys",Producer:"studio",Engineer:"studio",DJ:"studio"};
 const fam=i=>SAME[i]||String(i).toLowerCase();
 /* Sections are used for bonuses, never for exclusion. */
 const SECTION={Sax:"horns",Trumpet:"horns",Trombone:"horns",Flute:"horns",
@@ -3165,7 +3190,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28v";
+const BUILD="2026-12-29a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -11970,15 +11995,22 @@ function pickMyPhoto(after){
   document.body.appendChild(inp);
   inp.onchange=async()=>{
     const f=inp.files&&inp.files[0];
-    const clean=()=>{try{inp.remove()}catch(e){}};
-    if(!f){clean();return}
-    if(f.size>12*1024*1024){toast("That photo is over 12 MB — try a smaller one");clean();return}
-    if(!fileKind(f)||fileKind(f)!=="photo"){toast("That file isn't a photo");clean();return}
+    try{inp.remove()}catch(e){}
+    if(!f)return;
+    if(f.size>12*1024*1024){toast("That photo is over 12 MB — try a smaller one");return}
+    if(!fileKind(f)||fileKind(f)!=="photo"){toast("That file isn't a photo");return}
+    frameMyPhoto(f,after);
+  };
+  inp.click();
+}
 
+/*  Frame a photo and make it yours: from a newly picked file, or from
+    the photo you already have ("Adjust" in Edit profile), so moving or
+    zooming out your current photo no longer means finding it again. */
+async function frameMyPhoto(f,after){
     const had=S.me.photo,hadPath=S.me.photoPath;
     try{
       const out=await cropImage(f,400,0.82);
-      clean();
       /* backing out of the cropper is a decision, not a failure */
       if(!out)return;
 
@@ -12014,13 +12046,22 @@ function pickMyPhoto(after){
       }
       toast("Photo updated");
     }catch(e){
-      clean();
       toast(String(e&&e.message)==="decode"
-        ?"That picture couldn't be opened — try another one"
+        ?"That photo couldn't be opened here. Try a JPG or PNG, or a screenshot of it."
         :"Couldn't read that image");
     }
-  };
-  inp.click();
+}
+
+/*  Re-frame the photo you already have. It is fetched back from
+    storage (public, so it can be drawn) and opened in the framer. */
+async function adjustMyPhoto(after){
+  if(!S.me.photo)return;
+  try{
+    const r=await fetch(S.me.photo,{cache:"force-cache"});
+    if(!r.ok)throw new Error("fetch");
+    const b=await r.blob();
+    await frameMyPhoto(new File([b],"photo.jpg",{type:b.type||"image/jpeg"}),after);
+  }catch(e){toast("Couldn't open your photo to adjust it — try Change photo")}
 }
 
 async function removeMyPhoto(after){
@@ -12054,7 +12095,7 @@ function openEdit(){
       <div class="pt"><b>Your photo</b><span>A real photo gets far more replies than generated artwork.</span>
         <span style="display:flex;gap:8px;margin-top:8px">
           <button class="minibtn" id="ed-photo-change">${me.photo?"Change photo":"Add a photo"}</button>
-          ${me.photo?`<button class="minibtn" id="ed-photo-rm">Remove</button>`:""}
+          ${me.photo?`<button class="minibtn" id="ed-photo-adjust">Adjust</button><button class="minibtn" id="ed-photo-rm">Remove</button>`:""}
         </span></div>
     </div>`+
     fields.map(([k,l,t])=>`<div class="field"><label${t==="genres"?"":` for="ed-${k}"`}>${l}</label>${t==="genres"?genreField("ed-genres"):t==="textarea"?`<textarea id="ed-${k}">${esc(me[k]||"")}</textarea>`:`<input id="ed-${k}" value="${esc(me[k]||"")}">`}</div>`).join("")+
@@ -12069,6 +12110,7 @@ function openEdit(){
   const genresNow=wireGenreField("ed-genres",me.genres);
   if($("#ed-pick"))$("#ed-pick").onclick=()=>pickMyPhoto(redo);
   if($("#ed-photo-change"))$("#ed-photo-change").onclick=()=>pickMyPhoto(redo);
+  if($("#ed-photo-adjust"))$("#ed-photo-adjust").onclick=()=>adjustMyPhoto(redo);
   if($("#ed-photo-rm"))$("#ed-photo-rm").onclick=()=>removeMyPhoto(redo);
   const fileEl=$("#ed-file");
   if(fileEl)fileEl.onchange=()=>{
@@ -12852,153 +12894,232 @@ function edgeColour(img){
   }catch(e){return "#000"}
 }
 function cropImage(file,outSize,quality,opts){
+  /*  FRAMING A PHOTO (Stella, 29 Dec: "fix any issues with cropping
+      and editing profile photos to make them the most user friendly").
+
+      What it does, and why each part is here:
+        - the circle is exactly the avatar people see (closest-side);
+        - drag to move; pinch, scroll or − / + to zoom, and the zoom
+          stays centred on your fingers or the pointer, not the middle
+          of the box - zooming into a face no longer slides it away;
+        - zoom out past "fills the circle" so a head with no room above
+          it can still fit, the gap filled with the photo's edge colour;
+        - double-tap (or double-click) flips between the whole photo
+          and filling the circle;
+        - Rotate, for a photo that arrives on its side;
+        - Reset, to get back to where you started;
+        - a small live preview at the size it shows in the feed;
+        - arrow keys move it, + and - zoom, Enter uses it, Esc cancels.
+
+      The photo is read through an object URL rather than a base64
+      string - a 12 MB phone photo as text is a real way to run a phone
+      out of memory - and drawn once into a working copy no bigger than
+      it needs to be, so moving it about stays smooth on an old phone. */
   opts=opts||{};
+  const OUT=outSize||400;
   return new Promise((resolve,reject)=>{
-    const rd=new FileReader();
-    rd.onerror=()=>reject(new Error("read"));
-    rd.onload=()=>{
-      const img=new Image();
-      img.onerror=()=>reject(new Error("decode"));
-      img.onload=()=>{
-        /*  The box is 264px in the stylesheet and capped at 80vw, so
-            on anything narrower than 330px it is SMALLER than 264 —
-            an iPhone SE gives 256. The maths used the hardcoded
-            number regardless, so what was cut out did not match what
-            was framed on exactly the phones where the framing matters
-            most. It is measured below, once the element is on screen. */
-        let VIEW=264;
-        let base=1,zoom=1,tx=0,ty=0;
+    const url=URL.createObjectURL(file);
+    const raw=new Image();
+    raw.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("decode"))};
+    raw.onload=()=>{
+      const iw=raw.naturalWidth||raw.width,ih=raw.naturalHeight||raw.height;
+      if(!iw||!ih){URL.revokeObjectURL(url);return reject(new Error("decode"))}
+      /* the working copy: sharp enough for the biggest zoom on the output */
+      const WORK=Math.max(1600,OUT*4),sc=Math.min(1,WORK/Math.max(iw,ih));
+      let img=document.createElement("canvas");
+      img.width=Math.max(1,Math.round(iw*sc));img.height=Math.max(1,Math.round(ih*sc));
+      img.getContext("2d").drawImage(raw,0,0,img.width,img.height);
 
-        const wrap=el("div","cropwrap"+(opts.square?" square":""));
-        wrap.innerHTML=`
-          <div class="cropbox" role="application" aria-label="Move and zoom your photo">
-            <img alt="" draggable="false">
-            <div class="cropmask"></div>
-            <div class="cropring"></div>
-          </div>
-          <label class="cropzoom">
-            <span>Zoom</span>
-            <input type="range" min="100" max="400" value="100" aria-label="Zoom">
-          </label>
-          <p class="crophint">
-            ${opts.square?"Drag to move it, pinch or slide to zoom. The square is exactly the cover."
-                         :"Drag to move it, pinch or slide to zoom out or in. The circle is exactly what people will see."}</p>
-          <div class="croprow">
-            <button class="btn ghost" data-c="cancel" style="flex:1">Cancel</button>
-            <button class="btn" data-c="use" style="flex:1">Use photo</button>
-          </div>`;
-        const box=wrap.querySelector(".cropbox"),
-              pic=wrap.querySelector("img"),
-              range=wrap.querySelector("input[type=range]");
+      let VIEW=264,base=1,zoom=1,tx=0,ty=0,minZoom=1,fitZoom=1,fill="#000",shown=url;
+      const wrap=el("div","cropwrap"+(opts.square?" square":""));
+      wrap.setAttribute("role","dialog");wrap.setAttribute("aria-label",opts.square?"Frame the cover":"Frame your photo");
+      wrap.innerHTML=`
+        <div class="cropbox" tabindex="0" role="application"
+             aria-label="Your photo. Drag or use the arrow keys to move it, plus and minus to zoom.">
+          <img alt="" draggable="false">
+          <div class="cropmask"></div>
+          <div class="cropring"></div>
+        </div>
+        <div class="cropzoom">
+          <button type="button" class="czbtn" data-z="out" aria-label="Zoom out">&minus;</button>
+          <input type="range" min="100" max="400" step="1" value="100" aria-label="Zoom">
+          <button type="button" class="czbtn" data-z="in" aria-label="Zoom in">+</button>
+        </div>
+        <div class="croptools">
+          <button type="button" class="ctool" data-c="rotate" aria-label="Rotate a quarter turn">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>Rotate</button>
+          <button type="button" class="ctool" data-c="fit">Whole photo</button>
+          <button type="button" class="ctool" data-c="reset">Reset</button>
+        </div>
+        <div class="cropinfo">
+          <span class="cropprev" aria-hidden="true"><canvas width="96" height="96"></canvas><small>${opts.square?"Cover":"In the feed"}</small></span>
+          <p class="crophint">${opts.square
+            ?"Drag to move it. Pinch, scroll or use − + to zoom. The square is exactly the cover."
+            :"Drag to move it. Pinch, scroll or use − + to zoom. The circle is exactly what people will see."}</p>
+        </div>
+        <div class="croprow">
+          <button type="button" class="btn ghost" data-c="cancel" style="flex:1">Cancel</button>
+          <button type="button" class="btn" data-c="use" style="flex:1">Use photo</button>
+        </div>`;
+      const box=wrap.querySelector(".cropbox"),
+            pic=wrap.querySelector(".cropbox img"),
+            range=wrap.querySelector("input[type=range]"),
+            prev=wrap.querySelector(".cropprev canvas");
 
-        /*  ZOOM OUT AS WELL AS IN.
-
-            The smallest the photo could be was "fills the square", so
-            a photo with no room above the head could never be framed
-            with the whole head inside the circle. Now it can shrink
-            until all of it fits, with room to spare; the space around
-            it is filled with the colour of the photo's own edges, so a
-            portrait against a white wall just gets more white wall. */
-        let minZoom=1,fill="#000";
-        function draw(){
-          const w=img.width*base*zoom,h=img.height*base*zoom;
-          /* bigger than the box: it must keep covering it. Smaller: it
-             can sit anywhere inside it. */
-          const maxX=Math.abs(w-VIEW)/2,maxY=Math.abs(h-VIEW)/2;
-          tx=Math.min(maxX,Math.max(-maxX,tx));
-          ty=Math.min(maxY,Math.max(-maxY,ty));
-          pic.style.width=w+"px";pic.style.height=h+"px";
-          pic.style.left=(VIEW/2-w/2+tx)+"px";
-          pic.style.top=(VIEW/2-h/2+ty)+"px";
-        }
-        /*  Measure the real box, then draw. Appending first so the
-            stylesheet has been applied — getBoundingClientRect on a
-            detached element is all zeroes. */
-        document.body.appendChild(wrap);
+      /*  Where the photo sits, in box pixels. Bigger than the box, it
+          must keep covering it; smaller, it can sit anywhere inside. */
+      function place(){
+        const w=img.width*base*zoom,h=img.height*base*zoom;
+        const maxX=Math.abs(w-VIEW)/2,maxY=Math.abs(h-VIEW)/2;
+        tx=Math.min(maxX,Math.max(-maxX,tx));
+        ty=Math.min(maxY,Math.max(-maxY,ty));
+        return {w,h,x:VIEW/2-w/2+tx,y:VIEW/2-h/2+ty};
+      }
+      let frame=0;
+      function draw(){
+        const g=place();
+        pic.style.width=g.w+"px";pic.style.height=g.h+"px";
+        pic.style.left=g.x+"px";pic.style.top=g.y+"px";
+        range.value=String(Math.round(zoom*100));
+        if(!frame)frame=requestAnimationFrame(()=>{frame=0;render(prev,prev.width)});
+      }
+      /*  The same drawing for the preview and the saved file, so the
+          small one can never disagree with what is kept. */
+      function render(c,N){
+        const g=place(),k=N/VIEW,x=c.getContext("2d");
+        x.fillStyle=fill;x.fillRect(0,0,N,N);
+        x.imageSmoothingQuality="high";
+        x.drawImage(img,g.x*k,g.y*k,g.w*k,g.h*k);
+      }
+      function measure(){
         VIEW=Math.round(box.getBoundingClientRect().width)||264;
         base=Math.max(VIEW/img.width,VIEW/img.height);
-        minZoom=Math.min(1,0.8*Math.min(VIEW/img.width,VIEW/img.height)/base);
+        fitZoom=Math.min(VIEW/img.width,VIEW/img.height)/base;
+        minZoom=Math.min(1,0.8*fitZoom);
         range.min=String(Math.floor(minZoom*100));
-        fill=edgeColour(img);
-        box.style.background=fill;
+      }
+      function startPosition(){
+        zoom=1;tx=0;ty=0;
         /*  A portrait's face is nearly always in its top half, so a
-            tall photo starts showing the top of the frame rather than
-            the middle - which is where a head gets cut off. */
+            tall photo starts on the top of the frame, not the middle -
+            the middle is where a head gets cut off. */
         if(img.height>img.width){const h=img.height*base;ty=(h-VIEW)/2*0.6}
-        pic.src=img.src;draw();
+      }
+      function useSource(){
+        measure();fill=edgeColour(img);box.style.background=fill;
+        startPosition();draw();
+      }
+      /*  Zoom so that the point under the fingers (ax, ay from the
+          middle of the box) stays under the fingers. */
+      function zoomTo(z,ax,ay){
+        z=Math.min(4,Math.max(minZoom,z));
+        ax=ax||0;ay=ay||0;
+        tx=ax-(ax-tx)*(z/zoom);ty=ay-(ay-ty)*(z/zoom);
+        zoom=z;draw();
+      }
 
-        /*  And again if the box changes size — turning the phone
-            sideways halfway through framing a photo used to leave the
-            picture laid out for the old width. */
-        if(window.ResizeObserver){
-          let first=true;
-          new ResizeObserver(()=>{
-            if(first){first=false;return}
-            const now=Math.round(box.getBoundingClientRect().width);
-            if(!now||now===VIEW)return;
-            /* keep the same part of the photo centred */
-            const k=now/VIEW;tx*=k;ty*=k;
-            VIEW=now;base=Math.max(VIEW/img.width,VIEW/img.height);
-            minZoom=Math.min(1,0.8*Math.min(VIEW/img.width,VIEW/img.height)/base);
-            range.min=String(Math.floor(minZoom*100));
-            draw();
-          }).observe(box);
+      document.body.appendChild(wrap);
+      pic.src=url;
+      useSource();
+
+      if(window.ResizeObserver){
+        let first=true;
+        new ResizeObserver(()=>{
+          if(first){first=false;return}
+          const now=Math.round(box.getBoundingClientRect().width);
+          if(!now||now===VIEW)return;
+          const k=now/VIEW;tx*=k;ty*=k;     /* keep the same part centred */
+          measure();zoom=Math.max(minZoom,zoom);draw();
+        }).observe(box);
+      }
+
+      /* one pointer moves it, two pinch it - mouse, touch and pen alike */
+      const live=new Map();let pinch=null,lastTap=null;
+      const fromMiddle=(px,py)=>{const r=box.getBoundingClientRect();return {x:px-r.left-r.width/2,y:py-r.top-r.height/2}};
+      const mid=()=>{const p=[...live.values()];return {x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}};
+      box.addEventListener("pointerdown",e=>{
+        try{box.setPointerCapture(e.pointerId)}catch(x){}
+        live.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});
+        if(live.size===2){const m=mid();pinch={d:m.d,zoom:zoom,x:m.x,y:m.y}}
+      });
+      box.addEventListener("pointermove",e=>{
+        const p=live.get(e.pointerId);if(!p)return;
+        const dx=e.clientX-p.x,dy=e.clientY-p.y;
+        p.x=e.clientX;p.y=e.clientY;
+        if(live.size===2&&pinch){
+          const m=mid(),a=fromMiddle(m.x,m.y);
+          tx+=m.x-pinch.x;ty+=m.y-pinch.y;pinch.x=m.x;pinch.y=m.y;
+          if(pinch.d>0)zoomTo(pinch.zoom*(m.d/pinch.d),a.x,a.y);else draw();
+        }else if(live.size===1){tx+=dx;ty+=dy;draw()}
+      });
+      const letGo=e=>{
+        const p=live.get(e.pointerId);
+        live.delete(e.pointerId);
+        if(live.size<2)pinch=null;
+        /* a double tap: two quick taps that barely moved */
+        if(p&&e.type==="pointerup"&&!live.size&&Math.hypot(e.clientX-p.sx,e.clientY-p.sy)<8){
+          const now=Date.now();
+          if(lastTap&&now-lastTap.t<320&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<30){
+            lastTap=null;
+            if(zoom>fitZoom+0.01){zoom=fitZoom;tx=0;ty=0;draw()}
+            else{const a=fromMiddle(e.clientX,e.clientY);zoomTo(1,a.x,a.y)}
+          }else lastTap={t:now,x:e.clientX,y:e.clientY};
         }
-
-        /* one pointer moves the photo, two pinch it. Pointer events
-           cover mouse, touch and pen together, so there is no separate
-           touch path to keep in step. */
-        const live=new Map();let pinch=null;
-        box.addEventListener("pointerdown",e=>{
-          box.setPointerCapture(e.pointerId);
-          live.set(e.pointerId,{x:e.clientX,y:e.clientY});
-          if(live.size===2)pinch={d:spread(),zoom:zoom};
-        });
-        box.addEventListener("pointermove",e=>{
-          const prev=live.get(e.pointerId);if(!prev)return;
-          const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
-          live.set(e.pointerId,{x:e.clientX,y:e.clientY});
-          if(live.size===2&&pinch){
-            const now=spread();
-            if(pinch.d>0){
-              zoom=Math.min(4,Math.max(minZoom,pinch.zoom*(now/pinch.d)));
-              range.value=String(Math.round(zoom*100));
-            }
-          }else{tx+=dx;ty+=dy}
-          draw();
-        });
-        const letGo=e=>{live.delete(e.pointerId);if(live.size<2)pinch=null};
-        box.addEventListener("pointerup",letGo);
-        box.addEventListener("pointercancel",letGo);
-        function spread(){
-          const p=[...live.values()];
-          if(p.length<2)return 0;
-          return Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
-        }
-        range.oninput=()=>{zoom=Math.max(minZoom,+range.value/100);draw()};
-
-        let settled=false;
-        const finish=(val)=>{if(settled)return;settled=true;closeModal();resolve(val)};
-        function closeModal(){wrap.remove();document.removeEventListener("keydown",onKey)}
-        function onKey(e){if(e.key==="Escape")finish(null)}
-        document.addEventListener("keydown",onKey);
-
-        wrap.querySelector('[data-c="cancel"]').onclick=()=>finish(null);
-        wrap.querySelector('[data-c="use"]').onclick=()=>{
-          const N=outSize||400,k=N/VIEW;
-          const w=img.width*base*zoom,h=img.height*base*zoom;
-          const c=document.createElement("canvas");c.width=N;c.height=N;
-          const ctx=c.getContext("2d");
-          ctx.fillStyle=fill;ctx.fillRect(0,0,N,N);
-          ctx.imageSmoothingQuality="high";
-          ctx.drawImage(img,(VIEW/2-w/2+tx)*k,(VIEW/2-h/2+ty)*k,w*k,h*k);
-          c.toBlob(b=>finish(b?{blob:b,w:N,h:N,url:c.toDataURL("image/jpeg",0.5)}:null),
-                   "image/jpeg",quality||0.82);
-        };
       };
-      img.src=rd.result;
+      box.addEventListener("pointerup",letGo);
+      box.addEventListener("pointercancel",letGo);
+      /* a mouse wheel or a trackpad pinch (which arrives as ctrl+wheel) */
+      box.addEventListener("wheel",e=>{
+        e.preventDefault();
+        const a=fromMiddle(e.clientX,e.clientY);
+        zoomTo(zoom*Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0015)),a.x,a.y);
+      },{passive:false});
+      range.oninput=()=>zoomTo(+range.value/100);
+      wrap.querySelector('[data-z="out"]').onclick=()=>zoomTo(zoom/1.2);
+      wrap.querySelector('[data-z="in"]').onclick=()=>zoomTo(zoom*1.2);
+      wrap.querySelector('[data-c="fit"]').onclick=()=>{zoom=Math.max(minZoom,fitZoom);tx=0;ty=0;draw()};
+      wrap.querySelector('[data-c="reset"]').onclick=()=>{startPosition();draw()};
+      wrap.querySelector('[data-c="rotate"]').onclick=()=>{
+        const r=document.createElement("canvas");r.width=img.height;r.height=img.width;
+        const x=r.getContext("2d");x.translate(r.width,0);x.rotate(Math.PI/2);x.drawImage(img,0,0);
+        img=r;
+        r.toBlob(b=>{if(!b)return;if(shown!==url)URL.revokeObjectURL(shown);shown=URL.createObjectURL(b);pic.src=shown},"image/jpeg",0.9);
+        useSource();
+      };
+
+      let settled=false;
+      const finish=(val)=>{
+        if(settled)return;settled=true;
+        wrap.remove();document.removeEventListener("keydown",onKey);
+        URL.revokeObjectURL(url);if(shown!==url)URL.revokeObjectURL(shown);
+        resolve(val);
+      };
+      function onKey(e){
+        if(e.key==="Escape"){e.preventDefault();return finish(null)}
+        if(e.key==="Enter"&&!(e.target&&e.target.closest&&e.target.closest("button"))){e.preventDefault();return use()}
+        /* arrows move the photo unless you are on a control that uses them */
+        if(e.target&&e.target.closest&&e.target.closest("input,button")&&e.target!==box)return;
+        const step=e.shiftKey?32:8;
+        if(e.key==="ArrowLeft"){tx-=step;draw()}
+        else if(e.key==="ArrowRight"){tx+=step;draw()}
+        else if(e.key==="ArrowUp"){ty-=step;draw()}
+        else if(e.key==="ArrowDown"){ty+=step;draw()}
+        else if(e.key==="+"||e.key==="="){zoomTo(zoom*1.1)}
+        else if(e.key==="-"||e.key==="_"){zoomTo(zoom/1.1)}
+        else return;
+        e.preventDefault();
+      }
+      document.addEventListener("keydown",onKey);
+      function use(){
+        const c=document.createElement("canvas");c.width=OUT;c.height=OUT;
+        render(c,OUT);
+        c.toBlob(b=>finish(b?{blob:b,w:OUT,h:OUT,url:c.toDataURL("image/jpeg",0.5)}:null),
+                 "image/jpeg",quality||0.82);
+      }
+      wrap.querySelector('[data-c="cancel"]').onclick=()=>finish(null);
+      wrap.querySelector('[data-c="use"]').onclick=use;
     };
-    rd.readAsDataURL(file);
+    raw.src=url;
   });
 }
 
@@ -15251,6 +15372,32 @@ function renderAll(){renderFeed();refreshDiscover();renderRadio();renderChats();
 const INSTRUMENTS=["Guitar","Bass","Drums","Vocals","Keys","Synths","Sax","Trumpet","Violin","Cello","Flute","Percussion","Producer","Engineer","Songwriter","DJ","Oud","Tabla","Banjo","Pedal steel"]
   .slice().sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
 
+/*  EVERYTHING ELSE PEOPLE PLAY, under "More instruments".
+
+    Stella, 29 Dec: the list above is the popular ones, "but not all
+    instruments are included ... oboe, french horn, tuba, harp, etc
+    which should be organized either by category or by alphabet".
+
+    By family, A-Z inside each: somebody who plays oboe knows it is a
+    woodwind, and a family of a dozen is quick to read, where one
+    alphabetical list of ninety is not. There is a search box above it
+    as well, and anything not here can be typed in and added - this is
+    a starting list, not a rule about what counts as an instrument. */
+const MORE_INSTRUMENTS=[
+  ["Strings",["Acoustic guitar","Classical guitar","Dobro","Double bass","Harp","Lap steel","Mandolin","Twelve-string guitar","Ukulele","Viola"]],
+  ["Woodwinds",["Alto sax","Bagpipes","Baritone sax","Bass clarinet","Bassoon","Clarinet","English horn","Harmonica","Oboe","Piccolo","Recorder","Soprano sax","Tenor sax","Tin whistle"]],
+  ["Brass",["Bass trombone","Cornet","Euphonium","Flugelhorn","French horn","Mellophone","Sousaphone","Trombone","Tuba"]],
+  ["Keys",["Accordion","Celesta","Harpsichord","Melodica","Organ","Piano","Rhodes"]],
+  ["Percussion",["Bongos","Cajón","Congas","Djembe","Glockenspiel","Handpan","Marimba","Steel pan","Timbales","Timpani","Vibraphone","Xylophone"]],
+  ["Voice",["Backing vocals","Beatbox","Choir","Rap"]],
+  ["Electronic",["Drum machine","Live looping","Modular synth","Sampler","Theremin","Turntables"]],
+  ["Folk and world",["Balalaika","Bouzouki","Charango","Darbuka","Didgeridoo","Dulcimer","Erhu","Guzheng","Hurdy-gurdy","Kora","Koto","Mbira","Ney","Pipa","Qanun","Santoor","Shakuhachi","Shamisen","Sitar","Taiko"]]
+].map(([c,l])=>[c,l.slice().sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}))]);
+const ALL_INSTRUMENTS=INSTRUMENTS.concat(...MORE_INSTRUMENTS.map(c=>c[1]));
+/* the new families count toward the same sections in the match score */
+MORE_INSTRUMENTS.forEach(([c,l])=>{const sec={Strings:"strings",Woodwinds:"horns",Brass:"horns",Percussion:"rhythm"}[c];
+  if(sec)l.forEach(i=>{if(!SECTION[i])SECTION[i]=sec})});
+
 /*  GENRES WITHOUT COMMAS.
 
     Stella, 28 Dec: "under 'genres, comma separated' it would be best
@@ -15772,29 +15919,112 @@ function renderStep(){
     next.onclick=()=>{obDraft.name=n.value.trim();obDraft.handle=h.value.trim()||"@user";obDraft.city=c.value.trim();obGo(5)};
   }
 
-  else if(st.id==="instruments"||st.id==="genres"){
-    const isInst=st.id==="instruments";
-    const list=isInst?INSTRUMENTS:GENRES,sel=isInst?obDraft.instruments:obDraft.genres;
-    /*  A listener does not play anything, and this step used to
-        refuse to let anybody past without picking something. The
-        only way through was to claim an instrument you do not play
-        — which then offers you to bands as somebody to play it.
-        For them the question is optional and says so. */
-    const listener=isInst&&listensOnly(obGoals());
-    body.innerHTML=`<h1>${isInst?(listener?"Do you play anything?":"What do you play?"):"What do you play it like?"}</h1>
-      <p class="sub">${isInst?(listener?"You said you're here to listen, so this one is up to you. Skip it if you don't play.":"Pick everything you'd be comfortable playing in a room with strangers."):"Choose up to five. These decide who you see in Discover."}</p>
-      <div class="pickgrid">${list.map(x=>`<button class="pick${sel.includes(x)?" on":""}" data-p="${x}">${x}</button>`).join("")}</div>
-      ${isInst?`<button type="button" class="oblisten" id="ob-listen">${listener?"Actually, I play":"I don't play \u2014 I'm just here to listen"}</button>`:""}`;
-    if(isInst)$("#ob-listen").onclick=()=>{ setObGoals(listener?[]:[LISTEN_ONLY]); obSave(); renderStep() };
-    foot.innerHTML=`<button class="btn" id="ob-next" ${sel.length||listener?"":"disabled"}>${
-      listener&&!sel.length?"Skip":"Continue"}${sel.length?" · "+sel.length:""}</button>`;
+  else if(st.id==="instruments"){
+    /*  What do you play?
+
+        Stella, 29 Dec:
+          - "I just like to listen" took you to a screen asking "Do you
+            play anything?" - the same question again. It moves on now.
+          - the subheadings under the question go: the question is
+            enough.
+          - the popular instruments stay up front, and everything else
+            is under "More instruments", by family, with a search box.
+            Anything not listed can be typed in and added. */
+    const sel=obDraft.instruments;
+    let open=!!obDraft._moreOpen;
+    const known=new Set(ALL_INSTRUMENTS.map(x=>x.toLowerCase()));
+    const chip=x=>`<button type="button" class="pick${sel.includes(x)?" on":""}" data-p="${esc(x)}" aria-pressed="${sel.includes(x)}">${esc(x)}</button>`;
+    body.innerHTML=`<div id="ob-inst"><h1>What do you play?</h1>
+      <div class="pickgrid" id="ob-main"></div>
+      <button type="button" class="moretoggle" id="ob-more" aria-expanded="${open}" aria-controls="ob-morepanel">
+        More instruments<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="morepanel" id="ob-morepanel"${open?"":" hidden"}>
+        <input type="search" id="ob-moresearch" placeholder="Search, or type one that isn't here" autocomplete="off" aria-label="Search instruments">
+        <div id="ob-moreadd"></div>
+        ${MORE_INSTRUMENTS.map(([c,l])=>`<div class="morecat" data-cat="${esc(c)}"><h3>${esc(c)}</h3>
+          <div class="pickgrid">${l.map(chip).join("")}</div></div>`).join("")}
+        <p class="morenone" id="ob-morenone" hidden>Nothing by that name yet - add it above.</p>
+      </div>
+      <button type="button" class="oblisten" id="ob-listen">I don't play \u2014 I'm just here to listen</button></div>`;
+    foot.innerHTML=`<button class="btn" id="ob-next"></button>`;
+    const main=$("#ob-main"),nx=$("#ob-next");
+    /*  The popular ones, plus anything picked from More or typed in,
+        so everything you have chosen is in view in one place. */
+    function paintMain(){
+      const extra=sel.filter(x=>!INSTRUMENTS.includes(x));
+      main.innerHTML=INSTRUMENTS.concat(extra).map(chip).join("");
+    }
+    function paintAll(){
+      paintMain();
+      body.querySelectorAll("#ob-morepanel [data-p]").forEach(b=>{
+        const on=sel.includes(b.dataset.p);b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on))});
+      nx.disabled=!sel.length;
+      nx.textContent="Continue"+(sel.length?" \u00b7 "+sel.length:"");
+    }
+    function toggle(v){
+      const i=sel.indexOf(v);
+      if(i>=0)sel.splice(i,1);else sel.push(v);
+      /* choosing something you play means you are not only listening */
+      if(sel.length&&listensOnly(obGoals()))setObGoals([]);
+      obSave();paintAll();
+    }
+    /*  One listener on this step's own container - it is thrown away
+        with the step, so it can never fire on the genres step, whose
+        chips use the same data-p. */
+    const root=$("#ob-inst");
+    root.addEventListener("click",e=>{
+      const b=e.target.closest&&e.target.closest("[data-p]");
+      if(b&&root.contains(b))toggle(b.dataset.p);
+    });
+    $("#ob-more").onclick=()=>{
+      open=!open;obDraft._moreOpen=open;
+      $("#ob-morepanel").hidden=!open;
+      $("#ob-more").setAttribute("aria-expanded",String(open));
+    };
+    const q=$("#ob-moresearch"),add=$("#ob-moreadd");
+    q.oninput=()=>{
+      const t=q.value.trim().toLowerCase();
+      let any=false;
+      body.querySelectorAll(".morecat").forEach(c=>{
+        let n=0;
+        c.querySelectorAll("[data-p]").forEach(b=>{const hit=!t||b.dataset.p.toLowerCase().includes(t);b.hidden=!hit;if(hit)n++});
+        c.hidden=!n;if(n)any=true;
+      });
+      $("#ob-morenone").hidden=any||!t;
+      /* not in the list at all: offer to add exactly what they typed */
+      const raw=q.value.trim().replace(/\s+/g," ").slice(0,30);
+      add.innerHTML=raw&&!known.has(raw.toLowerCase())&&!sel.some(x=>x.toLowerCase()===raw.toLowerCase())
+        ?`<button type="button" class="pick addpick" id="ob-addinst">+ Add \u201c${esc(raw)}\u201d</button>`:"";
+      const ab=$("#ob-addinst");
+      if(ab)ab.onclick=()=>{
+        const v=raw.charAt(0).toUpperCase()+raw.slice(1);
+        if(!sel.includes(v))sel.push(v);
+        if(listensOnly(obGoals()))setObGoals([]);
+        q.value="";q.oninput();obSave();paintAll();
+      };
+    };
+    $("#ob-listen").onclick=()=>{
+      sel.length=0;setObGoals([LISTEN_ONLY]);obSave();obGo(obStep+1);
+    };
+    nx.onclick=()=>{if(sel.length)obGo(obStep+1)};
+    paintAll();
+  }
+
+  else if(st.id==="genres"){
+    const sel=obDraft.genres;
+    /* a listener is asked what they listen to, not what they play it like */
+    const listener=listensOnly(obGoals());
+    body.innerHTML=`<h1>${listener?"What do you like to listen to?":"What do you play it like?"}</h1>
+      <p class="sub">Choose up to five. These decide who you see in Discover.</p>
+      <div class="pickgrid">${GENRES.map(x=>`<button class="pick${sel.includes(x)?" on":""}" data-p="${x}">${x}</button>`).join("")}</div>`;
+    foot.innerHTML=`<button class="btn" id="ob-next" ${sel.length?"":"disabled"}>Continue${sel.length?" · "+sel.length:""}</button>`;
     body.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
       const v=b.dataset.p,i=sel.indexOf(v);
       if(i>=0)sel.splice(i,1);
-      else{if(!isInst&&sel.length>=5)return toast("Five genres maximum");sel.push(v)}
+      else{if(sel.length>=5)return toast("Five genres maximum");sel.push(v)}
       b.classList.toggle("on",sel.includes(v));
-      const nx=$("#ob-next");nx.disabled=!sel.length&&!listener;
-      nx.textContent=(listener&&!sel.length?"Skip":"Continue")+(sel.length?" · "+sel.length:"");
+      const nx=$("#ob-next");nx.disabled=!sel.length;
+      nx.textContent="Continue"+(sel.length?" · "+sel.length:"");
     });
     $("#ob-next").onclick=()=>obGo(obStep+1);
   }

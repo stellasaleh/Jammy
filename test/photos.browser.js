@@ -76,6 +76,66 @@ const ok = (c, msg, why) => { if (c) { pass++; console.log("  ✓ " + msg) } els
   });
   ok(head.size === 400 && head.top > 8 && head.inside, "zoomed out, the whole head is inside the circle with room above it", JSON.stringify(head));
 
+  console.log("\n2b. THE CONTROLS PEOPLE EXPECT (29 Dec)");
+  {
+    /*  A wide test photo: left half red, right half blue. */
+    await p.evaluate(async () => {
+      const cv = document.createElement("canvas"); cv.width = 800; cv.height = 400;
+      const x = cv.getContext("2d"); x.fillStyle = "#e00"; x.fillRect(0, 0, 400, 400); x.fillStyle = "#00e"; x.fillRect(400, 0, 400, 400);
+      const blob = await new Promise(r => cv.toBlob(r, "image/png"));
+      window.__crop2 = cropImage(new File([blob], "w.png", { type: "image/png" }), 400, 0.9);
+    });
+    await p.waitForTimeout(400);
+    const z = () => p.evaluate(() => +document.querySelector(".cropwrap input[type=range]").value);
+    const z0 = await z();
+    await p.click('.cropwrap [data-z="in"]');
+    const z1 = await z();
+    ok(z1 > z0, "+ zooms in", z0 + " -> " + z1);
+    await p.click('.cropwrap [data-z="out"]');
+    ok(Math.abs(await z() - z0) <= 1, "and − zooms back out");
+    /*  Scroll to zoom, centred on the pointer: zoom in over the right
+        (blue) side and the right side stays under the pointer. */
+    const box = await p.evaluate(() => { const r = document.querySelector(".cropbox").getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width } });
+    await p.mouse.move(box.x + box.w * 0.85, box.y + box.w / 2);
+    for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, -120); await p.waitForTimeout(30) }
+    ok(await z() > z0 + 20, "scrolling zooms in", "zoom " + await z());
+    const blueUnder = await p.evaluate(async (pt) => {
+      const c = document.querySelector(".cropprev canvas"); await new Promise(r => requestAnimationFrame(r));
+      const d = c.getContext("2d").getImageData(Math.round(c.width * 0.85), Math.round(c.height / 2), 1, 1).data;
+      return d[2] > 150 && d[0] < 80;
+    }, null);
+    ok(blueUnder, "and the part under the pointer stays under it");
+    ok(await p.evaluate(() => !!document.querySelector(".cropprev canvas")), "a small live preview shows it at feed size");
+    await p.click('.cropwrap [data-c="fit"]');
+    const fit = await p.evaluate(() => { const b = document.querySelector(".cropbox").getBoundingClientRect(), i = document.querySelector(".cropbox img").getBoundingClientRect();
+      return Math.round(i.width) <= Math.round(b.width) + 1 && Math.round(i.height) < Math.round(b.height) });
+    ok(fit, "Whole photo shows all of it inside the frame");
+    /* double tap flips back to filling the circle */
+    const mid = { x: box.x + box.w / 2, y: box.y + box.w / 2 };
+    await p.mouse.click(mid.x, mid.y); await p.waitForTimeout(60); await p.mouse.click(mid.x, mid.y);
+    await p.waitForTimeout(100);
+    ok(Math.abs(await z() - 100) <= 1, "double-tap goes back to filling the circle", "zoom " + await z());
+    await p.click('.cropwrap [data-c="rotate"]');
+    await p.waitForTimeout(250);
+    const rot = await p.evaluate(() => { const i = document.querySelector(".cropbox img").getBoundingClientRect(); return i.height > i.width });
+    ok(rot, "Rotate turns a wide photo into a tall one");
+    await p.click('.cropwrap [data-c="reset"]');
+    ok(Math.abs(await z() - 100) <= 1, "Reset goes back to the start");
+    await p.keyboard.press("Escape");
+    ok(await p.evaluate(async () => (await window.__crop2) === null && !document.querySelector(".cropwrap")), "Esc cancels");
+  }
+
+  console.log("\n2c. ADJUST THE PHOTO YOU ALREADY HAVE");
+  {
+    await p.evaluate(() => { S.me.photo = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#0a0"/></svg>'); save(); openEdit() });
+    await p.waitForTimeout(300);
+    ok(await p.evaluate(() => !!document.querySelector("#ed-photo-adjust")), "Edit profile has Adjust next to Change photo");
+    await p.click("#ed-photo-adjust");
+    await p.waitForSelector(".cropwrap", { timeout: 3000 }).catch(() => {});
+    ok(await p.evaluate(() => !!document.querySelector(".cropwrap .cropbox img")), "Adjust opens your current photo in the framer, no picking needed");
+    await p.keyboard.press("Escape");
+  }
+
   console.log("\n3. NO PINK FLASH WHILE A PICTURE LOADS");
   const wait = await p.evaluate(() => {
     const host = document.createElement("div"); host.className = "av"; host.style.cssText = "width:60px;height:60px";
