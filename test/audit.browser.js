@@ -131,7 +131,7 @@ window.__api = {
           messages: () => ok([]),
           send: (c,b) => { log("send:"+b); return maybe("send", { id:"m1" }); },
           dmWith: () => ok("c1"), bandConversation: () => ok("c2"),
-          subscribe: () => ({}), unsubscribe: () => {}, watchPosts: () => ({}), markRead: () => ok({}),
+          subscribe: () => ({}), unsubscribe: () => {}, watchPosts: () => ({}), markRead: () => ok({}), deleteMessage: () => ok(null),
           people: () => ok([]) },
   feed: { posts: () => maybe("feed", POP ? feed : []),
           /*  44_feed_ranked.sql: the same rows, with the score and the

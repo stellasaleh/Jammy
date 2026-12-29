@@ -207,7 +207,7 @@ const inDays = (d, h) => { const t = new Date(); t.setDate(t.getDate() + d); t.s
   const [chooser] = await Promise.all([p.waitForEvent("filechooser"), p.click("#up-cov")]);
   await chooser.setFiles(require("path").join(__dirname, "fixtures", "cover.jpg"));
   await p.waitForSelector(".cropwrap.square", { timeout: 5000 }).catch(() => {});
-  const sq = await p.evaluate(() => !!document.querySelector(".cropwrap.square") && /in the square is the cover/.test(document.querySelector(".cropwrap").textContent));
+  const sq = await p.evaluate(() => !!document.querySelector(".cropwrap.square") && /square is exactly the cover/.test(document.querySelector(".cropwrap").textContent));
   ok(sq, "choosing a picture opens the framer, square this time - a cover is square");
   await p.evaluate(() => document.querySelector('.cropwrap [data-c="use"]').click());
   await p.waitForTimeout(600);
