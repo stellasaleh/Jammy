@@ -2094,8 +2094,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-28r"></script>
-<script src="api.js?v=2026-12-28r"></script>
+<script src="config.js?v=2026-12-28s"></script>
+<script src="api.js?v=2026-12-28s"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3130,7 +3130,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28r";
+const BUILD="2026-12-28s";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -13960,6 +13960,25 @@ function openAccount(){
     <button class="btn ghost" id="ac-export" style="width:100%;margin-top:16px">Download my data</button>
     <button class="btn ghost" id="ac-delete" style="width:100%;margin-top:9px;color:var(--mag-ink)">${LIVE?"Delete my account":"Clear this device"}</button>`;
   $("#sheet").classList.add("on");
+  /*  "Signed in with" and "Terms accepted" used to come only from what
+      THIS device remembered from the day you signed up. Sign in on
+      another phone (Pasha, 28 Dec) and both said "—", as if you had
+      never signed in or agreed. The server knows both: ask it. */
+  if(LIVE)(async()=>{
+    try{
+      const [ses,me]=await Promise.all([JammyAPI.auth.session(),JammyAPI.profile.mine()]);
+      const u=ses&&ses.data&&ses.data.session&&ses.data.session.user;
+      const prov=u&&u.app_metadata&&(u.app_metadata.provider||"");
+      const how={email:"Email",google:"Google",apple:"Apple",phone:"Phone"}[prov]||(prov?prov:"");
+      const got={method:how||a.method||null,contact:(u&&(u.email||u.phone))||a.contact||null,
+                 agreedAt:(me&&me.data&&me.data.terms_agreed_at)||a.agreedAt||null};
+      S.account=Object.assign({},S.account||{},got);save();
+      const rows=sb.querySelectorAll(".inforow span:last-child");
+      if(!$("#sheet").classList.contains("on")||!rows.length)return;
+      rows[0].textContent=(got.method||"—")+(got.contact?" · "+got.contact:"");
+      rows[2].textContent=got.agreedAt?new Date(got.agreedAt).toLocaleDateString():"—";
+    }catch(e){}
+  })();
   $("#ac-delete").onclick=()=>LIVE?openDeleteAccount():clearThisDevice();
   $("#ac-export").onclick=()=>{
     if(LIVE)return exportMyData($("#ac-export"));
