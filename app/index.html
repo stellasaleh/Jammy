@@ -1086,11 +1086,23 @@ button.bavbig,button.avbig{cursor:pointer}
 .cropbox:active{cursor:grabbing}
 .cropbox img{position:absolute;user-select:none;-webkit-user-drag:none;pointer-events:none}
 /* the circle: a ring of shadow rather than a clip, so the parts being
-   cropped away stay faintly visible while you aim */
+   cropped away stay faintly visible while you aim.
+
+   "closest-side" matters. A bare "circle" is sized to the box's
+   CORNER, so 50% of it was a circle only 70% as wide as the box -
+   while every avatar in the app shows the full circle that touches
+   the edges. The window was far smaller than the picture people
+   actually see, so a head that fitted perfectly looked cut off
+   (Ragtime Kid, 28 Dec). Now the clear circle is exactly the avatar. */
 .cropmask{position:absolute;inset:0;border-radius:18px;pointer-events:none;
-  box-shadow:0 0 0 999px rgba(8,8,12,.62) inset;
-  -webkit-mask:radial-gradient(circle at 50% 50%,transparent 49.5%,#000 50%);
-  mask:radial-gradient(circle at 50% 50%,transparent 49.5%,#000 50%)}
+  box-shadow:0 0 0 999px rgba(8,8,12,.55) inset;
+  -webkit-mask:radial-gradient(circle closest-side at 50% 50%,transparent 99.4%,#000 100%);
+  mask:radial-gradient(circle closest-side at 50% 50%,transparent 99.4%,#000 100%)}
+.cropring{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9)}
+.cropwrap.square .cropring{border-radius:18px;box-shadow:none}
+.cropwrap .crophint{font-size:12.5px;text-align:center;margin:0;color:rgba(255,255,255,.82);max-width:264px;line-height:1.45}
+.cropwrap .btn.ghost{color:#fff;border-color:rgba(255,255,255,.4);background:transparent}
 .cropzoom{display:flex;align-items:center;gap:10px;width:264px;max-width:80vw;color:#fff}
 .cropzoom span{font-size:12px;opacity:.75;flex:none}
 .cropzoom input{flex:1;accent-color:var(--mag)}
@@ -1322,7 +1334,9 @@ button.bavbig,button.avbig{cursor:pointer}
     Kept in the layout at one pixel and clipped instead, which every
     browser treats as a real, focusable control. */
 /* the photo sits exactly over the artwork behind it */
-.avstack{position:relative;display:block;width:100%;height:100%}
+.avstack{position:relative;display:block;width:100%;height:100%;background:var(--surface2)}
+/* the artwork only shows if the photo could not be loaded */
+.avstack:not(.ph-bad)>:not(img){visibility:hidden}
 .avstack>svg,.avstack>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 /* a round logo enlarged until its circle covers a rounded-square tile */
 .avstack>img.logofill{transform:scale(1.2)}
@@ -2102,8 +2116,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-28u"></script>
-<script src="api.js?v=2026-12-28u"></script>
+<script src="config.js?v=2026-12-28v"></script>
+<script src="api.js?v=2026-12-28v"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -2236,8 +2250,21 @@ function photoOver(src,fallbackArt,logo){
       corners too, and was being zoomed in by a fifth (Stella, 28 Dec:
       "profile pictures are messed up now ... change individual
       profile photos back to how they used to be"). */
-  return `<span class="avstack">${fallbackArt}<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()"${logo?' onload="fitLogo(this)"':""}></span>`;
+  /*  NO PINK FLASH.
+
+      The generated artwork sat underneath the photo and showed until
+      the photo had loaded - and every tab redraws its pictures, so
+      every tap on a tab flashed everybody pink for a moment (Stella,
+      28 Dec). The artwork is now only for a photo that FAILS to
+      load; while one is on its way the circle is the plain
+      background colour, and a photo this phone has already shown is
+      drawn at once. */
+  const known=PHOTO_OK.has(src);
+  return `<span class="avstack${known?" ph-ok":""}">${fallbackArt}<img src="${esc(src)}" alt=""${known?' decoding="sync"':' loading="lazy"'} onload="photoLoaded(this)${logo?";fitLogo(this)":""}" onerror="photoFailed(this)"></span>`;
 }
+const PHOTO_OK=new Set();
+function photoLoaded(img){try{PHOTO_OK.add(img.getAttribute("src"));img.parentNode.classList.add("ph-ok")}catch(e){}}
+function photoFailed(img){try{img.parentNode.classList.add("ph-bad");img.remove()}catch(e){}}
 /*  A LOGO ON A WHITE SQUARE, IN A SQUARE TILE.
 
     Pictures are framed in a circle, so a round logo is usually saved
@@ -3138,7 +3165,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28u";
+const BUILD="2026-12-28v";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -12810,6 +12837,20 @@ const MAX_IMG=10*1024*1024, MAX_VID=60*1024*1024;
     so every caller downstream is unchanged. Resolves with null if the
     person backs out, which is not an error and must not toast like
     one. */
+/*  The average colour of a picture's outer edge - what to fill the
+    space with when a photo is zoomed out smaller than its frame. */
+function edgeColour(img){
+  try{
+    const n=24,c=document.createElement("canvas");c.width=n;c.height=n;
+    const x=c.getContext("2d");x.drawImage(img,0,0,n,n);
+    const d=x.getImageData(0,0,n,n).data;let r=0,g=0,b=0,k=0;
+    for(let y=0;y<n;y++)for(let i=0;i<n;i++){
+      if(y&&i&&y<n-1&&i<n-1)continue;
+      const o=(y*n+i)*4;r+=d[o];g+=d[o+1];b+=d[o+2];k++;
+    }
+    return `rgb(${Math.round(r/k)},${Math.round(g/k)},${Math.round(b/k)})`;
+  }catch(e){return "#000"}
+}
 function cropImage(file,outSize,quality,opts){
   opts=opts||{};
   return new Promise((resolve,reject)=>{
@@ -12833,13 +12874,15 @@ function cropImage(file,outSize,quality,opts){
           <div class="cropbox" role="application" aria-label="Move and zoom your photo">
             <img alt="" draggable="false">
             <div class="cropmask"></div>
+            <div class="cropring"></div>
           </div>
           <label class="cropzoom">
             <span>Zoom</span>
             <input type="range" min="100" max="400" value="100" aria-label="Zoom">
           </label>
-          <p class="dimtext" style="font-size:12px;text-align:center;margin:0">
-            ${opts.square?"Drag the picture to move it. Everything in the square is the cover.":"Drag the photo to move it. Everything inside the circle is what people see."}</p>
+          <p class="crophint">
+            ${opts.square?"Drag to move it, pinch or slide to zoom. The square is exactly the cover."
+                         :"Drag to move it, pinch or slide to zoom out or in. The circle is exactly what people will see."}</p>
           <div class="croprow">
             <button class="btn ghost" data-c="cancel" style="flex:1">Cancel</button>
             <button class="btn" data-c="use" style="flex:1">Use photo</button>
@@ -12848,9 +12891,20 @@ function cropImage(file,outSize,quality,opts){
               pic=wrap.querySelector("img"),
               range=wrap.querySelector("input[type=range]");
 
+        /*  ZOOM OUT AS WELL AS IN.
+
+            The smallest the photo could be was "fills the square", so
+            a photo with no room above the head could never be framed
+            with the whole head inside the circle. Now it can shrink
+            until all of it fits, with room to spare; the space around
+            it is filled with the colour of the photo's own edges, so a
+            portrait against a white wall just gets more white wall. */
+        let minZoom=1,fill="#000";
         function draw(){
           const w=img.width*base*zoom,h=img.height*base*zoom;
-          const maxX=Math.max(0,(w-VIEW)/2),maxY=Math.max(0,(h-VIEW)/2);
+          /* bigger than the box: it must keep covering it. Smaller: it
+             can sit anywhere inside it. */
+          const maxX=Math.abs(w-VIEW)/2,maxY=Math.abs(h-VIEW)/2;
           tx=Math.min(maxX,Math.max(-maxX,tx));
           ty=Math.min(maxY,Math.max(-maxY,ty));
           pic.style.width=w+"px";pic.style.height=h+"px";
@@ -12863,6 +12917,14 @@ function cropImage(file,outSize,quality,opts){
         document.body.appendChild(wrap);
         VIEW=Math.round(box.getBoundingClientRect().width)||264;
         base=Math.max(VIEW/img.width,VIEW/img.height);
+        minZoom=Math.min(1,0.8*Math.min(VIEW/img.width,VIEW/img.height)/base);
+        range.min=String(Math.floor(minZoom*100));
+        fill=edgeColour(img);
+        box.style.background=fill;
+        /*  A portrait's face is nearly always in its top half, so a
+            tall photo starts showing the top of the frame rather than
+            the middle - which is where a head gets cut off. */
+        if(img.height>img.width){const h=img.height*base;ty=(h-VIEW)/2*0.6}
         pic.src=img.src;draw();
 
         /*  And again if the box changes size — turning the phone
@@ -12877,6 +12939,8 @@ function cropImage(file,outSize,quality,opts){
             /* keep the same part of the photo centred */
             const k=now/VIEW;tx*=k;ty*=k;
             VIEW=now;base=Math.max(VIEW/img.width,VIEW/img.height);
+            minZoom=Math.min(1,0.8*Math.min(VIEW/img.width,VIEW/img.height)/base);
+            range.min=String(Math.floor(minZoom*100));
             draw();
           }).observe(box);
         }
@@ -12897,7 +12961,7 @@ function cropImage(file,outSize,quality,opts){
           if(live.size===2&&pinch){
             const now=spread();
             if(pinch.d>0){
-              zoom=Math.min(4,Math.max(1,pinch.zoom*(now/pinch.d)));
+              zoom=Math.min(4,Math.max(minZoom,pinch.zoom*(now/pinch.d)));
               range.value=String(Math.round(zoom*100));
             }
           }else{tx+=dx;ty+=dy}
@@ -12911,7 +12975,7 @@ function cropImage(file,outSize,quality,opts){
           if(p.length<2)return 0;
           return Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
         }
-        range.oninput=()=>{zoom=Math.max(1,+range.value/100);draw()};
+        range.oninput=()=>{zoom=Math.max(minZoom,+range.value/100);draw()};
 
         let settled=false;
         const finish=(val)=>{if(settled)return;settled=true;closeModal();resolve(val)};
@@ -12925,6 +12989,8 @@ function cropImage(file,outSize,quality,opts){
           const w=img.width*base*zoom,h=img.height*base*zoom;
           const c=document.createElement("canvas");c.width=N;c.height=N;
           const ctx=c.getContext("2d");
+          ctx.fillStyle=fill;ctx.fillRect(0,0,N,N);
+          ctx.imageSmoothingQuality="high";
           ctx.drawImage(img,(VIEW/2-w/2+tx)*k,(VIEW/2-h/2+ty)*k,w*k,h*k);
           c.toBlob(b=>finish(b?{blob:b,w:N,h:N,url:c.toDataURL("image/jpeg",0.5)}:null),
                    "image/jpeg",quality||0.82);
