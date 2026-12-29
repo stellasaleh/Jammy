@@ -2094,8 +2094,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-28q"></script>
-<script src="api.js?v=2026-12-28q"></script>
+<script src="config.js?v=2026-12-28r"></script>
+<script src="api.js?v=2026-12-28r"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3130,7 +3130,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28q";
+const BUILD="2026-12-28r";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3199,6 +3199,23 @@ async function checkForUpdate(){
     const txt=await r.text();
     const m=txt.match(/const BUILD\s*=\s*"([^"]+)"/);
     if(!m||!m[1]||m[1]===BUILD)return;
+    /*  NOBODY SIGNS UP ON LAST WEEK'S CODE.
+
+        A tester who opened the link before a fix went out keeps
+        running the old page until they reload, and on the way in
+        there is nothing to lose by reloading: they have not typed
+        anything that is not already written down. So before the
+        code is sent, just load the new one. Once a code is on its
+        way (or they are in), ask with the bar instead - never pull
+        the page out from under somebody mid-task. Once per build,
+        so a stubborn cache can never make it loop. */
+    let tried="";try{tried=sessionStorage.getItem("jammy:autoupdated")||""}catch(e){}
+    const early=!signedIn()&&(obStep<=1||(obStep===2&&!obDraft.sent));
+    if(early&&tried!==m[1]){
+      try{sessionStorage.setItem("jammy:autoupdated",m[1])}catch(e){}
+      location.replace(here+"?v="+encodeURIComponent(m[1]));
+      return;
+    }
     showUpdateBar(m[1],here);
   }catch(e){ /* offline, or the file is not where we think: say nothing */ }
 }
@@ -16045,7 +16062,17 @@ async function adoptSession(){
       /* Signed in, but the profile was never finished — drop them back
          into onboarding at the first step after verification. */
       S.onboarded=false;save();
-      obGo(3);$("#onb").classList.add("on");
+      /*  FORWARD to that step, never BACK to it.
+
+          Supabase announces SIGNED_IN again every time the page
+          becomes visible (supabase.js, _recoverAndRefresh). So a new
+          person who had verified their code and got as far as their
+          instruments, switched to Messages to answer a friend and
+          came back, was thrown back to "When were you born?" - with
+          the boxes empty - every single time. Somebody part-way
+          through stays where they are. */
+      if(obStep<3)obGo(3);
+      $("#onb").classList.add("on");
     }
   }finally{ adopting=false }
 }
