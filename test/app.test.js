@@ -515,7 +515,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
        "the sheet opens showing the name the server holds");
 
     type(w, "#ed-name", "Stella S");
-    type(w, "#ed-role", "Trumpet, Keys");
+    /*  "What you play" is the instrument picker now (29 Dec): clear
+        what is picked, then pick two popular ones and one from More. */
+    w.__peek('(()=>{let b,n=0;while((b=document.querySelector("#ed-main .pick.on"))&&n++<30)b.click()})()');
+    click(w, '#ed-main [data-p="Trumpet"]');
+    click(w, '#ed-main [data-p="Keys"]');
+    click(w, "#ed-more");
+    click(w, '#ed-morepanel [data-p="French horn"]');
     click(w, "#ed-save");
     await wait(160);
 
@@ -529,8 +535,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     /*  "What you play" has no column of its own — adoptProfile builds
         that line out of `instruments`. Writing it anywhere else is a
         change that cannot survive a reload. */
-    ok(Array.isArray(patch.instruments) && patch.instruments.join(",") === "Trumpet,Keys",
-       "and What you play is saved as the instruments themselves");
+    ok(Array.isArray(patch.instruments) && patch.instruments.join(",") === "Trumpet,Keys,French horn",
+       "and What you play is saved as the instruments picked, More included", JSON.stringify(patch.instruments));
 
     ok(w.__peek("S.me.name") === "Stella S",
        "the app then shows what the server saved back, not what was typed");

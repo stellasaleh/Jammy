@@ -412,7 +412,7 @@ const TYPES = { ".html":"text/html", ".js":"text/javascript", ".png":"image/png"
     await wait(260);
 
     /* and tick whatever it offers to choose */
-    const picks = await page.$$("#ob-body button:not(#ob-next):not(#ob-back):not(#ob-skip)");
+    const picks = await page.$$("#ob-body button:not(#ob-next):not(#ob-back):not(#ob-skip):not(.jpbtn)");
     for (const c of picks.slice(0, 2)) { try { await c.click({ timeout: 700 }); } catch (e) {} }
     await wait(240);
 

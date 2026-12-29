@@ -707,7 +707,8 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
     ok(!(await page.evaluate(() => document.querySelector("#bi-go").disabled)),
        "picking one arms the button");
 
-    await page.fill("#bi-note", "Thursdays at mine");
+    /* Stella, 29 Dec: the "Add a line (optional)" box is gone */
+    ok(!(await page.locator("#bi-note").count()), "there is no extra line to fill in");
     await page.click("#bi-go");
     await page.waitForTimeout(500);
 
@@ -717,7 +718,6 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
     ok(inv && inv.band === "b1" && inv.who === "u9",
        "naming the band and the person",
        JSON.stringify(inv));
-    ok(inv && inv.note === "Thursdays at mine", "with the line they wrote");
     ok(!(await page.evaluate(() => document.querySelector("#sheet").classList.contains("on"))),
        "and the sheet closes");
   }

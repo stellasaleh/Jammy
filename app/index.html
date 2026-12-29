@@ -102,6 +102,69 @@ input:-webkit-autofill,input:-webkit-autofill:focus{
 /* date and time pickers render their own icon, dark-on-dark by default */
 input[type="date"],input[type="time"]{color-scheme:inherit}
 .needed{outline:2px solid var(--mag);outline-offset:1px}
+/* ---------- one look for every dropdown, date and time (29 Dec) ---------- */
+.jpnative{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:0!important;
+  border:0!important;opacity:0!important;pointer-events:none!important;overflow:hidden}
+.jpbtn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;
+  padding:11px 13px;border:1px solid var(--line2,var(--line));border-radius:14px;background:transparent;
+  color:var(--text);font:inherit;font-size:16px;text-align:left;cursor:pointer;transition:border-color .15s,background-color .15s}
+.jpbtn:hover{background:var(--surface2)}
+.jpbtn:focus-visible,.jpbtn[aria-expanded="true"]{border-color:var(--mag);outline:none}
+.jpbtn:disabled{opacity:.55;cursor:default}
+.jpbtn .jpval{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jpbtn.jp-empty .jpval{color:var(--dim)}
+.jpbtn svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.jp-select[aria-expanded="true"] svg{transform:rotate(180deg)}
+.jppop{position:fixed;z-index:160;display:flex;flex-direction:column;background:var(--surface);color:var(--text);
+  border:1px solid var(--line);border-radius:18px;padding:6px;overflow:hidden;
+  box-shadow:0 22px 60px -18px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.08);animation:jpin .14s ease-out}
+@keyframes jpin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.jppop.sheet{left:0;right:0;bottom:0;top:auto;max-height:72vh;border-radius:24px 24px 0 0;border-bottom:0;
+  padding:8px 10px max(14px,env(safe-area-inset-bottom,0px));animation:jpup .2s ease-out}
+@keyframes jpup{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+.jpback{position:fixed;inset:0;z-index:159;background:rgba(0,0,0,.42);animation:jpfade .2s}
+@keyframes jpfade{from{opacity:0}}
+.jphead{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 10px;flex:none}
+.jphead b{font-size:16px}
+.jpdone{font:inherit;font-weight:700;color:var(--mag-ink);padding:8px 10px;border-radius:10px}
+.jplist{overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;min-height:0}
+.jpopt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:0 14px;
+  border-radius:12px;color:var(--text);font:inherit;font-size:15.5px;text-align:left;flex:none}
+.jpopt:hover,.jpopt:focus-visible{background:var(--surface2);outline:none}
+.jpopt.on{color:var(--mag-ink);font-weight:700;background:color-mix(in srgb,var(--mag) 12%,transparent)}
+.jpopt svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.jpopt:disabled{opacity:.4}
+.jptype{padding:4px 4px 8px;flex:none}
+.jptype input{width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;
+  background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+.jptype input:focus{border-color:var(--mag);outline:none}
+.jptype input.bad{border-color:#d33}
+.jpcal{padding:4px 6px 6px;overflow-y:auto;min-height:0}
+.jpcal-head{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;margin-bottom:6px}
+.jptitle{font:inherit;font-weight:700;font-size:15.5px;justify-self:center;padding:8px 12px;border-radius:10px;color:var(--text)}
+button.jptitle:hover{background:var(--surface2)}
+.jpnav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--text)}
+.jpnav:hover{background:var(--surface2)}
+.jpnav:disabled{opacity:.25}
+.jpnav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.jpweek,.jpdays{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.jpweek span{font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 0}
+.jpday{aspect-ratio:1;max-height:44px;border-radius:50%;font:inherit;font-size:14.5px;color:var(--text);display:grid;place-items:center}
+.jpday:hover:not(:disabled),.jpday:focus-visible{background:var(--surface2);outline:none}
+.jpday.today{box-shadow:inset 0 0 0 1.5px var(--mag)}
+.jpday.on{background:var(--mag);color:#fff;font-weight:700}
+.jpday:disabled{opacity:.28;cursor:default}
+.jpfoot{display:flex;justify-content:center;padding-top:6px}
+.jptoday{font:inherit;font-size:14px;font-weight:600;color:var(--mag-ink);padding:8px 14px;border-radius:99px}
+.jptoday:hover{background:var(--surface2)}
+.jpyears{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-height:260px;overflow-y:auto;overscroll-behavior:contain}
+.jpmonths{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.jpyear,.jpmonth{min-height:44px;border-radius:12px;font:inherit;font-size:15px;color:var(--text)}
+.jpyear:hover,.jpmonth:hover:not(:disabled){background:var(--surface2)}
+.jpyear.on,.jpmonth.on{background:var(--mag);color:#fff;font-weight:700}
+.jpmonth:disabled{opacity:.3}
+.jppop.sheet .jplist{max-height:none}
+.jppop.sheet .jpday{max-height:48px}
 /*  Tap a profile picture to see it properly. Above the sheet, which
     is where the picture itself lives, so the profile stays put
     underneath instead of being replaced by its own photo. */
@@ -2141,8 +2204,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-29a"></script>
-<script src="api.js?v=2026-12-29a"></script>
+<script src="config.js?v=2026-12-29b"></script>
+<script src="api.js?v=2026-12-29b"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3190,7 +3253,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-29a";
+const BUILD="2026-12-29b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -11198,8 +11261,6 @@ function openBandInvite(band){
     <div class="field"><label>Who?</label>
       <input id="bi-q" placeholder="Search by name or @handle" autocomplete="off" autocapitalize="none"></div>
     <div id="bi-list" style="max-height:46vh;overflow:auto;margin-bottom:12px"></div>
-    <div class="field"><label>Add a line (optional)</label>
-      <input id="bi-note" placeholder="e.g. Thursdays at mine, bring the bass" maxlength="140"></div>
     <button class="btn" id="bi-go" style="width:100%" disabled>Pick somebody first</button>`;
   $("#sheet").classList.add("on");
 
@@ -11248,7 +11309,7 @@ function openBandInvite(band){
   go.onclick=async()=>{
     if(!picked)return;
     go.disabled=true;go.textContent="Sending…";
-    const r=await DB.inviteToBand(band.id,picked.id,[],null,$("#bi-note").value.trim()||null);
+    const r=await DB.inviteToBand(band.id,picked.id,[],null,null);
     go.disabled=false;
     if(r.error){
       go.textContent="Invite "+picked.name.split(" ")[0];
@@ -12082,8 +12143,12 @@ async function removeMyPhoto(after){
 
 function openEdit(){
   const me=S.me,b=$("#sheetbody");
-  const fields=[["name","Name","input"],["handle","Handle","input"],["city","City","input"],["role","What you play","input"],
+  const fields=[["name","Name","input"],["handle","Handle","input"],["city","City","input"],["role","What you play","instruments"],
     ["genres","Genres","genres"],["bio","Bio","textarea"]];
+  /*  "What you play" is the same picker as sign-up (Stella, 29 Dec:
+      "when a person edits their profile they should be able to choose
+      those instruments from the dropdown"), not a box to type into. */
+  const edInst=myInstruments().slice();
   b.innerHTML=`<div class="grabber"></div><h2 style="font-size:22px;margin-bottom:14px">Edit profile</h2>
     <!--  The photo itself is the button. It used to be a row that
           opened a second sheet, which opened the picker — and that
@@ -12098,7 +12163,7 @@ function openEdit(){
           ${me.photo?`<button class="minibtn" id="ed-photo-adjust">Adjust</button><button class="minibtn" id="ed-photo-rm">Remove</button>`:""}
         </span></div>
     </div>`+
-    fields.map(([k,l,t])=>`<div class="field"><label${t==="genres"?"":` for="ed-${k}"`}>${l}</label>${t==="genres"?genreField("ed-genres"):t==="textarea"?`<textarea id="ed-${k}">${esc(me[k]||"")}</textarea>`:`<input id="ed-${k}" value="${esc(me[k]||"")}">`}</div>`).join("")+
+    fields.map(([k,l,t])=>`<div class="field"><label${t==="genres"||t==="instruments"?"":` for="ed-${k}"`}>${l}</label>${t==="instruments"?`<div id="ed-picker"></div>`:t==="genres"?genreField("ed-genres"):t==="textarea"?`<textarea id="ed-${k}">${esc(me[k]||"")}</textarea>`:`<input id="ed-${k}" value="${esc(me[k]||"")}">`}</div>`).join("")+
     `<button class="btn" id="ed-save" style="width:100%">Save</button>`;
   $("#sheet").classList.add("on");
   /*  Both the picture and the button do the same thing, because
@@ -12109,6 +12174,7 @@ function openEdit(){
   const redo=()=>{ if($("#ed-pick"))openEdit(); };
   const genresNow=wireGenreField("ed-genres",me.genres);
   if($("#ed-pick"))$("#ed-pick").onclick=()=>pickMyPhoto(redo);
+  if($("#ed-picker"))mountInstrumentPicker($("#ed-picker"),"ed",edInst);
   if($("#ed-photo-change"))$("#ed-photo-change").onclick=()=>pickMyPhoto(redo);
   if($("#ed-photo-adjust"))$("#ed-photo-adjust").onclick=()=>adjustMyPhoto(redo);
   if($("#ed-photo-rm"))$("#ed-photo-rm").onclick=()=>removeMyPhoto(redo);
@@ -12160,7 +12226,7 @@ function openEdit(){
       taken, the save fails and says so instead of showing a change
       that did not happen. */
   $("#ed-save").onclick=async()=>{
-    const v={};fields.forEach(([k,,t])=>{v[k]=t==="genres"?"":$("#ed-"+k).value});
+    const v={};fields.forEach(([k,,t])=>{v[k]=t==="genres"?"":t==="instruments"?edInst.join(" · "):$("#ed-"+k).value});
     const genreList=genresNow();
     v.genres=genreList.join(", ");
     const btn=$("#ed-save");
@@ -12177,7 +12243,7 @@ function openEdit(){
         display_name:name,
         handle,
         city:(v.city||"").trim(),
-        instruments:list(v.role),
+        instruments:edInst.slice(),
         genres:genreList,
         bio:(v.bio||"").trim()
       });
@@ -12186,6 +12252,7 @@ function openEdit(){
       adoptProfile(r.data);
     }else{
       fields.forEach(([k])=>{S.me[k]=v[k]});
+      S.me.instruments=edInst.slice();
     }
     save();$("#sheet").classList.remove("on");renderYou();renderFeed();renderChats();toast("Profile updated");
   };
@@ -15358,6 +15425,299 @@ document.addEventListener("click",e=>{
 
 function renderAll(){renderFeed();refreshDiscover();renderRadio();renderChats();renderYou();updateBadge();paintBell()}
 
+/*  ============ ONE LOOK FOR EVERY DROPDOWN, DATE AND TIME ============
+
+    Stella, 29 Dec: "the dropdown menus for scheduling practices or
+    gigs look junky for choosing the time, it doesn't fit with the site
+    design. make all the dropdowns across the site look attractive and
+    cohesive."
+
+    Every <select>, <input type=date> and <input type=time> in the app
+    is turned into the same kind of control: a field-shaped button that
+    reads in plain words ("Fri, Jan 9, 2027", "9:00 PM", "Practice"),
+    which opens Jammy's own list, calendar or times - a card beside
+    the field on a computer, a sheet from the bottom on a phone.
+
+    The original control stays in the page, out of sight, and is still
+    the one that holds the value: every form already reads it, listens
+    for its change event and sets it, and all of that keeps working.
+    Setting .value from code repaints the button too.
+
+    Opt out with data-native on the element. */
+const JP_ICON={
+  select:'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+  date:'<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  time:'<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  check:'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  prev:'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>',
+  next:'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>'
+};
+const JP_MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const jpPad=n=>String(n).padStart(2,"0");
+const jpIso=d=>d.getFullYear()+"-"+jpPad(d.getMonth()+1)+"-"+jpPad(d.getDate());
+const jpParseDay=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+function jpTimeLabel(v){
+  const m=/^(\d{1,2}):(\d{2})/.exec(v||"");if(!m)return "";
+  const h=+m[1],mi=m[2];return ((h%12)||12)+":"+mi+" "+(h<12?"AM":"PM");
+}
+/*  "7", "7pm", "7:45 pm", "19:45", "1945" -> "19:45" (or "" if not a time) */
+function jpReadTime(t){
+  t=String(t||"").trim().toLowerCase().replace(/\s+/g,"").replace(/\./g,"");
+  const m=/^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/.exec(t);if(!m)return "";
+  let h=+m[1];const mi=+(m[2]||0),ap=m[3];
+  if(mi>59)return "";
+  if(ap){if(h<1||h>12)return "";if(ap[0]==="p"&&h<12)h+=12;if(ap[0]==="a"&&h===12)h=0}
+  else if(h>23)return "";
+  return jpPad(h)+":"+jpPad(mi);
+}
+const JP={pop:null};
+
+function jpWrap(el){
+  if(el.dataset.jp||el.hasAttribute("data-native"))return;
+  el.dataset.jp="1";
+  const kind=el.tagName==="SELECT"?"select":el.type;
+  const native=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value");
+  const b=document.createElement("button");
+  b.type="button";b.className="jpbtn jp-"+kind;
+  if(el.id)b.id=el.id+"-jp";
+  b.innerHTML=`<span class="jpval"></span>${JP_ICON[kind]||JP_ICON.select}`;
+  el.insertAdjacentElement("afterend",b);
+  el.classList.add("jpnative");el.tabIndex=-1;el.setAttribute("aria-hidden","true");
+  const lab=el.id&&[...document.querySelectorAll("label[for]")].find(l=>l.htmlFor===el.id);
+  if(lab)lab.htmlFor=b.id;
+  const name=(lab&&lab.textContent.trim())||el.getAttribute("aria-label")||el.getAttribute("placeholder")||"";
+  b.setAttribute("aria-haspopup",kind==="select"?"listbox":"dialog");
+  b.setAttribute("aria-expanded","false");
+  function label(){
+    const v=native.get.call(el);
+    if(kind==="select"){const o=el.options[el.selectedIndex];return o?o.textContent:""}
+    if(kind==="date"){const d=jpParseDay(v);return d?d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"}):""}
+    if(kind==="time")return jpTimeLabel(v);
+    return v;
+  }
+  function paint(){
+    const t=label();
+    b.querySelector(".jpval").textContent=t||(kind==="date"?"Choose a date":kind==="time"?"Choose a time":"Choose");
+    b.classList.toggle("jp-empty",!t);
+    b.disabled=el.disabled;
+    b.setAttribute("aria-label",(name?name+": ":"")+(t||"not chosen"));
+  }
+  /*  Code that sets .value (or picks an option) repaints the button.
+      Checked once, and undone if this browser (or test double) will
+      not route a write through it - a value that silently refuses to
+      change would be far worse than a label a moment out of date. */
+  let routed=false;
+  try{
+    Object.defineProperty(el,"value",{configurable:true,
+      get(){return native.get.call(el)},set(v){routed=true;native.set.call(el,v);paint()}});
+    const keep=native.get.call(el);el.value=keep;
+    if(!routed||native.get.call(el)!==keep)delete el.value;
+  }catch(e){try{delete el.value}catch(x){}}
+  if(routed&&kind==="select"){
+    const si=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"selectedIndex");
+    try{Object.defineProperty(el,"selectedIndex",{configurable:true,
+      get(){return si.get.call(el)},set(v){si.set.call(el,v);paint()}})}catch(e){}
+  }
+  el.addEventListener("input",paint);el.addEventListener("change",paint);
+  new MutationObserver(paint).observe(el,{attributes:true,attributeFilter:["disabled","min","max"],childList:true,subtree:true});
+  el._jpPaint=paint;
+  el._jpSet=v=>{
+    native.set.call(el,v);paint();
+    el.dispatchEvent(new Event("input",{bubbles:true}));
+    el.dispatchEvent(new Event("change",{bubbles:true}));
+  };
+  b.onclick=()=>{ if(JP.pop&&JP.pop.owner===el){jpClose();return} paint();jpOpen(el,b,kind,name) };
+  paint();
+}
+
+function jpClose(focus){
+  const p=JP.pop;if(!p)return;
+  JP.pop=null;
+  p.node.remove();if(p.back)p.back.remove();
+  p.btn.setAttribute("aria-expanded","false");
+  document.removeEventListener("keydown",p.onKey,true);
+  document.removeEventListener("pointerdown",p.onDown,true);
+  window.removeEventListener("resize",p.onMove);
+  document.removeEventListener("scroll",p.onScroll,true);
+  if(focus!==false)try{p.btn.focus({preventScroll:true})}catch(e){}
+}
+
+function jpOpen(el,btn,kind,name){
+  jpClose(false);
+  const sheet=window.innerWidth<560;
+  const pop=document.createElement("div");
+  pop.className="jppop jppop-"+kind+(sheet?" sheet":"");
+  pop.setAttribute("role","dialog");pop.setAttribute("aria-label",name||"Choose");
+  let back=null;
+  if(sheet){back=document.createElement("div");back.className="jpback";document.body.appendChild(back)}
+  const head=sheet?`<div class="jphead"><b>${esc(name||(kind==="date"?"Date":kind==="time"?"Time":"Choose"))}</b>
+    <button type="button" class="jpdone">Done</button></div>`:"";
+  const pick=v=>{el._jpSet(v);jpClose()};
+
+  if(kind==="select"){
+    const opts=[...el.options];
+    pop.innerHTML=head+`<div class="jplist" role="listbox">${opts.map((o,i)=>
+      `<button type="button" role="option" class="jpopt${o.selected?" on":""}" data-i="${i}" aria-selected="${o.selected}"${o.disabled?" disabled":""}>
+        <span>${esc(o.textContent)}</span>${o.selected?JP_ICON.check:""}</button>`).join("")}</div>`;
+    pop.querySelectorAll(".jpopt").forEach(x=>x.onclick=()=>{
+      const o=opts[+x.dataset.i];if(!o||o.disabled)return;pick(o.value)});
+  }
+
+  else if(kind==="time"){
+    const cur=el.value,list=[];
+    for(let m=0;m<24*60;m+=15)list.push(jpPad(Math.floor(m/60))+":"+jpPad(m%60));
+    if(cur&&!list.includes(cur.slice(0,5))){list.push(cur.slice(0,5));list.sort()}
+    pop.innerHTML=head+`<div class="jptype"><input type="text" inputmode="text" autocomplete="off"
+        placeholder="Type a time, like 7:45 pm" aria-label="Type a time"></div>
+      <div class="jplist" role="listbox">${list.map(t=>
+      `<button type="button" role="option" class="jpopt${cur&&cur.slice(0,5)===t?" on":""}" data-t="${t}" aria-selected="${cur&&cur.slice(0,5)===t}">
+        <span>${jpTimeLabel(t)}</span>${cur&&cur.slice(0,5)===t?JP_ICON.check:""}</button>`).join("")}</div>`;
+    pop.querySelectorAll(".jpopt").forEach(x=>x.onclick=()=>pick(x.dataset.t));
+    const ty=pop.querySelector(".jptype input");
+    ty.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const v=jpReadTime(ty.value);if(v)pick(v);else ty.classList.add("bad")}};
+    ty.oninput=()=>{ty.classList.remove("bad");
+      const v=jpReadTime(ty.value);if(!v)return;
+      const hit=pop.querySelector(`.jpopt[data-t="${v.slice(0,3)}${jpPad(Math.floor(+v.slice(3)/15)*15)}"]`);
+      if(hit)hit.scrollIntoView({block:"center"})};
+  }
+
+  else if(kind==="date"){
+    const min=jpParseDay(el.min),max=jpParseDay(el.max),today=new Date();today.setHours(0,0,0,0);
+    const sel=jpParseDay(el.value);
+    let view=(el.dataset.jpstart==="years"&&!sel)?"years":"days";
+    let ym=sel||(min&&today<min?min:(max&&today>max?max:today));
+    ym=new Date(ym.getFullYear(),ym.getMonth(),1);
+    if(view==="years"&&!sel)ym=new Date(today.getFullYear()-25,0,1);
+    const ok=d=>!(min&&d<min)&&!(max&&d>max);
+    const loY=min?min.getFullYear():today.getFullYear()-100,hiY=max?max.getFullYear():today.getFullYear()+10;
+    function render(){
+      let body="";
+      if(view==="days"){
+        const first=ym.getDay(),days=new Date(ym.getFullYear(),ym.getMonth()+1,0).getDate();
+        const prevOk=!min||new Date(ym.getFullYear(),ym.getMonth(),0)>=new Date(min.getFullYear(),min.getMonth(),1);
+        const nextOk=!max||new Date(ym.getFullYear(),ym.getMonth()+1,1)<=max;
+        let cells="";
+        for(let i=0;i<first;i++)cells+=`<span></span>`;
+        for(let d=1;d<=days;d++){
+          const day=new Date(ym.getFullYear(),ym.getMonth(),d),iso=jpIso(day);
+          const on=sel&&+sel===+day,now=+day===+today;
+          cells+=`<button type="button" class="jpday${on?" on":""}${now?" today":""}" data-d="${iso}"${ok(day)?"":" disabled"}
+            aria-label="${day.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"})}"${on?' aria-current="date"':""}>${d}</button>`;
+        }
+        body=`<div class="jpcal-head">
+            <button type="button" class="jpnav" data-nav="-1" aria-label="Previous month"${prevOk?"":" disabled"}>${JP_ICON.prev}</button>
+            <button type="button" class="jptitle" data-view="years">${JP_MONTHS[ym.getMonth()]} ${ym.getFullYear()}</button>
+            <button type="button" class="jpnav" data-nav="1" aria-label="Next month"${nextOk?"":" disabled"}>${JP_ICON.next}</button></div>
+          <div class="jpweek">${["S","M","T","W","T","F","S"].map(x=>`<span>${x}</span>`).join("")}</div>
+          <div class="jpdays">${cells}</div>
+          ${ok(today)?`<div class="jpfoot"><button type="button" class="jptoday">Today</button></div>`:""}`;
+      }else if(view==="years"){
+        let ys="";for(let y=hiY;y>=loY;y--)ys+=`<button type="button" class="jpyear${y===ym.getFullYear()?" on":""}" data-y="${y}">${y}</button>`;
+        body=`<div class="jpcal-head"><span></span><b class="jptitle">Pick a year</b><span></span></div><div class="jpyears">${ys}</div>`;
+      }else{
+        body=`<div class="jpcal-head"><span></span><button type="button" class="jptitle" data-view="years">${ym.getFullYear()}</button><span></span></div>
+          <div class="jpmonths">${JP_MONTHS.map((m,i)=>{
+            const okM=!(min&&new Date(ym.getFullYear(),i+1,0)<min)&&!(max&&new Date(ym.getFullYear(),i,1)>max);
+            return `<button type="button" class="jpmonth${i===ym.getMonth()?" on":""}" data-m="${i}"${okM?"":" disabled"}>${m.slice(0,3)}</button>`}).join("")}</div>`;
+      }
+      pop.innerHTML=head+`<div class="jpcal">${body}</div>`;
+      wireHead();
+      pop.querySelectorAll("[data-nav]").forEach(x=>x.onclick=()=>{ym=new Date(ym.getFullYear(),ym.getMonth()+(+x.dataset.nav),1);render();
+        const f=pop.querySelector(`[data-nav="${x.dataset.nav}"]`);if(f&&!f.disabled)f.focus()});
+      pop.querySelectorAll("[data-view]").forEach(x=>x.onclick=()=>{view=x.dataset.view;render()});
+      pop.querySelectorAll(".jpday").forEach(x=>x.onclick=()=>pick(x.dataset.d));
+      pop.querySelectorAll(".jpyear").forEach(x=>x.onclick=()=>{ym=new Date(+x.dataset.y,ym.getMonth(),1);view="months";render()});
+      pop.querySelectorAll(".jpmonth").forEach(x=>x.onclick=()=>{ym=new Date(ym.getFullYear(),+x.dataset.m,1);view="days";render()});
+      const td=pop.querySelector(".jptoday");if(td)td.onclick=()=>pick(jpIso(today));
+      if(view==="years"){const y=pop.querySelector(".jpyear.on");if(y)y.scrollIntoView({block:"center"})}
+      pop.onkeydown=e=>{
+        const f=document.activeElement;if(!f||!f.classList||!f.classList.contains("jpday"))return;
+        const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];if(!step)return;
+        e.preventDefault();
+        const d=jpParseDay(f.dataset.d);d.setDate(d.getDate()+step);
+        if(d.getMonth()!==ym.getMonth()||d.getFullYear()!==ym.getFullYear()){ym=new Date(d.getFullYear(),d.getMonth(),1);render()}
+        const n=pop.querySelector(`.jpday[data-d="${jpIso(d)}"]`);if(n&&!n.disabled)n.focus();
+      };
+    }
+    function wireHead(){const dn=pop.querySelector(".jpdone");if(dn)dn.onclick=()=>jpClose()}
+    render();
+  }
+  const dn=pop.querySelector(".jpdone");if(dn)dn.onclick=()=>jpClose();
+
+  document.body.appendChild(pop);
+  btn.setAttribute("aria-expanded","true");
+  {const y=pop.querySelector(".jpyear.on"),ys=pop.querySelector(".jpyears");
+   if(y&&ys)ys.scrollTop=y.offsetTop-ys.offsetTop-ys.clientHeight/2+y.offsetHeight/2}
+
+  function place(){
+    if(sheet)return;
+    const r=btn.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;
+    const w=Math.min(vw-16,Math.max(r.width,kind==="date"?312:240));
+    pop.style.width=w+"px";
+    pop.style.left=Math.max(8,Math.min(r.left,vw-w-8))+"px";
+    const below=vh-r.bottom-12,above=r.top-12;
+    const want=Math.min(kind==="date"?380:320,pop.scrollHeight);
+    if(below>=want||below>=above){pop.style.top=(r.bottom+6)+"px";pop.style.bottom="";pop.style.maxHeight=Math.max(160,below)+"px"}
+    else{pop.style.bottom=(vh-r.top+6)+"px";pop.style.top="";pop.style.maxHeight=Math.max(160,above)+"px"}
+  }
+  place();
+  /* the chosen one in view, and focus on it, so the keyboard starts there */
+  const on=pop.querySelector(".jpopt.on")||(kind==="time"?pop.querySelector('.jpopt[data-t="19:00"]'):null);
+  if(on){
+    const list=pop.querySelector(".jplist");
+    if(list)list.scrollTop=on.offsetTop-list.clientHeight/2+on.offsetHeight/2;
+  }
+  const first=pop.querySelector(".jpopt.on")||pop.querySelector(".jpday.on")||pop.querySelector(".jpday.today:not([disabled])")||pop.querySelector(".jpopt,.jpday:not([disabled]),.jpyear.on");
+  if(first&&!sheet)try{first.focus({preventScroll:true})}catch(e){}
+
+  const onKey=e=>{
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();jpClose();return}
+    if(e.key==="Tab"&&!pop.contains(document.activeElement)){jpClose(false);return}
+    const opts=[...pop.querySelectorAll(".jpopt:not([disabled])")];
+    if(!opts.length||!pop.contains(document.activeElement))return;
+    const i=opts.indexOf(document.activeElement);
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      e.preventDefault();
+      const n=opts[Math.max(0,Math.min(opts.length-1,(i<0?0:i)+(e.key==="ArrowDown"?1:-1)))];
+      if(n){n.focus();n.scrollIntoView({block:"nearest"})}
+    }
+  };
+  const onDown=e=>{if(!pop.contains(e.target)&&e.target!==btn&&!btn.contains(e.target))jpClose(false)};
+  const onMove=()=>jpClose(false);
+  const onScroll=e=>{if(!pop.contains(e.target))place()};
+  document.addEventListener("keydown",onKey,true);
+  document.addEventListener("pointerdown",onDown,true);
+  window.addEventListener("resize",onMove);
+  document.addEventListener("scroll",onScroll,true);
+  /*  If the form it belongs to goes away while it is open - the sheet
+      is closed from code, or redrawn - it goes too. An orphaned list
+      floating over the next screen would block every tap on it. */
+  const watch=setInterval(()=>{
+    if(!JP.pop||JP.pop.node!==pop){clearInterval(watch);return}
+    if(!document.contains(el)||!document.contains(btn)||btn.offsetParent===null)jpClose(false);
+  },250);
+  JP.pop={node:pop,back,btn,owner:el,onKey,onDown,onMove,onScroll};
+}
+
+function jpEnhance(root){
+  if(!root||!root.querySelectorAll)return;
+  const q='select:not([data-jp]):not([data-native]),input[type="date"]:not([data-jp]):not([data-native]),input[type="time"]:not([data-jp]):not([data-native])';
+  if(root.matches&&root.matches(q))jpWrap(root);
+  root.querySelectorAll(q).forEach(jpWrap);
+}
+/*  Watch for forms being drawn - every sheet in this app is built from
+    a string - and upgrade their controls as they arrive. The callback
+    runs after the code that drew the form has finished, so a value it
+    set straight afterwards is already there to show. */
+(function jpInstall(){
+  const go=()=>{
+    jpEnhance(document.body);
+    new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)jpEnhance(n)})
+      .observe(document.body,{childList:true,subtree:true});
+  };
+  if(document.body)go();else document.addEventListener("DOMContentLoaded",go);
+})();
+
 /* ============ onboarding ============ */
 /*  Sorted A–Z, once, here — not at each place that draws it.
 
@@ -15394,6 +15754,72 @@ const MORE_INSTRUMENTS=[
   ["Folk and world",["Balalaika","Bouzouki","Charango","Darbuka","Didgeridoo","Dulcimer","Erhu","Guzheng","Hurdy-gurdy","Kora","Koto","Mbira","Ney","Pipa","Qanun","Santoor","Shakuhachi","Shamisen","Sitar","Taiko"]]
 ].map(([c,l])=>[c,l.slice().sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}))]);
 const ALL_INSTRUMENTS=INSTRUMENTS.concat(...MORE_INSTRUMENTS.map(c=>c[1]));
+/*  THE INSTRUMENT PICKER - sign-up and Edit profile both use this one.
+
+    The popular instruments as chips; "More instruments" opens every
+    family with a search box; anything typed that is not in the list
+    can be added as it is. Picks from More join the main chips so all
+    of your choices are in view in one place. `sel` is the list being
+    edited, in place; onChange runs after every change. */
+function mountInstrumentPicker(host,px,sel,onChange,opts){
+  opts=opts||{};
+  let open=!!opts.open;
+  const known=new Set(ALL_INSTRUMENTS.map(x=>x.toLowerCase()));
+  const chip=x=>`<button type="button" class="pick${sel.includes(x)?" on":""}" data-p="${esc(x)}" aria-pressed="${sel.includes(x)}">${esc(x)}</button>`;
+  host.innerHTML=`<div class="pickgrid" id="${px}-main"></div>
+    <button type="button" class="moretoggle" id="${px}-more" aria-expanded="${open}" aria-controls="${px}-morepanel">
+      More instruments<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="morepanel" id="${px}-morepanel"${open?"":" hidden"}>
+      <input type="search" id="${px}-moresearch" placeholder="Search, or type one that isn't here" autocomplete="off" aria-label="Search instruments">
+      <div id="${px}-moreadd"></div>
+      ${MORE_INSTRUMENTS.map(([c,l])=>`<div class="morecat" data-cat="${esc(c)}"><h3>${esc(c)}</h3>
+        <div class="pickgrid">${l.map(chip).join("")}</div></div>`).join("")}
+      <p class="morenone" id="${px}-morenone" hidden>Nothing by that name yet - add it above.</p>
+    </div>`;
+  const q=id=>host.querySelector("#"+px+"-"+id);
+  const main=q("main"),panel=q("morepanel"),search=q("moresearch"),add=q("moreadd");
+  function paint(){
+    main.innerHTML=INSTRUMENTS.concat(sel.filter(x=>!INSTRUMENTS.includes(x))).map(chip).join("");
+    panel.querySelectorAll("[data-p]").forEach(b=>{
+      const on=sel.includes(b.dataset.p);b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on))});
+  }
+  function toggle(v){
+    const i=sel.indexOf(v);
+    if(i>=0)sel.splice(i,1);else sel.push(v);
+    paint();if(onChange)onChange(sel);
+  }
+  /* one listener on this picker's own box: it goes when the box goes */
+  host.addEventListener("click",e=>{
+    const b=e.target.closest&&e.target.closest("[data-p]");
+    if(b&&host.contains(b))toggle(b.dataset.p);
+  });
+  q("more").onclick=()=>{
+    open=!open;panel.hidden=!open;
+    q("more").setAttribute("aria-expanded",String(open));
+    if(opts.onOpen)opts.onOpen(open);
+  };
+  search.oninput=()=>{
+    const t=search.value.trim().toLowerCase();
+    let any=false;
+    panel.querySelectorAll(".morecat").forEach(c=>{
+      let n=0;
+      c.querySelectorAll("[data-p]").forEach(b=>{const hit=!t||b.dataset.p.toLowerCase().includes(t);b.hidden=!hit;if(hit)n++});
+      c.hidden=!n;if(n)any=true;
+    });
+    q("morenone").hidden=any||!t;
+    const raw=search.value.trim().replace(/\s+/g," ").slice(0,30);
+    add.innerHTML=raw&&!known.has(raw.toLowerCase())&&!sel.some(x=>x.toLowerCase()===raw.toLowerCase())
+      ?`<button type="button" class="pick addpick" id="${px}-addinst">+ Add \u201c${esc(raw)}\u201d</button>`:"";
+    const ab=q("addinst");
+    if(ab)ab.onclick=e=>{
+      e.stopPropagation();
+      const v=raw.charAt(0).toUpperCase()+raw.slice(1);
+      if(!sel.includes(v))sel.push(v);
+      search.value="";search.oninput();paint();if(onChange)onChange(sel);
+    };
+  };
+  paint();
+}
 /* the new families count toward the same sections in the match score */
 MORE_INSTRUMENTS.forEach(([c,l])=>{const sec={Strings:"strings",Woodwinds:"horns",Brass:"horns",Percussion:"rhythm"}[c];
   if(sec)l.forEach(i=>{if(!SECTION[i])SECTION[i]=sec})});
@@ -15887,7 +16313,7 @@ function renderStep(){
   else if(st.id==="age"){
     body.innerHTML=`<h1>When were you born?</h1>
       <p class="sub">Jammy is for adults only. Your age is never shown — we use it to keep the app 18+.</p>
-      <div class="field"><input id="ob-dob" type="date" max="${new Date().toISOString().slice(0,10)}"></div>
+      <div class="field"><input id="ob-dob" type="date" aria-label="Date of birth" data-jpstart="years" max="${new Date().toISOString().slice(0,10)}"></div>
       <div id="ob-agewarn"></div>`;
     foot.innerHTML=`<button class="btn" id="ob-next" disabled>Continue</button>
       <p class="fine">Lying about your age is grounds for a permanent ban.</p>`;
@@ -15929,85 +16355,24 @@ function renderStep(){
             enough.
           - the popular instruments stay up front, and everything else
             is under "More instruments", by family, with a search box.
-            Anything not listed can be typed in and added. */
+            Anything not listed can be typed in and added.
+        The picker itself is shared with Edit profile. */
     const sel=obDraft.instruments;
-    let open=!!obDraft._moreOpen;
-    const known=new Set(ALL_INSTRUMENTS.map(x=>x.toLowerCase()));
-    const chip=x=>`<button type="button" class="pick${sel.includes(x)?" on":""}" data-p="${esc(x)}" aria-pressed="${sel.includes(x)}">${esc(x)}</button>`;
-    body.innerHTML=`<div id="ob-inst"><h1>What do you play?</h1>
-      <div class="pickgrid" id="ob-main"></div>
-      <button type="button" class="moretoggle" id="ob-more" aria-expanded="${open}" aria-controls="ob-morepanel">
-        More instruments<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="morepanel" id="ob-morepanel"${open?"":" hidden"}>
-        <input type="search" id="ob-moresearch" placeholder="Search, or type one that isn't here" autocomplete="off" aria-label="Search instruments">
-        <div id="ob-moreadd"></div>
-        ${MORE_INSTRUMENTS.map(([c,l])=>`<div class="morecat" data-cat="${esc(c)}"><h3>${esc(c)}</h3>
-          <div class="pickgrid">${l.map(chip).join("")}</div></div>`).join("")}
-        <p class="morenone" id="ob-morenone" hidden>Nothing by that name yet - add it above.</p>
-      </div>
+    body.innerHTML=`<div id="ob-inst"><h1>What do you play?</h1><div id="ob-picker"></div>
       <button type="button" class="oblisten" id="ob-listen">I don't play \u2014 I'm just here to listen</button></div>`;
     foot.innerHTML=`<button class="btn" id="ob-next"></button>`;
-    const main=$("#ob-main"),nx=$("#ob-next");
-    /*  The popular ones, plus anything picked from More or typed in,
-        so everything you have chosen is in view in one place. */
-    function paintMain(){
-      const extra=sel.filter(x=>!INSTRUMENTS.includes(x));
-      main.innerHTML=INSTRUMENTS.concat(extra).map(chip).join("");
-    }
-    function paintAll(){
-      paintMain();
-      body.querySelectorAll("#ob-morepanel [data-p]").forEach(b=>{
-        const on=sel.includes(b.dataset.p);b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on))});
-      nx.disabled=!sel.length;
-      nx.textContent="Continue"+(sel.length?" \u00b7 "+sel.length:"");
-    }
-    function toggle(v){
-      const i=sel.indexOf(v);
-      if(i>=0)sel.splice(i,1);else sel.push(v);
+    const nx=$("#ob-next");
+    const paintNext=()=>{nx.disabled=!sel.length;nx.textContent="Continue"+(sel.length?" \u00b7 "+sel.length:"")};
+    mountInstrumentPicker($("#ob-picker"),"ob",sel,()=>{
       /* choosing something you play means you are not only listening */
       if(sel.length&&listensOnly(obGoals()))setObGoals([]);
-      obSave();paintAll();
-    }
-    /*  One listener on this step's own container - it is thrown away
-        with the step, so it can never fire on the genres step, whose
-        chips use the same data-p. */
-    const root=$("#ob-inst");
-    root.addEventListener("click",e=>{
-      const b=e.target.closest&&e.target.closest("[data-p]");
-      if(b&&root.contains(b))toggle(b.dataset.p);
-    });
-    $("#ob-more").onclick=()=>{
-      open=!open;obDraft._moreOpen=open;
-      $("#ob-morepanel").hidden=!open;
-      $("#ob-more").setAttribute("aria-expanded",String(open));
-    };
-    const q=$("#ob-moresearch"),add=$("#ob-moreadd");
-    q.oninput=()=>{
-      const t=q.value.trim().toLowerCase();
-      let any=false;
-      body.querySelectorAll(".morecat").forEach(c=>{
-        let n=0;
-        c.querySelectorAll("[data-p]").forEach(b=>{const hit=!t||b.dataset.p.toLowerCase().includes(t);b.hidden=!hit;if(hit)n++});
-        c.hidden=!n;if(n)any=true;
-      });
-      $("#ob-morenone").hidden=any||!t;
-      /* not in the list at all: offer to add exactly what they typed */
-      const raw=q.value.trim().replace(/\s+/g," ").slice(0,30);
-      add.innerHTML=raw&&!known.has(raw.toLowerCase())&&!sel.some(x=>x.toLowerCase()===raw.toLowerCase())
-        ?`<button type="button" class="pick addpick" id="ob-addinst">+ Add \u201c${esc(raw)}\u201d</button>`:"";
-      const ab=$("#ob-addinst");
-      if(ab)ab.onclick=()=>{
-        const v=raw.charAt(0).toUpperCase()+raw.slice(1);
-        if(!sel.includes(v))sel.push(v);
-        if(listensOnly(obGoals()))setObGoals([]);
-        q.value="";q.oninput();obSave();paintAll();
-      };
-    };
+      obSave();paintNext();
+    },{open:!!obDraft._moreOpen,onOpen:o=>{obDraft._moreOpen=o}});
     $("#ob-listen").onclick=()=>{
       sel.length=0;setObGoals([LISTEN_ONLY]);obSave();obGo(obStep+1);
     };
     nx.onclick=()=>{if(sel.length)obGo(obStep+1)};
-    paintAll();
+    paintNext();
   }
 
   else if(st.id==="genres"){
