@@ -1210,6 +1210,14 @@ button.bavbig,button.avbig{cursor:pointer}
 .msg{max-width:80%;padding:9px 13px;border-radius:18px;font-size:14.5px;line-height:1.4}
 .msg.them{align-self:flex-start;background:var(--surface2);border-bottom-left-radius:6px}
 .msg.me{align-self:flex-end;background:var(--mag);color:#fff;border-bottom-right-radius:6px}
+.msg.candel{cursor:pointer}
+.msg.picked{filter:brightness(.9)}
+.mact{align-self:flex-end;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;
+  margin:-2px 2px 4px;font-size:13px;color:var(--dim)}
+.mact button{font:inherit;font-size:13px;font-weight:600;border-radius:99px;padding:7px 14px;min-height:36px;
+  border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}
+.mact .mdel,.mact .myes{color:var(--mag-ink);border-color:var(--mag)}
+.mact .myes{background:var(--mag);color:#fff}
 .msg .who{display:block;font-size:11px;font-weight:700;color:var(--mag);margin-bottom:2px}
 /* message text can be selected and copied - links especially */
 .msg .mtext{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
@@ -2094,8 +2102,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-28s"></script>
-<script src="api.js?v=2026-12-28s"></script>
+<script src="config.js?v=2026-12-28t"></script>
+<script src="api.js?v=2026-12-28t"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3130,7 +3138,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-28s";
+const BUILD="2026-12-28t";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -10318,6 +10326,15 @@ function watchThread(key,cid){
     list.push(mapped);save();
     if(chatId===key){renderMsgs();DB.markRead(cid,m.created_at)}
     else{S.unread[key]=(S.unread[key]||0)+1;save();updateBadge();renderChats()}
+  },id=>{
+    /*  Somebody deleted a message they sent: it leaves this screen
+        too, and the list's last line is worked out again. */
+    const list=S.threads[key]||[];
+    const i=list.findIndex(x=>x.id===id);
+    if(i<0)return;
+    list.splice(i,1);save();
+    if(chatId===key)renderMsgs();
+    loadConvos();
   });
 }
 function stopWatchingThread(){
@@ -10678,6 +10695,7 @@ function renderMsgs(){
             leaves, a fresh URL simply is not issued. */
         const v=d.querySelector("video");
         clipURL(m.clipId).then(u=>{ if(u)v.src=u });
+        canDelete(d,m);
         box.appendChild(d);
         return;
       }
@@ -10692,6 +10710,7 @@ function renderMsgs(){
       const btn=d.querySelector(".cplay");
       btn.onclick=()=>playClip(m.clipId,btn,d.querySelector(".cwave"));
       wireClipScrub(d.querySelector(".cwave"),m.clipId,btn,m.dur);
+      canDelete(d,m);
       box.appendChild(d);
       return;
     }
@@ -10737,9 +10756,76 @@ function renderMsgs(){
     if(url){const t=linkTile(url);if(t){d.classList.add("haslink");d.appendChild(t)}}
     /* a tap on a link is a tap on the link, not "retry this message" */
     d.querySelectorAll("a").forEach(x=>x.addEventListener("click",ev=>ev.stopPropagation()));
+    canDelete(d,m);
     box.appendChild(d);
   });
   box.scrollTop=box.scrollHeight;
+}
+
+/*  DELETING A MESSAGE YOU SENT
+
+    Stella, 28 Dec: "make it possible to delete messages that you have
+    sent in chats".
+
+    Tap a message you sent and a Delete button appears under it. A
+    second tap asks "Delete for everyone?" on the spot - no pop-up -
+    because it is gone for the other person too, like Unsend, and
+    cannot be brought back. Only your own sent messages offer it; a
+    message still sending or that failed has its own tap (retry).
+
+    A tap on a link, a play button, a video or the waveform still does
+    what it always did, and so does selecting text to copy. */
+function canDelete(d,m){
+  if(m.f!=="me"||m.sending||m.failed)return;
+  if(LIVE&&!m.id)return;
+  d.classList.add("candel");
+  d.setAttribute("tabindex","0");
+  d.setAttribute("aria-label",(m.kind==="audio"?(m.video?"Your video":"Your clip"):"Your message")+". Press for options.");
+  const open=ev=>{
+    if(ev&&ev.target&&ev.target.closest&&ev.target.closest("a,button,video,.cwave,.ltile,.mact"))return;
+    try{if(String(getSelection())!=="")return}catch(e){}
+    msgActions(d,m);
+  };
+  d.addEventListener("click",open);
+  d.addEventListener("keydown",e=>{if(e.target===d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();open()}});
+}
+function msgActions(d,m){
+  const was=d.nextElementSibling&&d.nextElementSibling.classList.contains("mact");
+  document.querySelectorAll("#ch-msgs .mact").forEach(x=>x.remove());
+  document.querySelectorAll("#ch-msgs .msg.picked").forEach(x=>x.classList.remove("picked"));
+  if(was)return;
+  d.classList.add("picked");
+  const bar=el("div","mact");
+  bar.innerHTML=`<button class="mdel" type="button">Delete</button>`;
+  d.after(bar);
+  const close=()=>{bar.remove();d.classList.remove("picked")};
+  bar.querySelector(".mdel").onclick=()=>{
+    bar.innerHTML=`<span>Delete for everyone?</span>
+      <button class="mno" type="button">Cancel</button>
+      <button class="myes" type="button">Delete</button>`;
+    bar.querySelector(".mno").onclick=close;
+    const yes=bar.querySelector(".myes");
+    yes.focus();
+    yes.onclick=()=>deleteMsg(m,bar,d);
+  };
+  bar.querySelector(".mdel").focus();
+}
+async function deleteMsg(m,bar,d){
+  const key=chatId;
+  bar.innerHTML=`<span>Deleting…</span>`;
+  const r=await DB.deleteMessage(m.id);
+  if(r.error){
+    bar.innerHTML=`<span>Couldn't delete it. ${esc(authMessage(r.error))}</span>`;
+    setTimeout(()=>{bar.remove();d.classList.remove("picked")},4000);
+    return;
+  }
+  if(m.clipId&&clipPlayingId===m.clipId)stopClip();
+  const list=S.threads[key]||[];
+  const i=list.indexOf(m);if(i>-1)list.splice(i,1);
+  save();
+  if(chatId===key)renderMsgs();
+  if(LIVE)loadConvos();else renderChats();
+  toast("Message deleted");
 }
 
 /*  LINKS IN MESSAGES
@@ -14728,7 +14814,8 @@ const DB = {
   thread(convoId,before){ return JammyAPI.chat.messages(convoId,before||null); },
   sendText(convoId,body){ return JammyAPI.chat.send(convoId,body); },
   markRead(convoId,upTo){ return JammyAPI.chat.markRead(convoId,upTo); },
-  watchThread(convoId,cb){ return JammyAPI.chat.subscribe(convoId,cb); },
+  watchThread(convoId,cb,onDel){ return JammyAPI.chat.subscribe(convoId,cb,onDel); },
+  deleteMessage(id){ return LIVE?JammyAPI.chat.deleteMessage(id):Promise.resolve({data:null,error:null}); },
   stopThread(ch){ if(ch)JammyAPI.chat.unsubscribe(ch); },
 
   requests(){ return JammyAPI.discover.requests(); },

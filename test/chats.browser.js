@@ -48,6 +48,8 @@ window.__api.chat.dmWith=(id)=>Promise.resolve({data:"c"+String(id).slice(1),err
 window.__api.auth.onChange=(cb)=>{ window.__authCb=cb };
 window.__api.auth.session=()=>Promise.resolve({data:window.__noSession?{session:null}:{session:{access_token:"x"}},error:null});
 window.__api.profile.update=(p)=>{ window.__upd=p; return Promise.resolve({data:Object.assign({id:"u1",display_name:"Stella Saleh",handle:"stella",city:"Boston",instruments:["Trumpet"],genres:[]},p),error:null}) };
+window.__api.chat.deleteMessage=(id)=>{ window.__deleted=(window.__deleted||[]).concat([id]); return Promise.resolve({data:{conversation_id:"c7",clip_path:null},error:null}) };
+window.__api.chat.subscribe=(cid,onMsg,onDel)=>{ window.__sub={cid,onMsg,onDel}; return {} };
 window.__api.chat.markRead=(cid,upTo)=>{ window.__read=(window.__read||[]).concat([{cid,upTo}]); return Promise.resolve({data:{},error:null}) };
 `;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
@@ -244,6 +246,43 @@ const inDays = (d, h) => { const t = new Date(); t.setDate(t.getDate() + d); t.s
   const home = await p.evaluate(() => ({ chat: document.querySelector("#chat").classList.contains("on"),
     feedTab: document.querySelector('nav button[data-v="feed"]').classList.contains("on") }));
   ok(!home.chat && home.feedTab, "tapping Jammy in the top corner closes what's open and shows the feed", JSON.stringify(home));
+
+  console.log("\n8. DELETING A MESSAGE YOU SENT");
+  await p.evaluate(() => { document.querySelector("#ch-back") && document.querySelector("#chat").classList.contains("on") && document.querySelector("#ch-back").click(); go("chats"); openChat("u7"); });
+  await p.waitForTimeout(700);
+  const bubbles = () => p.evaluate(() => [...document.querySelectorAll("#ch-msgs .msg .mtext")].map(x => x.textContent));
+  ok((await bubbles()).some(t => /already happ/.test(t)), "(your message is on screen)", (await bubbles()).join(" | "));
+  /*  Somebody else's message offers nothing. */
+  await p.evaluate(() => [...document.querySelectorAll("#ch-msgs .msg.them")].pop().click());
+  ok(await p.evaluate(() => !document.querySelector("#ch-msgs .mact")), "tapping THEIR message offers no delete");
+  /*  Yours does. */
+  await p.evaluate(() => document.querySelector("#ch-msgs .msg.me .mtext").click());
+  ok(await p.evaluate(() => !!document.querySelector("#ch-msgs .mact .mdel")), "tapping YOUR message shows Delete under it");
+  await p.evaluate(() => document.querySelector("#ch-msgs .mact .mdel").click());
+  const ask = await p.evaluate(() => document.querySelector("#ch-msgs .mact").textContent.replace(/\s+/g, " ").trim());
+  ok(/Delete for everyone\?/.test(ask) && /Cancel/.test(ask), "it asks first, on the spot: Delete for everyone?", ask);
+  ok(!(await p.evaluate(() => window.__deleted || [])).length, "and nothing is deleted yet");
+  await p.evaluate(() => document.querySelector("#ch-msgs .mact .mno").click());
+  ok(await p.evaluate(() => !document.querySelector("#ch-msgs .mact")) && (await bubbles()).some(t => /already happ/.test(t)),
+     "Cancel leaves it alone");
+  await p.evaluate(() => document.querySelector("#ch-msgs .msg.me .mtext").click());
+  await p.evaluate(() => document.querySelector("#ch-msgs .mact .mdel").click());
+  await p.evaluate(() => document.querySelector("#ch-msgs .mact .myes").click());
+  await p.waitForTimeout(400);
+  ok(JSON.stringify(await p.evaluate(() => window.__deleted)) === '["m1"]', "Delete removes exactly that message on the server",
+     JSON.stringify(await p.evaluate(() => window.__deleted)));
+  ok(!(await bubbles()).some(t => /already happ/.test(t)), "and it is gone from the conversation", (await bubbles()).join(" | "));
+  ok(!(await p.evaluate(() => (S.threads["u7"] || []).some(m => m.id === "m1"))), "and from what this phone keeps");
+  /*  A link in your own message still opens - a tap on it is not a
+      tap on the bubble. */
+  await p.evaluate(() => { S.threads["u7"].push({ f: "me", t: "look www.example.com/x", at: new Date().toISOString(), id: "m9" }); renderMsgs(); });
+  await p.evaluate(() => { const a = [...document.querySelectorAll("#ch-msgs .msg.me a")].pop(); a.addEventListener("click", e => e.preventDefault()); a.click(); });
+  ok(await p.evaluate(() => !document.querySelector("#ch-msgs .mact")), "tapping a link in your message opens the link, not Delete");
+  /*  The other person deletes one of theirs while you are looking. */
+  await p.evaluate(() => window.__sub && window.__sub.onDel && window.__sub.onDel("m3"));
+  await p.waitForTimeout(300);
+  ok(!(await bubbles()).some(t => /see you at 8 then/.test(t)), "a message the other person deletes disappears from your screen too",
+     (await bubbles()).join(" | "));
 
   ok(errors.length === 0, "nothing threw", errors.join(" | "));
   console.log(`\n${pass} passed, ${fail} failed`);

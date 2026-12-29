@@ -4,11 +4,11 @@
 --  Not a migration. Nothing is changed: every line only reads.
 --  Paste it into the Supabase SQL editor and press Run.
 --
---  One row per update file, 01 to 47, with something that file
+--  One row per update file, 01 to 48, with something that file
 --  leaves behind. "ok" means it is in place; "MISSING" means that
 --  file still needs to be run. The first row adds them up.
 --
---  Updated 28 Dec 2026 to cover everything up to 47_track_covers.
+--  Updated 28 Dec 2026 to cover everything up to 48_delete_messages.
 -- ============================================================
 
 with fn(name) as (
@@ -118,7 +118,9 @@ expected(ord, file, thing, present) as (values
   (47, '47_track_covers.sql',       'radio and profiles hand back track covers',
        exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                 where n.nspname = 'public' and p.proname = 'weekly_chart'
-                  and pg_get_function_result(p.oid) ilike '%cover_path%'))
+                  and pg_get_function_result(p.oid) ilike '%cover_path%')),
+  (48, '48_delete_messages.sql',    'you can delete messages you sent',
+       exists (select 1 from pg_proc where proname = 'delete_my_message'))
 )
 select lpad(ord::text, 2) || '  ' ||
        case when present then 'ok       ' else 'MISSING  ' end ||

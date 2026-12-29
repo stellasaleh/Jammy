@@ -610,17 +610,40 @@
         }).select().single();
       }),
 
+    /*  Delete a message you sent - for everybody, like Unsend.
+        48_delete_messages.sql only ever deletes the caller's own
+        message. A clip's file goes too: Storage, not SQL, removes
+        files, and 07_storage.sql lets you delete your own clips. */
+    deleteMessage: (messageId) =>
+      call(async () => {
+        const r = await sb.rpc("delete_my_message", { msg: messageId });
+        if (r.error) return r;
+        const row = (r.data || [])[0];
+        if (row && row.clip_path) {
+          try { await sb.storage.from("jam-clips").remove([row.clip_path]); } catch (e) {}
+        }
+        return { data: row || null, error: null };
+      }),
+
     /* live updates. this is the moment the app stops being a demo */
-    subscribe(conversationId, onMessage) {
-      return sb
+    subscribe(conversationId, onMessage, onDelete) {
+      const ch = sb
         .channel("convo:" + conversationId)
         .on(
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "messages",
             filter: "conversation_id=eq." + conversationId },
           (payload) => onMessage(payload.new)
-        )
-        .subscribe();
+        );
+      /*  Supabase cannot filter deletes and sends only the deleted
+          message's id - which is all the app needs: if that id is on
+          screen, the bubble goes. */
+      if (onDelete) ch.on(
+          "postgres_changes",
+          { event: "DELETE", schema: "public", table: "messages" },
+          (payload) => { const id = payload.old && payload.old.id; if (id) onDelete(id); }
+        );
+      return ch.subscribe();
     },
     unsubscribe: (channel) => sb.removeChannel(channel),
 
