@@ -1711,8 +1711,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
        "it points at the page that really submits");
 
     const page = fs.readFileSync(APP.replace(/index\.html$/, "advertise.html"), "utf8");
-    ok(/functions\.invoke\("ad-request"/.test(page),
-       "and that page sends to the server");
+    ok(/sb\.rpc\("submit_ad_request"/.test(page),
+       "and that page saves a copy to the ad desk on the server");
     ok(/mailto/.test(page),
        "with an email fallback if the keys are not set");
   }

@@ -2279,8 +2279,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-30a"></script>
-<script src="api.js?v=2026-12-30a"></script>
+<script src="config.js?v=2026-12-30b"></script>
+<script src="api.js?v=2026-12-30b"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3332,7 +3332,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-30a";
+const BUILD="2026-12-30b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -4619,7 +4619,9 @@ function confirmThen(title,sub,label,go){
 
 /*  The plan arrives as the key the form used — "venue_week" — and
     that is a database value, not something to show somebody. */
-const PLAN_LABEL={venue_week:"1 week",venue_month:"1 month",
+const PLAN_LABEL={local_week:"One week",local_4wk:"Four weeks",brand_4wk:"Brand campaign, 4 weeks",
+                  /* requests sent before the 30 Dec prices */
+                  venue_week:"1 week",venue_month:"1 month",
                   brand_week:"1 week",brand_month:"1 month"};
 function planLabel(k){return PLAN_LABEL[k]||String(k||"").replace(/_/g," ")}
 
@@ -8107,11 +8109,10 @@ const ICN_FLAG='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V4.5h1
    Businesses request a placement, you approve or decline it, and only
    approved ads enter rotation. Impressions and clicks are counted so an
    advertiser can see what they paid for — which is what makes them renew. */
-const AD_PRICING=[
- {k:"venue_week",label:"Venue listing · 1 week",blurb:"A promoted post for a show, an open slot, or a room to rent.",price:40},
- {k:"venue_month",label:"Venue listing · 1 month",blurb:"Four weeks, better rate. Best for rehearsal spaces and regular nights.",price:120},
- {k:"brand_week",label:"Brand placement · 1 week",blurb:"For instrument shops, gear makers and music services.",price:75},
- {k:"brand_month",label:"Brand placement · 1 month",blurb:"Four weeks of placement, targeted by instrument and genre.",price:240}
+const AD_PRICING=[   /* the same three as advertise.html (30 Dec 2026) */
+ {k:"local_week",label:"One week",blurb:"For a single show, an open slot or a room to rent.",price:40},
+ {k:"local_4wk",label:"Four weeks",blurb:"$30 a week. For residencies, rehearsal rooms, lessons and shops.",price:120},
+ {k:"brand_4wk",label:"Brand campaign",blurb:"From $240 for four weeks. Every city Jammy is in, up to three versions, weekly reports.",price:240}
 ];
 const adStat=id=>(S.adStats&&S.adStats[id])||{imp:0,clicks:0};
 function logImpression(id){
