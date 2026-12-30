@@ -197,7 +197,11 @@ h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;letter-spa
 /* ---------- top bar ---------- */
 .top{flex:none;display:flex;align-items:center;gap:12px;padding:10px 16px 10px;border-bottom:1px solid var(--line);
   background:var(--bg);position:relative;z-index:5}
-button.word{border:0;background:none;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/*  background-color only. "background:none" here also wiped out the
+    .word gradient (button.word outranks .word), and the letters are
+    transparent - so the Jammy logo at the top of the app was invisible
+    to everyone from the day it became a button. */
+button.word{border:0;background-color:transparent;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .word{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:24px;letter-spacing:-.045em;
   background:var(--ombre);-webkit-background-clip:text;background-clip:text;color:transparent}
 /*  And if a longer one ever lands here, it shortens with an
@@ -2279,8 +2283,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-30b"></script>
-<script src="api.js?v=2026-12-30b"></script>
+<script src="config.js?v=2026-12-30c"></script>
+<script src="api.js?v=2026-12-30c"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -2619,11 +2623,13 @@ const ARTISTS=[
   replies:["Stems and a tempo map is all I need.","Do you want the strings pretty, or do you want them to be a problem?","I charge, but less than you think.","Four days turnaround if the arrangement is clear."]},
 
  {id:"a8",name:"Marcus Bell",handle:"@marcusbell",city:"Roxbury",lat:42.3240,lng:-71.0957,
-  instruments:["Sax","Flute"],role:"Sax · flute",genres:["Jazz","Hip hop","Funk"],
+  instruments:["Sax","Flute"],role:"Sax · flute",genres:["Funk","Jazz","Hip hop"],
   seeking:["Trumpet","Drums","Keys","Bass"],days:["Wed","Thu","Fri"],remote:false,
   want:"A horn section and a residency",
-  bio:"I practise four hours and play two, which is the wrong ratio. I want a standing Wednesday somewhere small where we can be bad for a month and then be good.",
-  infl:"Pharoah Sanders, Kamasi, Shabaka",avail:"Most nights",key:"F# minor",bpm:104,likesYou:true,
+  /* Stella's words for him, from the website text doc (29 Dec): the
+     homepage shows a real screenshot of this card. */
+  bio:"I practice four hours and gig once a month. Looking to start a funk group. Influences are Parliament, James Brown, Primus...",
+  infl:"Parliament, James Brown, Primus",avail:"Most nights",key:"F# minor",bpm:104,likesYou:true,
   tracks:[{title:"Wednesday, Take 2",key:"F# minor",bpm:104,plays:145600}],
   replies:["I know a bar in Dudley that'd give us Wednesdays for free.","A month of being bad in public is the fastest way to get good.","Know any trumpet players? I need one more horn.","I'll bring charts. You can ignore them."]},
 
@@ -3332,7 +3338,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-30b";
+const BUILD="2026-12-30c";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that

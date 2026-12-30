@@ -60,13 +60,19 @@ nav{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top,0px);ba
 @media (min-width:900px){.hero{grid-template-columns:1.1fr .9fr;padding:84px 0 36px}}
 h1{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:clamp(38px,7vw,62px);
   line-height:.98;letter-spacing:-.04em;margin:0 0 22px}
-h1 em{font-style:normal;background:linear-gradient(96deg,var(--mag),#F2553F 55%,var(--amber));
+h1 em{font-style:normal;white-space:nowrap;background:linear-gradient(96deg,var(--mag),#F2553F 55%,var(--amber));
   -webkit-background-clip:text;background-clip:text;color:transparent}
 .hero .sub{font-size:19.5px;color:var(--dim);margin:0 0 14px;max-width:48ch}
 .hero .sub strong{color:var(--text);font-weight:600}
 .herobtns{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
 .freeline{display:inline-flex;align-items:center;gap:8px;margin-top:22px;font-size:14px;color:var(--dim)}
 .freeline b{color:var(--ok);font-weight:600}
+
+/* the hero's app screenshot */
+.shot{width:100%;max-width:300px;aspect-ratio:390/844;border-radius:36px;overflow:hidden;border:1px solid var(--line);
+  background:var(--surface);box-shadow:0 30px 70px -30px rgba(0,0,0,.6)}
+.shot img{display:block;width:100%;height:100%;object-fit:cover}
+@media (min-width:900px){.shot{max-width:330px}}
 
 /* phone */
 .phonewrap{display:flex;justify-content:center}
@@ -224,7 +230,7 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
 
   <div class="hero">
     <div>
-      <h1>Find someone <em>to play with.</em></h1>
+      <h1>Find someone<br><em>to play with.</em></h1>
       <p class="sub">It's easier than ever to make music, yet finding people to play with can still be a challenge. Jammy connects you with musicians near you.</p>
       <div class="herobtns">
         <a class="btn big" href="app/">Open Jammy</a>
@@ -232,47 +238,36 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
       <div class="freeline"><b>Free</b> · built in Boston</div>
     </div>
 
-    <div class="phonewrap"><div class="phone">
-      <div class="ptop"><span class="w">Jammy</span><span>Allston · 12 online</span></div>
-      <div class="pcard">
-        <div class="part">
-          <span class="pbadge">3.1 mi · Roxbury</span>
-          <span class="pfit">100% fit</span>
-        </div>
-        <div class="pinfo">
-          <h3>Marcus, 32</h3>
-          <div class="role">Sax · flute</div>
-          <div class="pwhy">
-            <span class="hot">Needs a trumpet</span>
-            <span>3 shared genres</span>
-            <span>Both free Wed</span>
-          </div>
-          <p class="pbio">I practice four hours and gig once a month. Looking to start a funk group. Influences are Parliament, James Brown, Primus...</p>
-        </div>
-      </div>
-      <div class="pacts"><i></i><i></i><i class="y"></i></div>
+    <!-- A real screen from the app (Discover, signed in), not a drawing of
+         one. Retake it with the app if the card's design changes. -->
+    <div class="phonewrap"><div class="shot">
+      <picture>
+        <source srcset="img/app-discover-light.webp" media="(prefers-color-scheme: light)">
+        <img src="img/app-discover-dark.webp" width="390" height="844" fetchpriority="high"
+             alt="The Discover screen in the Jammy app: Marcus, a sax and flute player 3.1 miles away in Roxbury who needs a trumpet and is free on Wednesdays, with his bio, his genres and one of his recordings.">
+      </picture>
     </div></div>
   </div>
 
   <section id="how">
     <div class="center">
-      <h2>Jammy is built for people who play</h2>
+      <h2>Jammy is built for those who play</h2>
     </div>
     <div class="steps">
       <div class="step">
         <div class="n">01</div>
-        <h3>Distance you set</h3>
+        <h3>You set the distance</h3>
         <p>Three miles, seven, fifteen, or anywhere. A bandmate forty miles away isn't a bandmate — that's a recipe for cancelled practices. Distance is measured from wherever you choose, including your live location.</p>
       </div>
       <div class="step">
         <div class="n">02</div>
-        <h3>Complementary or similar</h3>
-        <p>Tell Jammy you play trumpet and it stops showing you other trumpet players, unless you're going for the Duke Ellington Orchestra. Jammy will find you a drummer who's been looking for a horn player just like you. Choose or screen out whatever musicians to suit your sound.</p>
+        <h3>What you're looking for</h3>
+        <p>Tell Jammy you play trumpet and it stops showing you other trumpet players, unless you're going for the Duke Ellington Orchestra. Jammy will find you a drummer who's been looking for a horn player just like you. Select or screen out players to suit your sound.</p>
       </div>
       <div class="step">
         <div class="n">03</div>
         <h3>Hear them first</h3>
-        <p>Upload audio clips on your profile for others to hear your sound, or play a lick straight into a message to another jammer. Exchange musical ideas in real time.</p>
+        <p>Upload audio clips to your profile or play a lick straight into a DM with another Jammer. Exchange musical ideas in real time.</p>
       </div>
     </div>
   </section>
@@ -419,7 +414,7 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
   <div class="foot">
     <div>
       <div class="word" style="font-size:22px">Jammy</div>
-      <p style="margin:10px 0 0;max-width:34ch">Free for musicians, paid for by the businesses who want to reach them.</p>
+      <p style="margin:10px 0 0;max-width:34ch">Free for musicians, supported by the businesses who want to reach them.</p>
     </div>
     <div>
       <h4>MORE</h4>
