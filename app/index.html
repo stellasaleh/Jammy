@@ -339,18 +339,24 @@ nav .nb[hidden]{display:none}
 .stories[hidden]{display:none}   /* `hidden` loses to display:flex above */
 .stories::-webkit-scrollbar{display:none}
 .story{flex:none;width:64px;text-align:center;background:none;border:0;padding:0;cursor:pointer}
-/*  Yours, before you have said anything: a dashed ring and a +, so
-    it reads as something to fill in rather than as a face in a row
-    of faces. */
-.story.me .ring{background:none;border:1.5px dashed var(--line);position:relative}
-.story.me.on .ring{background:var(--ombre);border:0}
+/*  Yours: your profile picture, the same size as everybody else's,
+    with a + to make a card. No ring until you have a card up - the
+    ring means "something to watch" - and never a dashed outline: that
+    drew your photo shrunk inside an empty slot (Stella, 29 Dec: "this
+    is not how a profile picture is supposed to look"). */
+.story.me .ring{background:none;border:0;position:relative}
+.story.me.on .ring{background:var(--ombre)}
 .story .plus{position:absolute;right:-1px;bottom:-1px;width:20px;height:20px;border-radius:50%;
   background:var(--mag-btn,var(--mag));color:#fff;font-size:15px;font-weight:700;line-height:19px;
   box-shadow:0 0 0 2.5px var(--bg)}
 .story .sub{font-size:9.5px;color:var(--mag-ink);font-weight:700;margin-top:0}
 .story .ring{width:58px;height:58px;border-radius:50%;padding:2px;background:var(--ombre)}
 .story .ring .av{width:100%;height:100%;border:2px solid var(--bg)}
-.story span{display:block;font-size:10.5px;color:var(--dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/*  The NAME under the circle - a direct child. This was ".story span",
+    which also caught the span that holds the photo inside the circle
+    and pushed every photo in the row 6px down: a pale cap at the top,
+    the bottom cut off. */
+.story>span{display:block;font-size:10.5px;color:var(--dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .story.live .ring{background:var(--mag)}
 .story .lv{display:block;margin:-9px auto 0;position:relative;background:var(--mag);color:#fff;font-size:8.5px;font-weight:700;
   padding:1px 5px;border-radius:4px;width:max-content;letter-spacing:.04em}
@@ -644,6 +650,13 @@ body.tr-open{overflow:hidden}
 .dcard.fly{transition:transform .4s cubic-bezier(.3,.7,.3,1),opacity .4s}
 .dcard .hero{position:relative;flex:1;min-height:0}
 .dcard .hero svg{position:absolute;inset:0;width:100%;height:100%}
+.dcard .hero.hasphoto>svg{visibility:hidden}
+/* the info panel below sits 52px up over the hero (margin-top:-52px),
+   so the photo ends where the panel begins: none of it hidden */
+.dcard .hero .hphoto{position:absolute;inset:0 0 52px 0;overflow:hidden;background:var(--surface2)}
+.dcard .hero .hbg{position:absolute;left:-10%;top:-10%;width:120%;height:120%;object-fit:cover;
+  filter:blur(24px) saturate(1.15) brightness(.75);pointer-events:none}
+.dcard .hero .hfg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .dcard .info{position:relative;padding:14px 16px 12px;background:linear-gradient(transparent,var(--surface) 22%),var(--surface);margin-top:-52px;z-index:2}
 .dcard h2{font-size:26px;line-height:1.05;display:flex;align-items:baseline;gap:8px}
 .dcard h2 em{font-style:normal;font-family:"Inter Tight","Helvetica Neue",Arial,sans-serif;font-weight:500;font-size:16px;color:var(--dim)}
@@ -1689,8 +1702,8 @@ button.more,.sechead button.more{color:var(--text)}
 .stories{padding:6px 18px 6px;gap:14px}
 .story{width:66px}
 .story .ring{width:62px;height:62px;padding:2.5px}
-.story span{font-size:11.5px;margin-top:6px;color:var(--text)}
-.story.seen span{color:var(--dim)}
+.story>span{font-size:11.5px;margin-top:6px;color:var(--text)}
+.story.seen>span{color:var(--dim)}
 
 /* ---------- a post ----------
    Who and when; what kind of post, as a label; what they said; the
@@ -1763,7 +1776,7 @@ div.ptype+.fieldrow{margin-top:10px}
 
 /* ---------- you ---------- */
 .youhead{padding:20px 18px 0;display:flex;flex-direction:column;align-items:flex-start}
-.youhead .avbig{width:96px;height:96px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.youhead .avbig{width:96px;height:96px;border-radius:50%;overflow:hidden;border:0;box-shadow:0 0 0 1px var(--line)}
 .youname{font-size:30px;letter-spacing:-.035em;margin-top:14px;line-height:1.05}
 .youmeta{margin-top:8px}
 .youbio{font-size:15px;line-height:1.5;margin:12px 0 0}
@@ -2283,8 +2296,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-30c"></script>
-<script src="api.js?v=2026-12-30c"></script>
+<script src="config.js?v=2026-12-30d"></script>
+<script src="api.js?v=2026-12-30d"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3228,7 +3241,7 @@ async function loadBandDetail(id){
     if(!qr.error){
       b._requests=(qr.data||[]).map(q=>({
         id:q.request_id, user_id:q.user_id,
-        name:q.display_name||q.handle||"Someone",
+        name:q.display_name||q.handle||"Someone", photo:q.photo_path||null,
         plays:q.role_label||(q.instruments||[]).join(", ")||"",
         note:q.note||""
       }));
@@ -3338,7 +3351,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-30c";
+const BUILD="2026-12-30d";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -9631,7 +9644,14 @@ function dcard(a,layer){
       recording, and the player simply is not drawn for them. */
   const tr=(a.tracks&&a.tracks[0])||null,uid=tr?trackUid(tr,a):"",o=overlap(a);
   const c=el("div","dcard"+(layer?" s"+layer:""));c.dataset.id=a.id;
-  c.innerHTML=`<div class="hero">${art(hash(a.id),initials(a.name),{size:70})}
+  /*  Their photo, if they have one. This only ever drew the initials,
+      so on the screen where people decide who to meet, nobody's
+      photo was ever shown. The whole square they framed is shown -
+      nothing cut off - over a soft blur of itself where the card is
+      wider or taller than square. The initials are only for a photo
+      that fails to load (and stay hidden while it loads: no flash). */
+  const psrc=photoSrc(a.photo||a.photo_path);
+  c.innerHTML=`<div class="hero${psrc?" hasphoto":""}">${art(hash(a.id),initials(a.name),{size:70})}${psrc?`<span class="hphoto"><img class="hbg" src="${esc(psrc)}" alt="" aria-hidden="true" decoding="async" onerror="heroPhotoFailed(this)"><img class="hfg" src="${esc(psrc)}" alt="${esc(a.name)}" decoding="async" onerror="heroPhotoFailed(this)"></span>`:""}
       <div class="badge-dist">${esc(isRemoteMatch(a)?dj("Remote",a.city,distLabel(o.mi)):(o.mi===null?(a.city||""):dj(distLabel(o.mi),a.city)))}</div>
       <div class="mscore"><i></i>${o.score}% fit</div>
       <div class="stamp y">CONNECT</div><div class="stamp n">SKIP</div></div>
@@ -9651,6 +9671,9 @@ function dcard(a,layer){
   if(pb)pb.addEventListener("click",ev=>{ev.stopPropagation();play(tr,a)});
   if(!layer)drag(c,a);
   return c;
+}
+function heroPhotoFailed(img){
+  try{const h=img.closest(".hero");if(h)h.classList.remove("hasphoto");const s=img.closest(".hphoto");if(s)s.remove()}catch(e){}
 }
 function renderDeck(){
   const d=$("#deck");d.innerHTML="";
@@ -10379,7 +10402,7 @@ async function loadBandRequests(){
   if(r.error){BANDREQS=[];return}
   BANDREQS=(r.data||[]).map(q=>({
     id:q.request_id, bandId:q.band_id, band:q.band_name,
-    userId:q.user_id, name:q.display_name||q.handle||"Someone",
+    userId:q.user_id, name:q.display_name||q.handle||"Someone", photo:q.photo_path||null,
     plays:q.role_label||(q.instruments||[]).join(", ")||"",
     note:q.note||""
   }));
@@ -10613,7 +10636,7 @@ function renderChats(){
       `<h2>Wants to join your band</h2><span class="reqn">${BANDREQS.length}</span>`));
     BANDREQS.forEach(q=>{
       const row=el("div","reqrow");
-      row.innerHTML=`<div class="av" style="width:52px;height:52px">${art(hash(q.userId),initials(q.name),{size:52})}</div>
+      row.innerHTML=`<div class="av" style="width:52px;height:52px">${avatarOf({id:q.userId,name:q.name,photo:q.photo})}</div>
         <div class="t"><b>${esc(q.name)}</b>
           <span>${esc([q.plays,q.band].filter(Boolean).join(" · "))}</span>
           ${q.note?`<span style="opacity:.75">“${esc(q.note)}”</span>`:""}</div>
@@ -12232,9 +12255,10 @@ async function removeMyPhoto(after){
 
 function openEdit(){
   const me=S.me,b=$("#sheetbody");
-  const fields=[["name","Name","input"],["handle","Handle","input"],["city","City","input"],["role","What you play","instruments"],
+  const fields=[["name","Name","input"],["handle","Handle","input"],["city","City","input"],["role","Instruments or skills","instruments"],
     ["genres","Genres","genres"],["bio","Bio","textarea"]];
-  /*  "What you play" is the same picker as sign-up (Stella, 29 Dec:
+  /*  "Instruments or skills" (was "What you play", renamed by Stella
+      29 Dec) is the same picker as sign-up (Stella, 29 Dec:
       "when a person edits their profile they should be able to choose
       those instruments from the dropdown"), not a box to type into. */
   const edInst=myInstruments().slice();
@@ -13851,7 +13875,7 @@ function openBand(id){
     b._requests.forEach(q=>{
       const row=el("div","evrow");
       row.style.cssText="align-items:center;gap:10px";
-      row.innerHTML=`<div class="av" style="width:42px;height:42px;flex:0 0 42px">${art(hash(q.user_id),initials(q.name),{size:42})}</div>
+      row.innerHTML=`<div class="av" style="width:42px;height:42px;flex:0 0 42px">${avatarOf({id:q.user_id,name:q.name,photo:q.photo})}</div>
         <div class="what" style="flex:1;min-width:0"><b>${esc(q.name)}</b>
           <span>${esc(q.plays||"Wants to join")}</span>
           ${q.note?`<span style="opacity:.75">“${esc(q.note)}”</span>`:""}</div>`;
@@ -14220,7 +14244,7 @@ function openAddBand(){
          else's mouth is a joke they did not agree to, and the names
          here used to look like real musicians being listed. -->
     <div class="field"><label>Band name</label><input id="nb-name" placeholder="Your band's name"></div>
-    <div class="field"><label>What you play in it</label><input id="nb-role" placeholder="Your instrument"></div>
+    <div class="field"><label>Your instruments or skills in it</label><input id="nb-role" placeholder="Your instrument or skill"></div>
     <div class="field"><label>City</label><input id="nb-city" value="${esc(S.me.city||"")}" autocomplete="address-level2"></div>
     <div class="field"><label>Genres</label>${genreField("nb-gen",null,"e.g. funk soul afrobeat")}</div>
     <div class="field"><label>Other members — one per line, name then what they play</label>
@@ -16139,14 +16163,17 @@ function jpEnhance(root){
 /*  Sorted A–Z, once, here — not at each place that draws it.
 
     The old order was roughly "most common first", which sounds helpful
-    and is not: there are twenty of these, and somebody looking for Oud
+    and is not: there are eighteen of these, and somebody looking for Banjo
     or Pedal steel had to read the whole grid to find out whether it was
     there at all. Alphabetical means you can stop looking as soon as you
     pass where it would have been.
 
     localeCompare, not the default sort, so accented names land where a
     reader expects rather than after Z. */
-const INSTRUMENTS=["Guitar","Bass","Drums","Vocals","Keys","Synths","Sax","Trumpet","Violin","Cello","Flute","Percussion","Producer","Engineer","Songwriter","DJ","Oud","Tabla","Banjo","Pedal steel"]
+/*  Oud and Tabla moved into "More instruments", under Folk and world
+    (Stella, 29 Dec). Anybody who already picked either still sees it
+    lit up here: chosen ones from More join this grid. */
+const INSTRUMENTS=["Guitar","Bass","Drums","Vocals","Keys","Synths","Sax","Trumpet","Violin","Cello","Flute","Percussion","Producer","Engineer","Songwriter","DJ","Banjo","Pedal steel"]
   .slice().sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
 
 /*  EVERYTHING ELSE PEOPLE PLAY, under "More instruments".
@@ -16168,7 +16195,7 @@ const MORE_INSTRUMENTS=[
   ["Percussion",["Bongos","Cajón","Congas","Djembe","Glockenspiel","Handpan","Marimba","Steel pan","Timbales","Timpani","Vibraphone","Xylophone"]],
   ["Voice",["Backing vocals","Beatbox","Choir","Rap"]],
   ["Electronic",["Drum machine","Live looping","Modular synth","Sampler","Theremin","Turntables"]],
-  ["Folk and world",["Balalaika","Bouzouki","Charango","Darbuka","Didgeridoo","Dulcimer","Erhu","Guzheng","Hurdy-gurdy","Kora","Koto","Mbira","Ney","Pipa","Qanun","Santoor","Shakuhachi","Shamisen","Sitar","Taiko"]]
+  ["Folk and world",["Balalaika","Bone flute and associated percussion","Bouzouki","Charango","Darbuka","Didgeridoo","Dulcimer","Erhu","Guzheng","Hurdy-gurdy","Kora","Koto","Mbira","Ney","Oud","Pipa","Qanun","Santoor","Shakuhachi","Shamisen","Sitar","Tabla","Taiko"]]
 ].map(([c,l])=>[c,l.slice().sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}))]);
 const ALL_INSTRUMENTS=INSTRUMENTS.concat(...MORE_INSTRUMENTS.map(c=>c[1]));
 /*  THE INSTRUMENT PICKER - sign-up and Edit profile both use this one.
@@ -16763,7 +16790,9 @@ function renderStep(){
   }
 
   else if(st.id==="instruments"){
-    /*  What do you play?
+    /*  Instruments or skills (the heading was "What do you play?" until
+        Stella renamed it, 29 Dec - Jammy is for producers, engineers and
+        songwriters too).
 
         Stella, 29 Dec:
           - "I just like to listen" took you to a screen asking "Do you
@@ -16775,7 +16804,7 @@ function renderStep(){
             Anything not listed can be typed in and added.
         The picker itself is shared with Edit profile. */
     const sel=obDraft.instruments;
-    body.innerHTML=`<div id="ob-inst"><h1>What do you play?</h1><div id="ob-picker"></div>
+    body.innerHTML=`<div id="ob-inst"><h1>Instruments or skills</h1><div id="ob-picker"></div>
       <button type="button" class="oblisten" id="ob-listen">I don't play \u2014 I'm just here to listen</button></div>`;
     foot.innerHTML=`<button class="btn" id="ob-next"></button>`;
     const nx=$("#ob-next");

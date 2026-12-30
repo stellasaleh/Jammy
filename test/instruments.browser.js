@@ -37,7 +37,7 @@ const SHOTS = process.env.SHOTS;
   await stepAt("instruments");
   await p.waitForTimeout(200);
   const top = await p.evaluate(() => ({ h1: $("#ob-body h1").textContent, sub: !!$("#ob-body .sub") }));
-  ok(top.h1 === "What do you play?" && !top.sub, "it asks \"What do you play?\" with no subheading", JSON.stringify(top));
+  ok(top.h1 === "Instruments or skills" && !top.sub, "it asks for \"Instruments or skills\" with no subheading", JSON.stringify(top));
   ok(await p.evaluate(() => $("#ob-next").disabled), "Continue waits until something is picked");
 
   console.log("\n2. MORE INSTRUMENTS");
@@ -49,6 +49,15 @@ const SHOTS = process.env.SHOTS;
   ok(has.every(Boolean), "with oboe, French horn, tuba and harp in it", JSON.stringify(has));
   const order = await p.evaluate(() => [...document.querySelectorAll('.morecat[data-cat="Brass"] [data-p]')].map(x => x.dataset.p));
   ok(order.join() === order.slice().sort((a, b) => a.localeCompare(b)).join(), "A to Z inside each family", order.join(", "));
+  /*  Stella, 29 Dec: "move the instruments oud and tabla to the dropdown
+      and add the instrument 'bone flute and associated percussion'" */
+  const moved = await p.evaluate(() => ({
+    mainOud: !!document.querySelector('#ob-main [data-p="Oud"]'), mainTabla: !!document.querySelector('#ob-main [data-p="Tabla"]'),
+    folk: [...document.querySelectorAll('.morecat[data-cat="Folk and world"] [data-p]')].map(x => x.dataset.p) }));
+  ok(!moved.mainOud && !moved.mainTabla, "Oud and Tabla are no longer in the main list", JSON.stringify(moved).slice(0, 120));
+  ok(["Oud", "Tabla", "Bone flute and associated percussion"].every(x => moved.folk.includes(x)),
+     "they're under More instruments, Folk and world, with Bone flute and associated percussion", moved.folk.join(", "));
+  ok(moved.folk.join() === moved.folk.slice().sort((a, b) => a.localeCompare(b)).join(), "still A to Z there", moved.folk.join(", "));
   if (SHOTS) await p.screenshot({ path: SHOTS + "/more.png" });
   await p.click('#ob-morepanel [data-p="Oboe"]');
   ok(JSON.stringify(await picked()) === '["Oboe"]', "tapping Oboe picks it");
@@ -57,6 +66,14 @@ const SHOTS = process.env.SHOTS;
   await p.click('#ob-main [data-p="Oboe"]');
   ok(JSON.stringify(await picked()) === "[]", "tapping it again in the main list un-picks it everywhere");
   ok(await p.evaluate(() => !document.querySelector('#ob-morepanel [data-p="Oboe"]').classList.contains("on")), "(the one in More too)");
+
+  /* somebody who already plays Oud still sees it picked, up front */
+  await p.evaluate(() => { obDraft.instruments.length = 0; obDraft.instruments.push("Oud"); });
+  await stepAt("instruments"); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => !!document.querySelector('#ob-main [data-p="Oud"].on')), "someone who already picked Oud still sees it, picked, in the main list");
+  await p.evaluate(() => { obDraft.instruments.length = 0; });
+  await stepAt("instruments"); await p.waitForTimeout(200);
+  if (await p.evaluate(() => $("#ob-morepanel").hidden)) await p.click("#ob-more");
 
   console.log("\n3. SEARCH, AND ADD YOUR OWN");
   await p.fill("#ob-moresearch", "horn");

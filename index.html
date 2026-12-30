@@ -45,12 +45,16 @@ nav{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top,0px);ba
   background:linear-gradient(96deg,var(--mag) 5%,#F2553F 52%,var(--amber) 96%);
   -webkit-background-clip:text;background-clip:text;color:transparent}
 .navlinks{display:none;gap:22px;margin-left:14px}
-@media (min-width:800px){.navlinks{display:flex}}
+@media (min-width:940px){.navlinks{display:flex}}
+.navbiz{display:none;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);
+  font-size:15px;font-weight:600;color:var(--text);white-space:nowrap}
+.navbiz:hover{border-color:var(--mag);color:var(--mag)}
+@media (min-width:600px){.navbiz{display:inline-flex}}
 .navlinks a{font-size:15px;color:var(--dim);font-weight:500}
 .navlinks a:hover{color:var(--text)}
 .navcta{margin-left:auto;display:flex;gap:10px;align-items:center}
 .btn{font-size:15px;font-weight:600;padding:10px 20px;border-radius:999px;background:var(--mag);color:#fff;
-  display:inline-block;white-space:nowrap;box-shadow:0 8px 24px -12px var(--mag)}
+  display:inline-block;white-space:nowrap;line-height:24px;box-shadow:0 8px 24px -12px var(--mag)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);box-shadow:none}
 .btn:active{transform:scale(.98)}
 .btn.big{font-size:16.5px;padding:15px 28px;border-radius:15px;white-space:normal;text-align:center;max-width:100%}
@@ -221,9 +225,11 @@ footer{border-top:1px solid var(--line);padding:42px 0 56px;color:var(--dim);fon
     <a href="#bands">For bands</a>
     <a href="#radio">Radio</a>
     <a href="#gigs">Gigs</a>
-    <a href="advertise.html">For Venues and Brands</a>
   </div>
-  <div class="navcta"><a class="btn" href="app/">Open Jammy</a></div>
+  <!-- On the right, beside the button and apart from the section links
+       (Stella, 29 Dec): it goes to a different page, for a different
+       reader. -->
+  <div class="navcta"><a class="navbiz" href="advertise.html">For Venues and Brands</a><a class="btn" href="app/">Open Jammy</a></div>
 </div></nav>
 
 <div class="wrap" id="top">
