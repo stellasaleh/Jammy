@@ -174,6 +174,7 @@ window.JammyAPI = {
                                     return okr(true); },
            addEvent: (b,e) => { window.__calls.push("bands.addEvent:"+e.kind); return okr("ev1"); },
            cancelEvent: () => okr(true), schedule_mine: () => okr([]),
+           saveSetlist: () => okr([{ song_count: 0, saved_at: null }]), recentSetlists: () => okr([]),
            gigsNearMe: (m,d) => { window.__calls.push("bands.gigsNearMe:"+m); return okr(rows.gigs); },
            page: (b) => { window.__calls.push("bands.page:"+b); return okr(rows.bandPage); },
            askToJoin: (b) => { window.__calls.push("bands.askToJoin:"+b); return okr("sent"); },

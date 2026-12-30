@@ -1978,6 +1978,81 @@ div.ptype+.fieldrow{margin-top:10px}
 .evsheetvis svg{width:15px;height:15px;flex:none}
 .evsheetnote{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--surface);font-size:14px;line-height:1.45}
 #ev-dir svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;margin-right:6px}
+/* ---- setlists (members only) ---- */
+.setbox{margin-top:12px;padding:12px 14px 14px;border-radius:14px;background:var(--surface)}
+.sethead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.sethead b{display:inline-flex;align-items:center;gap:7px;font-size:14.5px;font-weight:700}
+.sethead b svg{width:17px;height:17px}
+.sethead span{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;font-weight:600;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.sethead span svg{width:12px;height:12px}
+.setpeek{list-style:none;margin:0;padding:0;counter-reset:sp}
+.setpeek li{counter-increment:sp;display:flex;align-items:baseline;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.35}
+.setpeek li:first-child{border-top:0}
+.setpeek li::before{content:counter(sp);flex:none;min-width:20px;font-family:var(--mono);font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.setpeek .sp-t{flex:1;min-width:0;overflow-wrap:anywhere}
+.setpeek small{display:block;font-size:12.5px;color:var(--dim);margin-top:1px}
+.setpeek .sp-k{flex:none;font-family:var(--mono);font-size:11.5px;color:var(--dim);white-space:nowrap}
+.setby{margin:8px 0 0;font-size:12px;color:var(--dim)}
+.setnone{margin:0;font-size:13.5px;line-height:1.45;color:var(--dim)}
+.setacts{display:flex;gap:8px;margin-top:12px}
+.setacts .btn{flex:1;margin:0;min-height:44px}
+.nxset{display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px;line-height:1.45;color:var(--dim)}
+.nxset svg{width:16px;height:16px;flex:none;margin-top:1px;color:var(--text)}
+.nxset b{display:block;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.1em;color:var(--text)}
+.pick.sl-next{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.pick.sl-next svg{width:16px;height:16px;flex:none}
+.sl-priv{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;font-size:13px;line-height:1.45;margin-bottom:12px}
+.sl-priv svg{width:15px;height:15px;flex:none;margin-top:2px}
+.sl-list{list-style:none;margin:0;padding:0}
+.sl-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;column-gap:8px;row-gap:6px;align-items:center;
+  padding:10px 0;border-top:1px solid var(--line)}
+.sl-row:first-child{border-top:0}
+.sl-n{font-family:var(--mono);font-size:12px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+.sl-row input{width:100%;min-width:0;border:1px solid var(--line2,var(--line));border-radius:11px;background:transparent;
+  padding:8px 10px;font-size:16px}
+.sl-row input:focus{border-color:var(--mag);outline:none}
+.sl-row .sl-t{font-weight:600}
+.sl-sub{grid-column:2;display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px}
+.sl-sub input{font-size:14px;padding:6px 10px;min-height:36px}
+@supports (-webkit-touch-callout:none){.sl-sub input{font-size:16px}}
+.sl-mv{grid-column:3;display:flex;gap:4px}
+.sl-x,.sl-mv button{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;border:0;background:none;
+  color:var(--dim);cursor:pointer}
+.sl-x:hover,.sl-mv button:hover:not(:disabled){background:var(--surface2);color:var(--text)}
+.sl-mv button:disabled{opacity:.3;cursor:default}
+.sl-x svg,.sl-mv svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sl-x{justify-self:end}
+.sl-add{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.sl-add textarea{flex:1;min-width:0;resize:none;min-height:46px;max-height:140px;border:1px solid var(--line2,var(--line));
+  border-radius:14px;background:transparent;padding:11px 13px;font-size:16px;line-height:1.35}
+.sl-add textarea:focus{border-color:var(--mag);outline:none}
+.sl-add .btn{flex:none;margin:0;min-height:46px;padding:0 18px}
+.sl-count{font-size:12.5px;margin:8px 2px 12px}
+.sl-warn{margin:0 0 12px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.45;
+  background:color-mix(in srgb,var(--mag) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--mag) 35%,transparent)}
+/* stage view: readable from the floor, in a dark room */
+.stageview{position:fixed;inset:0;z-index:170;display:flex;flex-direction:column;background:#0B0608;color:#F7F0E4;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.sv-what b{display:block;font-size:17px}
+.sv-what span{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#B9A9A2;margin-top:3px}
+.sv-close{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:14px;border:1px solid rgba(247,240,228,.25);
+  background:none;color:#F7F0E4;cursor:pointer}
+.sv-close svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.sv-list{list-style:none;margin:0;padding:0}
+.sv-song{display:flex;align-items:baseline;gap:14px;width:100%;text-align:left;border:0;border-top:1px solid rgba(247,240,228,.14);
+  background:none;color:inherit;padding:14px 2px;cursor:pointer;font:inherit}
+.sv-list li:first-child .sv-song{border-top:0}
+.sv-n{flex:none;min-width:1.6em;font-family:var(--mono);font-size:clamp(16px,4.5vw,26px);color:#B9A9A2;font-variant-numeric:tabular-nums}
+.sv-t{flex:1;min-width:0;font-size:clamp(24px,7vw,46px);font-weight:700;line-height:1.12;letter-spacing:-.02em;overflow-wrap:anywhere}
+.sv-t small{display:block;font-size:clamp(14px,3.6vw,20px);font-weight:500;letter-spacing:0;color:#B9A9A2;margin-top:4px}
+.sv-k{flex:none;font-family:var(--mono);font-size:clamp(15px,4.2vw,24px);color:#F5A35C;white-space:nowrap}
+.sv-song.played{opacity:.35}
+.sv-song.played .sv-t{text-decoration:line-through;text-decoration-thickness:2px}
+.sv-song:focus-visible,.sv-close:focus-visible{outline:2px solid #F5A35C;outline-offset:2px}
+.sv-hint{margin:16px 2px 0;font-size:13px;color:#B9A9A2}
 .placein input{flex:1;min-width:0}
 .placefind{flex:none;display:inline-flex;align-items:center;gap:6px;padding:0 14px;min-height:48px;border-radius:14px;
   background:var(--text);color:var(--bg);font-weight:700;font-size:14px;border:0;cursor:pointer}
@@ -2204,8 +2279,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-29b"></script>
-<script src="api.js?v=2026-12-29b"></script>
+<script src="config.js?v=2026-12-30a"></script>
+<script src="api.js?v=2026-12-30a"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3134,7 +3209,11 @@ async function loadBandDetail(id){
       mine:!!e.mine,
       /*  The venue's exact spot (45_band_events_edit.sql). Absent on a
           database without it, which just means no pin. */
-      pin:(e.lat!=null&&e.lng!=null)?{lat:+e.lat,lng:+e.lng}:null
+      pin:(e.lat!=null&&e.lng!=null)?{lat:+e.lat,lng:+e.lng}:null,
+      /*  The setlist (50_setlists.sql): only ever sent to the band.
+          Absent on a database without it, which reads as "none yet". */
+      setlist:Array.isArray(e.setlist)?e.setlist:null,
+      setlistAt:e.setlist_at||null, setlistBy:e.setlist_by||null
     }));
   }
   /* whoever runs the band also needs to see who is waiting */
@@ -3253,7 +3332,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-29b";
+const BUILD="2026-12-30a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3611,7 +3690,10 @@ const BANDS=[
   members:[{id:"a1",role:"Bass, band lead"},{id:"a8",role:"Sax"},{id:"a14",role:"Drums"}],
   events:[
    {id:"e3",type:"gig",at:nextDow(6,21,0),place:"Lilypad, Cambridge",
-    note:"Doors at 8:30, we're on at 9. Backline is NOT provided.",myJob:"You promised to bring the PA"},
+    note:"Doors at 8:30, we're on at 9. Backline is NOT provided.",myJob:"You promised to bring the PA",
+    setlist:[{t:"Centre Street Pocket",k:"D dorian",n:"Mina counts it in"},{t:"Untitled groove",k:"G minor"},
+      {t:"Horn chart demo",k:"F minor",n:"Long intro, wait for the cue"},{t:"Lagos Bus Stop",k:"A minor"},
+      {t:"Sunday Shoes",k:"E\u266D major"},{t:"Pocket reprise",k:"D dorian",n:"Straight into it, no gap"}]},
    {id:"e4",type:"practice",at:nextDow(2,19,0),place:"Mina's room, Centre St",
     note:"Running the set in order, twice, no stopping.",myJob:"Charts for the two new ones"}],
   info:[["Pay","$150 plus door split"],["Set length","45 minutes"],["Gear","PA is yours. Mina has the drum mics."]],
@@ -13806,6 +13888,10 @@ function openBand(id){
         ${ne.note?`<div class="note">${esc(ne.note)}</div>`:""}
         ${ne.myJob?`<div class="yourjob"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg>
           <div><b>YOUR JOB</b><span>${esc(ne.myJob)}</span></div></div>`:""}
+        ${(()=>{ if(!isBandMember(b))return "";
+          const sl=evSetlist(ne);if(!sl.length)return "";
+          const first=sl.slice(0,3).map(x=>x.t).join(", ");
+          return `<div class="nxset">${ICON_LIST}<span><b>SETLIST</b>${esc(first+(sl.length>3?" and "+(sl.length-3)+" more":""))}</span></div>`; })()}
       </div>`;
     h.appendChild(card);
   }
@@ -13826,7 +13912,7 @@ function openBand(id){
   h.appendChild(schedHead);
   if(member)schedHead.querySelector("#bv-addev").onclick=()=>openAddEvent(b.id);
   h.appendChild(el("div","privnote",member
-    ? `${LOCK} Gigs are public. Practices, calls and private functions are visible only to the ${mem0+1} of you — and your notes, jobs and pay split never leave the band.`
+    ? `${LOCK} Gigs are public. Practices, calls and private functions are visible only to the ${mem0+1} of you — and your notes, jobs, setlists and pay split never leave the band.`
     : `${GLOBE} You're not in this band, so you see their public gigs only.`));
   if(!evs.length)h.appendChild(el("div","empty",`<p style="font-size:13.5px">Nothing on the calendar.</p>`));
   evs.forEach(e=>{
@@ -13840,7 +13926,7 @@ function openBand(id){
       row.setAttribute("aria-label","Directions to "+(e.place||"the gig"))}
     row.innerHTML=`<div class="what"><b>${esc(e.place||EV_LABEL[e.type])}</b>
          ${whenCell(e.at)}
-         <span>${countdown(e.at)}${e.myJob?" · you: "+esc(e.myJob.toLowerCase()):""}</span>
+         <span>${countdown(e.at)}${e.myJob?" · you: "+esc(e.myJob.toLowerCase()):""}${member&&evSetlist(e).length?" · "+songWord(evSetlist(e).length):""}</span>
          ${visBadge(e)}</div>
        ${dir?`<span class="gigdir">${ICON_PIN}<i>Directions</i></span>`:`<span class="evtype ${e.type}">${EV_LABEL[e.type].toUpperCase()}</span>`}`;
     if(member){row.type="button";row.setAttribute("aria-label",EV_LABEL[e.type]+", "+dayPhrase(e.at)+" — open to edit or delete");
@@ -14516,6 +14602,9 @@ function openAddEvent(bandId,editing){
         <button class="pick" data-v="members" id="ne-priv">Members only</button>
         <button class="pick on" data-v="public" id="ne-pub">Public gig</button></div>
       <p class="dimtext" style="font-size:12px;margin:7px 0 0" id="ne-vishelp"></p></div>
+    ${ed?"":`<div class="field"><label>Setlist</label>
+      <button type="button" class="pick sl-next" id="ne-slnext" aria-pressed="false">${ICON_LIST}<span>Write the setlist after adding</span></button>
+      <p class="dimtext" style="font-size:12px;margin:7px 0 0">Only the band sees a setlist, even on a public gig.</p></div>`}
     <button class="btn" id="ne-go" style="width:100%">${ed?"Save changes":"Add it"}</button>
     ${ed?`<div id="ne-delbox" style="margin-top:10px"><button class="quiet danger" id="ne-del" style="width:100%;min-height:44px">Delete this ${esc(word(ed.type))}</button></div>`:""}`;
   $("#sheet").classList.add("on");
@@ -14540,11 +14629,17 @@ function openAddEvent(bandId,editing){
     sb.querySelectorAll("#ne-vis .pick").forEach(x=>x.classList.toggle("on",x.dataset.v===vis));
     $("#ne-vishelp").textContent=isGig
       ? (vis==="public"
-          ? "Gigs are public by default. Venue, date and set time are visible to anyone; your notes and jobs are not."
+          ? "Gigs are public by default. Venue, date and set time are visible to anyone; your notes, jobs and setlist are not."
           : "For weddings and corporate bookings — stays on your schedule, nothing is published.")
       : "Practices are always members only. A rehearsal address is never published.";
   }
   $("#ne-type").onchange=syncVis;
+  const slNext=$("#ne-slnext");
+  if(slNext)slNext.onclick=()=>{
+    const on=slNext.getAttribute("aria-pressed")!=="true";
+    slNext.setAttribute("aria-pressed",String(on));slNext.classList.toggle("on",on);
+  };
+  const wantSetlist=()=>!!(slNext&&slNext.getAttribute("aria-pressed")==="true");
   sb.querySelectorAll("#ne-vis .pick").forEach(o=>o.onclick=()=>{
     chosen=o.dataset.v;
     syncVis();
@@ -14591,6 +14686,11 @@ function openAddEvent(bandId,editing){
       $("#sheet").classList.remove("on");openBand(bandId);
       if(typeof loadGigs==="function"&&type==="gig")loadGigs();
       toast(EV_LABEL[type]+(ed?" updated":" added")+" \u00B7 "+dayPhrase(at)+" at "+clock(at));
+      if(!ed&&wantSetlist()){
+        const nb=Bnd(bandId),newId=typeof r.data==="string"?r.data:(r.data&&r.data.id)||null;
+        const made=nb&&(nb.events||[]).find(x=>x.id===newId);
+        if(made)openSetlistEditor(bandId,made);
+      }
       return;
     }
 
@@ -14600,11 +14700,13 @@ function openAddEvent(bandId,editing){
       const mine=list.find(x=>x.id===ed.id);
       Object.assign(mine||(b.events||[]).find(x=>x.id===ed.id)||{},local);
     }else{
-      S.bandEvents[bandId]=(S.bandEvents[bandId]||[]).concat([{id:"ue"+Date.now(),...local}]);
+      var madeLocal={id:"ue"+Date.now(),...local};
+      S.bandEvents[bandId]=(S.bandEvents[bandId]||[]).concat([madeLocal]);
     }
     save();
     $("#sheet").classList.remove("on");openBand(bandId);
     toast(EV_LABEL[type]+(ed?" updated":" added")+" \u00B7 "+dayPhrase(at)+" at "+clock(at));
+    if(!ed&&wantSetlist()&&madeLocal)openSetlistEditor(bandId,madeLocal);
   };
 
   if(ed)$("#ne-del").onclick=()=>confirmDeleteEvent(bandId,ed,$("#ne-delbox"));
@@ -14644,6 +14746,282 @@ function confirmDeleteEvent(bandId,e,box){
   };
 }
 
+/* ================= SETLISTS =================
+   Stella, 29 Dec: "make it possible for a band to add a setlist feature
+   to their gig and practice scheduling. setlists should be private
+   visible to members only even for the gig part though other gig
+   details can be public"
+
+   A song is {t:title, k:key, n:note}; key and note are optional. Only
+   the band ever sees a setlist: the server sends it to members and
+   nobody else (50_setlists.sql), and nothing here draws one for
+   anybody outside the band either. */
+const SETLIST_MAX=80;
+const ICON_LIST='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/></svg>';
+function evSetlist(e){
+  if(!e)return [];
+  /* the signed-out demo keeps its setlists on the phone */
+  if(!LIVE&&S.setlists&&S.setlists[e.id])return S.setlists[e.id].songs||[];
+  return Array.isArray(e.setlist)?e.setlist.filter(s=>s&&s.t):[];
+}
+function songWord(n){return n+" "+(n===1?"song":"songs")}
+/*  A list pasted from a notes app: "1. Night Bus", "2) Porch Song",
+    "- Basement Waltz" all become plain titles. "99 Problems" and
+    "7-Eleven" keep their numbers - there's no gap after them. */
+function setlistLines(txt){
+  return String(txt||"").split(/\r?\n/)
+    .map(l=>l.replace(/^\s*(?:\d{1,3}\s*(?:[.):]|\s-)|[-*\u2022\u2013])\s*/,"").replace(/\s+/g," ").trim())
+    .filter(Boolean);
+}
+function cleanSongs(list){
+  return (list||[]).map(s=>({t:String(s.t||"").trim(),k:String(s.k||"").trim(),n:String(s.n||"").trim()}))
+    .filter(s=>s.t).map(s=>{const o={t:s.t};if(s.k)o.k=s.k;if(s.n)o.n=s.n;return o});
+}
+/* what the band page and the date sheet show under a date */
+function setlistSummary(e){
+  const sl=evSetlist(e);
+  return sl.length?songWord(sl.length)+" in the set":"";
+}
+
+function openSetlistEditor(bandId,e){
+  const b=Bnd(bandId),sb=$("#sheetbody");
+  if(!b||!e||!isBandMember(b))return;
+  let songs=evSetlist(e).map(s=>({t:s.t||"",k:s.k||"",n:s.n||""}));
+  const had=songs.length>0;
+  let base=e.setlistAt||null,force=false,dirty=false,leaving=false;
+  const pub=e.type==="gig"&&evVis(e)==="public";
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 style="font-size:22px;margin-bottom:3px">Setlist</h2>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 12px">${esc([(EV_LABEL[e.type]||"Date")+" \u00B7 "+dayPhrase(e.at)+" at "+clock(e.at),e.place].filter(Boolean).join(" \u00B7 "))}</p>
+    <div class="privnote sl-priv">${LOCK} Only the band sees this${pub?", even though the gig is public":""}.</div>
+    <div class="field" id="sl-fromwrap" hidden><label for="sl-from">Start from a setlist you've used</label>
+      <select id="sl-from"><option value="">Pick one</option></select></div>
+    <ol class="sl-list" id="sl-list"></ol>
+    <div class="sl-add"><textarea id="sl-new" rows="1" maxlength="6000" placeholder="Add a song, or paste a whole list" aria-label="Add a song" enterkeyhint="enter"></textarea>
+      <button type="button" class="btn ghost" id="sl-addbtn">Add</button></div>
+    <p class="dimtext sl-count" id="sl-count" aria-live="polite"></p>
+    <p class="sl-warn" id="sl-warn" role="alert" hidden></p>
+    <button class="btn" id="sl-save" style="width:100%">Save setlist</button>
+    ${had?`<div id="sl-delbox" style="margin-top:10px"><button class="quiet danger" id="sl-del" style="width:100%;min-height:44px">Remove this setlist</button></div>`:""}
+    <button class="quiet" id="sl-back" style="width:100%;min-height:44px;margin-top:2px">Back</button>`;
+  $("#sheet").classList.add("on");
+  const list=$("#sl-list"),nw=$("#sl-new");
+
+  function warn(t){const w=$("#sl-warn");if(!w)return;w.textContent=t||"";w.hidden=!t}
+  function count(){
+    const n=songs.filter(s=>s.t.trim()).length;
+    $("#sl-count").textContent=n?songWord(n)+(n>=SETLIST_MAX?" \u2014 that's the most a setlist can hold":""):"No songs yet. Type one and press Enter.";
+  }
+  function touch(){dirty=true;leaving=false;warn(force?$("#sl-warn").textContent:"")}
+  function move(i,d,cls){
+    const j=i+d;if(j<0||j>=songs.length)return;
+    [songs[i],songs[j]]=[songs[j],songs[i]];touch();draw(j,cls);
+  }
+  function row(s,i){
+    const li=el("li","sl-row");
+    li.innerHTML=`<span class="sl-n" aria-hidden="true">${i+1}</span>
+      <input class="sl-t" type="text" maxlength="120" value="${esc(s.t)}" placeholder="Song title" aria-label="Song ${i+1}">
+      <button type="button" class="sl-x" aria-label="Remove song ${i+1}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="sl-sub">
+        <input class="sl-k" type="text" maxlength="16" value="${esc(s.k)}" placeholder="Key" aria-label="Key of song ${i+1}">
+        <input class="sl-no" type="text" maxlength="160" value="${esc(s.n)}" placeholder="Note" aria-label="Note for song ${i+1}"></div>
+      <div class="sl-mv">
+        <button type="button" class="sl-up" aria-label="Move song ${i+1} up"${i?"":" disabled"}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+        <button type="button" class="sl-dn" aria-label="Move song ${i+1} down"${i<songs.length-1?"":" disabled"}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>`;
+    li.querySelector(".sl-t").oninput=ev=>{s.t=ev.target.value;touch();count()};
+    li.querySelector(".sl-k").oninput=ev=>{s.k=ev.target.value;touch()};
+    li.querySelector(".sl-no").oninput=ev=>{s.n=ev.target.value;touch()};
+    li.querySelector(".sl-up").onclick=()=>move(i,-1,".sl-up");
+    li.querySelector(".sl-dn").onclick=()=>move(i,1,".sl-dn");
+    li.querySelector(".sl-x").onclick=()=>{
+      songs.splice(i,1);touch();
+      draw(songs.length?Math.min(i,songs.length-1):null,".sl-t");
+      if(!songs.length)nw.focus();
+    };
+    /* Alt + up/down moves a song from the keyboard; Enter in a title
+       jumps to the box for the next song */
+    li.querySelectorAll("input").forEach(inp=>inp.addEventListener("keydown",ev=>{
+      if(ev.altKey&&(ev.key==="ArrowUp"||ev.key==="ArrowDown")){
+        ev.preventDefault();move(i,ev.key==="ArrowUp"?-1:1,"."+inp.className.split(" ")[0]);
+      }else if(ev.key==="Enter"&&!ev.isComposing){ev.preventDefault();nw.focus()}
+    }));
+    return li;
+  }
+  function draw(focusIdx,sel){
+    list.innerHTML="";
+    songs.forEach((s,i)=>list.appendChild(row(s,i)));
+    count();
+    if(focusIdx!=null){
+      const r=list.children[focusIdx];let f=r&&r.querySelector(sel||".sl-t");
+      if(f&&f.disabled)f=r.querySelector(".sl-t");
+      if(f)try{f.focus({preventScroll:false})}catch(x){}
+    }
+  }
+  function autosize(){nw.style.height="auto";nw.style.height=Math.min(nw.scrollHeight,140)+"px"}
+  function addFrom(txt){
+    const lines=setlistLines(txt);
+    if(!lines.length)return 0;
+    const room=SETLIST_MAX-songs.length;
+    if(room<=0){toast("A setlist can hold up to "+SETLIST_MAX+" songs");return 0}
+    lines.slice(0,room).forEach(t=>songs.push({t:t.slice(0,120),k:"",n:""}));
+    if(lines.length>room)toast("Added "+room+" \u2014 a setlist can hold up to "+SETLIST_MAX+" songs");
+    touch();draw();
+    try{nw.scrollIntoView({block:"nearest"})}catch(x){}
+    return Math.min(lines.length,room);
+  }
+  nw.addEventListener("keydown",ev=>{
+    if(ev.key==="Enter"&&!ev.shiftKey&&!ev.isComposing){
+      ev.preventDefault();
+      if(addFrom(nw.value)){nw.value="";autosize()}
+    }
+  });
+  /* a pasted list arrives with its line breaks: every line is a song */
+  nw.addEventListener("input",()=>{
+    if(/\n/.test(nw.value)){
+      const n=addFrom(nw.value);
+      if(n){nw.value="";if(n>1)toast(songWord(n)+" added")}
+    }
+    autosize();
+  });
+  $("#sl-addbtn").onclick=()=>{if(addFrom(nw.value)){nw.value="";autosize()}nw.focus()};
+
+  /*  Bands play the same set again and again, so a new setlist can
+      start as a copy of one they've used: their other dates on this
+      page, and (from the server) past ones too. */
+  const sources=[];
+  function addSource(x){
+    if(!x||x.id===e.id)return;
+    const sl=cleanSongs(x.songs);
+    if(!sl.length||sources.some(s=>s.id===x.id))return;
+    sources.push({id:x.id,at:x.at,type:x.type,place:x.place||"",songs:sl});
+  }
+  function fillSources(){
+    const sel=$("#sl-from");if(!sel)return;
+    sources.sort((p,q)=>new Date(q.at)-new Date(p.at));
+    sel.innerHTML=`<option value="">Pick one</option>`+sources.map((s,i)=>{
+      const day=new Date(s.at).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+      return `<option value="${i}">${esc([(EV_LABEL[s.type]||"Date")+" \u00B7 "+day,s.place].filter(Boolean).join(" \u00B7 ")+" ("+songWord(s.songs.length)+")")}</option>`;
+    }).join("");
+    $("#sl-fromwrap").hidden=!sources.length;
+  }
+  bandEvents(b).forEach(o=>addSource({id:o.id,at:o.at,type:o.type,place:o.place,songs:evSetlist(o)}));
+  fillSources();
+  if(LIVE)DB.recentSetlists(bandId).then(r=>{
+    if(!r||r.error||!Array.isArray(r.data)||!document.body.contains(list))return;
+    r.data.forEach(x=>addSource({id:x.event_id,at:x.starts_at,type:x.kind,place:x.place,songs:x.songs}));
+    fillSources();
+  }).catch(()=>{});
+  $("#sl-from").onchange=()=>{
+    const sel=$("#sl-from"),s=sources[+sel.value];
+    if(sel.value===""||!s)return;
+    songs=s.songs.slice(0,SETLIST_MAX).map(x=>({t:x.t||"",k:x.k||"",n:x.n||""}));
+    touch();draw();
+    toast("Copied "+songWord(songs.length)+" \u2014 change anything, then Save");
+    sel.value="";
+  };
+
+  async function commit(out,btn,idle){
+    if(LIVE){
+      btn.disabled=true;btn.textContent=out.length?"Saving\u2026":"Removing\u2026";
+      const r=await DB.saveSetlist(e.id,out,base,force);
+      btn.disabled=false;btn.textContent=idle;
+      if(r.error){
+        const m=String(r.error.message||"");
+        if(/changed this setlist/i.test(m)){
+          force=true;
+          warn("Someone else in the band saved this setlist while you were editing. Press Save again to replace theirs with yours, or Back to keep theirs.");
+          const sv=$("#sl-save");if(sv)sv.textContent="Save mine instead";
+          return false;
+        }
+        toast(authMessage(r.error));return false;
+      }
+      const res=Array.isArray(r.data)?r.data[0]:r.data;
+      const upd={setlist:out.length?out:null,
+        setlistAt:out.length?((res&&res.saved_at)||new Date().toISOString()):null,
+        setlistBy:out.length?(S.me.name||null):null};
+      Object.assign(e,upd);
+      const mine=(b.events||[]).find(x=>x.id===e.id);
+      if(mine&&mine!==e)Object.assign(mine,upd);
+    }else{
+      S.setlists=S.setlists||{};
+      S.setlists[e.id]={songs:out,at:new Date().toISOString()};
+      save();
+    }
+    dirty=false;
+    openBand(bandId);
+    openEventSheet(bandId,e);
+    toast(out.length?"Setlist saved \u00B7 "+songWord(out.length):"Setlist removed");
+    return true;
+  }
+
+  $("#sl-save").onclick=()=>{
+    /* a song typed but not added yet is still a song */
+    if(nw.value.trim()){addFrom(nw.value);nw.value="";autosize()}
+    const out=cleanSongs(songs);
+    if(!out.length&&!had){toast("Add a song first");nw.focus();return}
+    commit(out,$("#sl-save"),force?"Save mine instead":"Save setlist");
+  };
+  if(had)$("#sl-del").onclick=function ask(){
+    const box=$("#sl-delbox");
+    box.innerHTML=`<div class="delconfirm"><p>Remove this setlist for everyone in the band?</p>
+      <div class="delacts"><button class="btn danger" id="sl-del-yes">Remove</button>
+        <button class="btn ghost" id="sl-del-no">Keep it</button></div></div>`;
+    $("#sl-del-no").onclick=()=>{
+      box.innerHTML=`<button class="quiet danger" id="sl-del" style="width:100%;min-height:44px">Remove this setlist</button>`;
+      $("#sl-del").onclick=ask;
+    };
+    $("#sl-del-yes").onclick=()=>commit([],$("#sl-del-yes"),"Remove");
+  };
+  $("#sl-back").onclick=()=>{
+    if(dirty&&!leaving){
+      leaving=true;
+      warn("Your changes aren't saved. Press Back again to leave without them.");
+      return;
+    }
+    openEventSheet(bandId,e);
+  };
+  draw();
+  if(!songs.length)setTimeout(()=>{try{nw.focus({preventScroll:true})}catch(x){}},60);
+}
+
+/*  STAGE VIEW: the setlist big enough to read from the floor, on a
+    phone propped on an amp. Tapping a song marks it played; nothing
+    is saved, it's for tonight. The screen is kept awake where the
+    phone allows it. */
+function openStageView(bandId,e){
+  const songs=evSetlist(e);if(!songs.length)return;
+  const b=Bnd(bandId);
+  let ov=$("#stageview");if(ov)ov.remove();
+  ov=el("div","stageview");ov.id="stageview";
+  ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-label","Setlist on stage");
+  ov.innerHTML=`<div class="sv-top"><div class="sv-what"><b>${esc(b?b.name:"Setlist")}</b>
+        <span>${esc([dayPhrase(e.at)+" "+clock(e.at),e.place].filter(Boolean).join(" \u00B7 "))}</span></div>
+      <button type="button" class="sv-close" aria-label="Close stage view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <ol class="sv-list">${songs.map((s,i)=>`<li><button type="button" class="sv-song" aria-pressed="false">
+        <span class="sv-n">${i+1}</span>
+        <span class="sv-t">${esc(s.t)}${s.n?`<small>${esc(s.n)}</small>`:""}</span>
+        ${s.k?`<span class="sv-k">${esc(s.k)}</span>`:""}</button></li>`).join("")}</ol>
+    <p class="sv-hint">${songWord(songs.length)} \u00B7 tap a song to mark it played</p>`;
+  document.body.appendChild(ov);
+  ov.querySelectorAll(".sv-song").forEach(bt=>bt.onclick=()=>{
+    const on=bt.getAttribute("aria-pressed")!=="true";
+    bt.setAttribute("aria-pressed",String(on));bt.classList.toggle("played",on);
+  });
+  let lock=null;
+  try{if(navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request("screen").then(l=>{lock=l}).catch(()=>{})}catch(x){}
+  const back=document.activeElement;
+  function close(){
+    document.removeEventListener("keydown",key,true);
+    try{if(lock)lock.release()}catch(x){}
+    ov.remove();
+    try{if(back&&back.focus)back.focus({preventScroll:true})}catch(x){}
+  }
+  function key(ev){if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();close()}}
+  document.addEventListener("keydown",key,true);
+  ov.querySelector(".sv-close").onclick=close;
+  try{ov.querySelector(".sv-close").focus({preventScroll:true})}catch(x){}
+}
+
 /*  Tapping a date on the band page, as a member: what it is, the way
     there, and Edit or Delete. (This replaced a sheet that only
     switched public/private - and in the live app saved that choice to
@@ -14660,6 +15038,7 @@ function openEventSheet(bandId,e){
     <div class="evsheetvis">${pub?GLOBE+" Public \u2014 anyone can see the venue, date and time":LOCK+(e.type==="gig"?" Private function \u2014 only the band sees it":" Members only \u2014 only the band sees it")}</div>
     ${parts.note?`<div class="evsheetnote">${esc(parts.note)}</div>`:""}
     ${job?`<div class="yourjob"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg><div><b>YOUR JOB</b><span>${esc(job)}</span></div></div>`:""}
+    ${setlistBox(e,pub)}
     ${dir?`<a class="btn ghost" id="ev-dir" href="${esc(dir)}" target="_blank" rel="noopener noreferrer" style="width:100%;margin-top:14px">${ICON_PIN} Directions</a>`:""}
     ${dir&&!pin?`<p class="dimtext" style="font-size:12px;margin:6px 2px 0">No exact spot picked, so maps will search for \u201C${esc(e.place)}\u201D. Edit it and press Find to pin the right one.</p>`:""}
     <button class="btn" id="ev-edit" style="width:100%;margin-top:10px">Edit</button>
@@ -14667,6 +15046,23 @@ function openEventSheet(bandId,e){
   $("#sheet").classList.add("on");
   $("#ev-edit").onclick=()=>openAddEvent(bandId,e);
   $("#ne-del").onclick=()=>confirmDeleteEvent(bandId,e,$("#ev-delbox"));
+  $("#ev-setlist").onclick=()=>openSetlistEditor(bandId,e);
+  const st=$("#ev-stage");if(st)st.onclick=()=>openStageView(bandId,e);
+}
+/*  The setlist on a date's sheet: every song, in order, with its key.
+    Only ever drawn for the band - this sheet is members-only. */
+function setlistBox(e,pub){
+  const sl=evSetlist(e);
+  const who=[e.setlistBy?"Saved by "+e.setlistBy:"",e.setlistAt?relTime(e.setlistAt)+(relTime(e.setlistAt)==="just now"?"":" ago"):""].filter(Boolean).join(" \u00B7 ");
+  return `<div class="setbox">
+    <div class="sethead"><b>${ICON_LIST}Setlist</b><span>${LOCK}Band only</span></div>
+    ${sl.length
+      ? `<ol class="setpeek">${sl.map(s=>`<li><span class="sp-t">${esc(s.t)}${s.n?`<small>${esc(s.n)}</small>`:""}</span>${s.k?`<span class="sp-k">${esc(s.k)}</span>`:""}</li>`).join("")}</ol>
+         ${who?`<p class="setby">${esc(who)}</p>`:""}`
+      : `<p class="setnone">No setlist yet. Only the band will see it${pub?", even though the gig is public":""}.</p>`}
+    <div class="setacts"><button type="button" class="btn ghost" id="ev-setlist">${sl.length?"Edit setlist":"Add a setlist"}</button>
+      ${sl.length?`<button type="button" class="btn ghost" id="ev-stage">Stage view</button>`:""}</div>
+  </div>`;
 }
 
 /* ================= NOTIFICATIONS ================= */
@@ -15125,6 +15521,20 @@ const DB = {
     return JammyAPI.bands.editEvent(id,ev);
   },
   mySchedule(days){ return JammyAPI.bands.schedule_mine(days); },
+  /*  Setlists (50_setlists.sql). A database without it answers
+      "function not found"; that is turned into words a band can act
+      on rather than shown as it is. */
+  async saveSetlist(eventId,songs,base,force){
+    if(!JammyAPI.bands.saveSetlist)return {data:null,error:{message:"Setlists need the latest Jammy - reload the page"}};
+    const r=await JammyAPI.bands.saveSetlist(eventId,songs,base,force);
+    if(r&&r.error&&/PGRST202|42883/.test(String(r.error.code||"")))
+      r.error={message:"Setlists aren't switched on yet. Try again in a little while."};
+    return r;
+  },
+  recentSetlists(bandId){
+    if(!JammyAPI.bands.recentSetlists)return Promise.resolve({data:[],error:null});
+    return JammyAPI.bands.recentSetlists(bandId);
+  },
 
   /* ---- the feed ---- */
   feedPage(before,n,beforeId){ return JammyAPI.feed.posts(before,n,beforeId); },

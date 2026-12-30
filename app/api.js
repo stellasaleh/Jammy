@@ -823,6 +823,24 @@
 
     cancelEvent: (eventId) => call(() => sb.rpc("cancel_band_event", { e: eventId })),
 
+    /*  A date's setlist (50_setlists.sql). Only the band can read or
+        change one, even on a public gig. The whole list is sent as it
+        should now be; an empty list removes it. base is the saved-at
+        time the app loaded (null if there was none), so a second
+        person's save is never wiped without them being told; force
+        saves anyway once they have been. */
+    saveSetlist: (eventId, songs, base, force) =>
+      call(() => sb.rpc("save_event_setlist", {
+        e: eventId,
+        p_songs: songs || [],
+        p_base: base || null,
+        p_force: !!force,
+      })),
+
+    /* the band's recent setlists, past dates too, to start a new one from */
+    recentSetlists: (bandId) =>
+      call(() => sb.rpc("band_recent_setlists", { b: bandId, limit_n: 12 })),
+
     /* everything coming up across all your bands — what reminders read */
     schedule_mine: (days) => call(() => sb.rpc("my_schedule", { days: days || 30 })),
 

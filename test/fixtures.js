@@ -90,6 +90,7 @@ window.JammyAPI = {
            leave: () => { window.__calls.push("bands.leave"); return okr(true); },
            addEvent: (b,e) => { window.__calls.push("bands.addEvent:"+e.kind); return okr("ev1"); },
            cancelEvent: () => okr(true), schedule_mine: () => okr([]),
+           saveSetlist: () => okr([{ song_count: 0, saved_at: null }]), recentSetlists: () => okr([]),
            gigsNearMe: () => okr([]), media: () => okr([]),
            /*  band_media took inserts since the first schema and
                nothing ever sent one; the upload form discarded the

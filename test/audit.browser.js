@@ -171,6 +171,7 @@ window.__api = {
            addEvent: (b,e) => { log("addEvent:"+e.kind); return maybe("addEvent","e1"); },
            editEvent: (id,e) => { log("editEvent:"+e.kind); return maybe("editEvent",id); },
            cancelEvent: () => ok(true), schedule_mine: () => ok([]),
+           saveSetlist: () => ok([{ song_count: 0, saved_at: null }]), recentSetlists: () => ok([]),
            gigsNearMe: () => { log("gigsNearMe"); return maybe("gigs", POP ? gigs : []); },
            page: () => ok([]), askToJoin: () => ok("sent"),
            requests: () => ok([]), requestCount: () => ok(0),
