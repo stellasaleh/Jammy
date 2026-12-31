@@ -897,6 +897,64 @@ button.bavbig,button.avbig{cursor:pointer}
     will see it — deciding whether something belongs in the feed
     means looking at what will BE in the feed, not at a row of
     database fields. */
+/*  REPORTS, THE SUPPORT INBOX AND THE SAFETY QUEUE (51_moderation.sql) */
+.spcard{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;
+  padding:13px 14px;margin-bottom:10px;background:var(--surface);color:var(--text)}
+.spcard.unread{border-color:var(--mag)}
+.spcard.unread .adtop b{font-weight:800}
+.spbody{font-size:13.5px;line-height:1.55;color:var(--text);margin:4px 0 0;white-space:pre-line}
+.btn.sm{min-height:36px;padding:8px 14px;font-size:13px}
+.rp-urgent{border:1.5px solid var(--mag);background:rgba(229,40,92,.07);border-radius:14px;padding:12px 14px;
+  font-size:13px;line-height:1.55;margin:4px 0 12px;color:var(--text)}
+.rp-urgent b{display:block;margin-bottom:3px}
+.rp-urgent a{color:var(--mag-ink);font-weight:700}
+.rp-done{width:52px;height:52px;border-radius:50%;margin:8px auto 4px;display:grid;place-items:center;
+  background:rgba(229,40,92,.12);color:var(--mag)}
+.rp-done svg{width:26px;height:26px}
+.cmrep svg{width:14px;height:14px;fill:none;stroke:var(--dim);stroke-width:1.8}
+.mact.theirs{align-self:flex-start;justify-content:flex-start}
+.modchip{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:3px 7px;
+  border-radius:999px;flex:none;background:var(--surface2);color:var(--dim)}
+.modchip.urgent{background:var(--mag);color:#fff}
+.modchip.high{background:rgba(229,40,92,.14);color:var(--mag-ink)}
+.mqrow .adtop b{white-space:normal}
+.mq-h{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:16px 0 6px}
+.modev{border:1px dashed var(--line2,var(--line));border-radius:12px;padding:11px 12px;background:var(--bg);
+  overflow-wrap:anywhere}
+.modtxt{font-size:14px;line-height:1.5;margin:4px 0;white-space:pre-line}
+.modthread{display:flex;flex-direction:column;gap:6px}
+.modmsg{font-size:13.5px;line-height:1.45;padding:6px 8px;border-radius:10px}
+.modmsg.hl{background:rgba(229,40,92,.1);border:1px solid var(--mag)}
+.modmedia{margin-top:8px}
+.modmedia img,.modmedia video{max-width:100%;max-height:320px;border-radius:10px;display:block}
+.modmedia audio{width:100%}
+.modcover{width:100%;min-height:90px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);
+  color:var(--dim);font-weight:600;font-size:13px}
+.mq-rep{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.mq-rep b{margin-right:6px}
+.mq-rep p{margin:4px 0 0;line-height:1.5}
+.mq-person{display:flex;gap:11px;align-items:flex-start;font-size:14px}
+.mq-hist{font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}
+.mq-hist.rev{opacity:.6}
+.mq-hist.rev b{text-decoration:line-through}
+.mq-acts{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+.mq-acts .btn{flex:1 1 46%}
+.crow .nb{background:var(--mag);color:#fff;font-size:11px;font-weight:700;min-width:20px;height:20px;
+  padding:0 6px;border-radius:999px;display:grid;place-items:center;flex:none}
+.crow .nb[hidden]{display:none}
+#restricted{position:absolute;inset:0;z-index:39;background:var(--bg);overflow-y:auto;display:flex;
+  padding:max(24px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) 32px max(20px,env(safe-area-inset-left,0px))}
+#restricted .rs-in{max-width:440px;margin:auto;text-align:center;width:100%}
+#restricted .rs-ic{width:60px;height:60px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;
+  background:var(--surface2);color:var(--dim)}
+#restricted .rs-ic svg{width:26px;height:26px}
+#restricted h1{font-size:24px;letter-spacing:-.02em;margin:0 0 6px}
+#restricted .rs-until{font-weight:700;margin:0 0 12px}
+#restricted .rs-msg{font-size:14.5px;line-height:1.55;margin:0 0 10px;text-align:left}
+#restricted .rs-fine{font-size:12.5px;color:var(--dim);line-height:1.55;margin:10px 0 16px;text-align:left}
+#restricted .rs-state{font-size:13.5px;font-weight:600;margin:0 0 12px}
+#restricted .rs-link{display:block;margin:18px auto 0;font-size:13px;color:var(--dim);text-decoration:underline;background:none;border:0}
+body.is-restricted nav,body.is-restricted #mini,body.is-restricted header.top{display:none!important}
 .adcard{border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:12px;
   background:var(--surface)}
 .adtop{display:flex;align-items:center;gap:9px;margin-bottom:3px}
@@ -2256,6 +2314,7 @@ a.evrow{text-decoration:none;color:inherit}
     <div class="t"><b id="mp-title">—</b><span id="mp-by"></span></div>
     <div class="eq"><i></i><i></i><i></i><i></i></div>
     <button class="pbtn" id="mp-btn" aria-label="Pause"></button>
+    <button class="mpx" id="mp-more" aria-label="More about this track" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
     <button class="mpx" id="mp-x" aria-label="Close the player"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div class="mpseek" id="mp-seekrow" hidden>
       <span id="mp-cur">0:00</span>
@@ -2296,8 +2355,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-30d"></script>
-<script src="api.js?v=2026-12-30d"></script>
+<script src="config.js?v=2026-12-31a"></script>
+<script src="api.js?v=2026-12-31a"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3351,7 +3410,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-30d";
+const BUILD="2026-12-31a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -3973,6 +4032,10 @@ function playReal(track,artist,uid){
   if(!url){toast("That recording isn't available");return}
 
   nowPlaying=uid;realTrackId=track.id;
+  /*  A real track by somebody else can be reported from the player,
+      the one place every track is played from. */
+  NP_TRACK=(artist&&artist.id&&artist.id!=="me"&&(!S.me||artist.id!==S.me.id))?{id:track.id,owner:artist.id,title:track.title}:null;
+  $("#mp-more").hidden=!(LIVE&&NP_TRACK);
   $("#mini").classList.add("on");
   $("#mp-cov").innerHTML=trackArt(track,uid,{size:170,k:"m",initials:initials(artist.name)});
   $("#mp-title").textContent=track.title;
@@ -4189,7 +4252,15 @@ function mpToggle(){
   if(uid)document.querySelectorAll(`[data-play="${cssEsc(uid)}"]`).forEach(b=>b.innerHTML=on?ICON_PAUSE:ICON_PLAY);
 }
 $("#mp-btn").onclick=()=>mpToggle();
+var NP_TRACK=null;
 $("#mp-x").onclick=()=>stopAudio();
+$("#mp-more").onclick=()=>{
+  const t=NP_TRACK;if(!t)return;
+  menuSheet(t.title||"This track",null,[
+    {label:"View profile",icon:ICON_PERSON,go:()=>{$("#sheet").classList.remove("on");setTimeout(()=>openProfile(t.owner),120)}},
+    {label:"Report this track",note:"Sent to us and read by a person",icon:ICON_FLAG,danger:true,go:()=>openReport(t.owner,{kind:"track",id:t.id})}
+  ]);
+};
 
 /*  DRAG TO REWIND.
 
@@ -4626,6 +4697,7 @@ async function checkStaff(){
   IS_STAFF=true;
   renderYou();
   loadAdWaiting();
+  loadModCounts();
 }
 
 /*  A yes/no on top of menuSheet(), which is how every other
@@ -5745,6 +5817,7 @@ function cvRoot(){
        <button class="cv-btn" id="cv-share">${CV_SHARE}<span>Share</span></button>
        <button class="cv-btn" id="cv-new" hidden><span>+ New card</span></button>
        <button class="cv-btn cv-sq" id="cv-del" hidden aria-label="Delete this card">${CV_TRASH}</button>
+       <button class="cv-btn cv-sq" id="cv-rep" hidden aria-label="Report this card">${ICN_FLAG}</button>
      </div>`);
   o.id="cardview";
   o.tabIndex=-1;
@@ -5785,6 +5858,9 @@ function cvRoot(){
   o.querySelector("#cv-share").onclick=()=>{ const c=cvCard(); if(c){ cvPause(true); openCardShare(c,{after:()=>cvPause(false)}) } };
   o.querySelector("#cv-new").onclick=()=>{ cvClose(); openCardMaker() };
   o.querySelector("#cv-del").onclick=()=>{ const c=cvCard(); if(c&&c.own){ cvPause(true); confirmDeleteCard(c) } };
+  /*  Someone else's card can be reported. The viewer closes first:
+      it sits above the sheet the report form opens in. */
+  o.querySelector("#cv-rep").onclick=()=>{ const c=cvCard(); if(c&&!c.own){ cvClose(); setTimeout(()=>openReport(c.author,{kind:"card",id:c.id}),60) } };
   /*  Leaving the app pauses the story; coming back carries on, the
       way it does everywhere else stories exist. */
   document.addEventListener("visibilitychange",()=>{
@@ -5902,6 +5978,7 @@ async function cvShow(){
   o.querySelector("#cv-when").textContent=relTime(card.createdAt)+(card.visibility==="private"?" \u00B7 only you":"");
   o.querySelector("#cv-new").hidden=!(card.own&&LIVE);
   o.querySelector("#cv-del").hidden=!(card.own&&LIVE);
+  o.querySelector("#cv-rep").hidden=!(!card.own&&LIVE);
   o.setAttribute("aria-label",`${card.title}, a jam card by ${card.name}`);
   cvMuteIcon(); cvHint();
 
@@ -8113,7 +8190,7 @@ function openPostMenu(id){
     if(a==="message"){go("chats");openChat(post.who);return}
     if(a==="connect")return connect(post.who);
     if(a==="profile")return openProfile(post.who);
-    if(a==="report")return openReport(post.who);
+    if(a==="report")return openReport(post.who,{kind:"post",id});
   });
 }
 const ICN_EDIT='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
@@ -8527,8 +8604,15 @@ function openComments(postId){
           <div class="t"><b>${esc(who.name||c.author_name||"Someone")} <i>${relTime(c.created_at)}</i></b>
             <span>${esc(c.body)}</span></div>
           ${(mine||post.who==="me")?`<button class="cmdel" data-del="${esc(c.id)}" aria-label="Delete comment">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`:""}`;
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`:""}
+          ${(!mine&&LIVE&&!String(c.id).startsWith("temp"))?`<button class="cmdel cmrep" data-rep="${esc(c.id)}" data-who="${esc(c.author_id||"")}" aria-label="Report comment">${ICN_FLAG}</button>`:""}`;
         host.appendChild(row);
+      });
+      /*  Anybody else's comment can be reported, as on Instagram:
+          the comment itself, not just its author. */
+      host.querySelectorAll("[data-rep]").forEach(b=>b.onclick=()=>{
+        commentPost=null;
+        openReport(b.dataset.who||null,{kind:"comment",id:b.dataset.rep});
       });
       host.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
         const id=b.dataset.del;
@@ -11005,6 +11089,7 @@ function renderMsgs(){
     /* a tap on a link is a tap on the link, not "retry this message" */
     d.querySelectorAll("a").forEach(x=>x.addEventListener("click",ev=>ev.stopPropagation()));
     canDelete(d,m);
+    canReportMsg(d,m);
     box.appendChild(d);
   });
   box.scrollTop=box.scrollHeight;
@@ -11033,6 +11118,31 @@ function canDelete(d,m){
     if(ev&&ev.target&&ev.target.closest&&ev.target.closest("a,button,video,.cwave,.ltile,.mact"))return;
     try{if(String(getSelection())!=="")return}catch(e){}
     msgActions(d,m);
+  };
+  d.addEventListener("click",open);
+  d.addEventListener("keydown",e=>{if(e.target===d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();open()}});
+}
+/*  Somebody else's message: a tap offers Report, the way a long
+    press does on Instagram. The report carries this message and the
+    ten before it, so whoever reviews it reads it in context. */
+function canReportMsg(d,m){
+  if(m.f==="me"||!LIVE||!m.id||m.sending||m.failed)return;
+  d.classList.add("candel");
+  d.setAttribute("tabindex","0");
+  const open=ev=>{
+    if(ev&&ev.target&&ev.target.closest&&ev.target.closest("a,button,video,.cwave,.ltile,.mact"))return;
+    try{if(String(getSelection())!=="")return}catch(e){}
+    const was=d.nextElementSibling&&d.nextElementSibling.classList.contains("mact");
+    document.querySelectorAll("#ch-msgs .mact").forEach(x=>x.remove());
+    document.querySelectorAll("#ch-msgs .msg.picked").forEach(x=>x.classList.remove("picked"));
+    if(was)return;
+    d.classList.add("picked");
+    const bar=el("div","mact theirs");
+    bar.innerHTML=`<button class="mdel" type="button">Report</button>`;
+    d.after(bar);
+    bar.querySelector(".mdel").onclick=()=>{bar.remove();d.classList.remove("picked");
+      openReport(m.f||null,{kind:"message",id:m.id})};
+    bar.querySelector(".mdel").focus();
   };
   d.addEventListener("click",open);
   d.addEventListener("keydown",e=>{if(e.target===d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();open()}});
@@ -11905,8 +12015,9 @@ function renderYou(){
     ()=>{go("disc");setTimeout(openFilters,120)}],
    ["Blocked accounts",()=>((S.blocks||[]).length?(S.blocks.length+" blocked"):"Nobody blocked"),
     ()=>openBlocked()],
-   ["Your reports",()=>((S.reports||[]).length?(S.reports.length+" filed"):"None filed"),
-    ()=>openMyReports()],
+   ["Support inbox",()=>LIVE?(SAFETY_UNREAD?SAFETY_UNREAD+" new":"Your reports, and decisions about your account")
+      :((S.reports||[]).length?(S.reports.length+" filed"):"None filed"),
+    ()=>openSupport()],
    ["Account and safety",()=>"18+ verified · data and deletion",()=>openAccount()],
    /*  "Ad requests" used to sit here, under this, on EVERY account.
 
@@ -11949,9 +12060,20 @@ function renderYou(){
     set.appendChild(row);
     if(AD_WAITING){const b=row.querySelector("#addesk-badge");b.textContent=AD_WAITING;b.hidden=false}
   }
+  /*  The Safety queue, for staff only, under the same rule as the
+      ad desk: hidden as a courtesy, refused by the server anyway. */
+  if(LIVE&&IS_STAFF){
+    const row=el("button","crow");row.style.cssText="padding-left:0;padding-right:0";
+    row.innerHTML=`<div class="t"><b>Safety queue</b><span>Review reports and appeals</span></div>
+      <span class="nb" id="modq-badge" hidden>0</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+    row.onclick=()=>openSafetyQueue("open");
+    set.appendChild(row);
+    paintModBadge(row);
+  }
   SETTINGS.forEach(([title,sub,fn])=>{
     const row=el("button","crow");row.style.paddingLeft="0";row.style.paddingRight="0";
-    row.innerHTML=`<div class="t"><b>${title}</b><span>${esc(sub())}</span></div>
+    row.innerHTML=`<div class="t"><b>${title}</b><span>${esc(sub())}</span></div>${title==="Support inbox"?`<span class="nb" id="support-badge"${SAFETY_UNREAD?"":" hidden"}>${SAFETY_UNREAD}</span>`:""}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
     row.onclick=fn;
     set.appendChild(row);
@@ -13593,14 +13715,41 @@ async function openMediaViewer(mediaId,post){
     : `<img src="${esc(url)}" alt="" style="width:100%;border-radius:14px;display:block">`;
 }
 
-/* ---------- safety: report and block ---------- */
+/* ---------- safety: report and block ----------
+
+   Stella, 30 Dec: "fix the backend for the reporting tech so that I
+   as the owner can review reports and proceed. No gaps are allowed
+   ever! use standards set by apps like facebook, instagram, and
+   strava"
+
+   The reasons are the ones Instagram and Facebook ask for, in plain
+   words, plus the two a music app needs: someone under 18, and
+   someone passing off your music or photos as theirs. Three of them
+   (a child at risk, suicide or self-harm, threats) are urgent: they
+   go to the top of the queue, and the person reporting is shown the
+   emergency numbers straight away, because a report read tomorrow
+   is not help for something happening tonight. */
 const REPORT_REASONS=[
- ["harassment","Harassment or abuse","Unwanted sexual messages, slurs, threats, or repeated contact after being asked to stop."],
- ["fake","Fake or impersonation","Not who they say they are, or using someone else's music or photos."],
- ["spam","Spam or selling","Pitching services, promotions, or sending the same message to everyone."],
- ["minor","They may be under 18","Jammy is 18+. We check these first."],
+ ["harassment","Bullying or harassment","Insults, humiliation, or contact after being asked to stop."],
+ ["sexual","Unwanted sexual content","Sexual messages, requests or images nobody asked for."],
+ ["hate","Hate speech or symbols","Attacks on people for their race, religion, gender, sexuality, disability or where they're from."],
+ ["threat","Violence or threats","Threatening to hurt someone, or urging others to."],
+ ["self_harm","Suicide or self-harm","Someone may be thinking about hurting themselves."],
+ ["child_safety","A child may be at risk","Anything that sexualises or endangers a child."],
+ ["minor","They may be under 18","Jammy is 18+."],
+ ["scam","Scam or fraud","Asking for money, fake gigs, or links that steal logins."],
+ ["spam","Spam","Promotions, or the same message sent to everyone."],
+ ["fake","Fake account or pretending to be someone","Not who they say they are."],
+ ["ip","Uses my music or photos without permission","Your work posted as theirs."],
  ["other","Something else","Tell us what happened."]
 ];
+const URGENT_REASONS=["child_safety","self_harm","threat"];
+/*  Which reasons switch "Block them as well" on by itself. Not for
+    self-harm: cutting off someone who may be in crisis is not what a
+    worried friend means by reporting them. */
+const BLOCK_BY_DEFAULT=["harassment","sexual","hate","threat","scam","spam"];
+const REPORT_WHAT={user:"account",post:"post",comment:"comment",message:"message",card:"jam card",track:"track",band:"band"};
+
 function isBlocked(id){return (S.blocks||[]).some(b=>b.id===id)}
 /* Blocking has to be real. A block that only exists on this phone leaves
    the other person able to find you, message you and see your posts from
@@ -13657,72 +13806,741 @@ async function unblockUser(id){
 }
 
 /* A report nobody receives is worse than no report button at all: it tells
-   someone their complaint is being handled when it is going nowhere. */
-async function reportUser(id,reason,note,opts){
-  if(!LIVE)return true;
-  const r=await DB.report(Object.assign({userId:id,reason,note},opts||{}));
-  if(r.error){toast("Couldn't send that report — "+authMessage(r.error));return false}
-  return true;
+   someone their complaint is being handled when it is going nowhere.
+   Answers {ok, already, urgent} so the sheet can say the true thing. */
+async function reportUser(id,reason,note,target){
+  if(!LIVE)return {ok:true};
+  const t=target&&target.kind&&target.kind!=="user"?target:{kind:"user",id};
+  const r=await DB.report({kind:t.kind,id:t.id,reason,note});
+  if(r.error){toast("Couldn't send that report — "+authMessage(r.error));return {ok:false}}
+  const d=r.data||{};
+  return {ok:true,already:!!d.already,urgent:!!d.urgent};
 }
-function openReport(id){
-  /* never refuse: being unable to name somebody is no reason to stop
-     you reporting them, and the server only needs the id */
-  const p=personOr(id);
+
+/*  openReport(personId)                     — report a person
+    openReport(personId, {kind, id})          — report one thing of theirs:
+      kind is post, comment, message, card, track or band.
+    personId may be null (a band, say) and then there is nobody to block. */
+function openReport(id,target){
+  target=target&&target.kind?target:{kind:"user",id};
+  const kind=target.kind, what=REPORT_WHAT[kind]||"thing";
+  const p=id?personOr(id):null;
+  const first=p&&p.name?p.name.split(" ")[0]:"";
+  const canBlock=!!(id&&id!=="me"&&(!S.me||id!==S.me.id));
   const sb=$("#sheetbody");
+  const title=kind==="user"?`Report ${esc(first||"this account")}`:`Report this ${what}`;
   sb.innerHTML=`<div class="grabber"></div>
-    <h2 style="font-size:21px;margin-bottom:4px">Report ${esc(p.name.split(" ")[0])}</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">Pick what happened. Reports are read by a person, not a filter.</p>
+    <h2 style="font-size:21px;margin-bottom:4px">${title}</h2>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px">Why are you reporting ${kind==="user"?"them":"it"}? A person reads every report${canBlock?`, and ${esc(first||"they")} won't be told who sent it`:""}.</p>
     <div id="rp-reasons">${REPORT_REASONS.map(([k,t,d])=>`
-      <div class="vopt" data-r="${k}"><div class="ic">${FLAG}</div>
+      <div class="vopt" data-r="${k}" role="button" tabindex="0"><div class="ic">${FLAG}</div>
         <div class="tx"><b>${t}</b><span>${d}</span></div><span class="tick">${CHECK}</span></div>`).join("")}</div>
-    <div class="field" id="rp-notewrap" style="display:none"><label>What happened</label>
-      <textarea id="rp-note" placeholder="Anything that helps us understand. Screenshots can be added by email."></textarea></div>
-    <div class="toggle on" id="rp-block">
-      <div class="tx"><b>Block them as well</b><span>They disappear from your deck, feed and messages, and can't contact you again.</span></div>
-      <span class="sw"></span></div>
+    <div id="rp-urgent" class="rp-urgent" hidden></div>
+    <div class="field" id="rp-notewrap" hidden><label id="rp-notelabel">Anything else we should know?</label>
+      <textarea id="rp-note" maxlength="1000" placeholder="Optional. What happened, and when."></textarea></div>
+    ${canBlock?`<div class="toggle" id="rp-block" role="switch" aria-checked="false" tabindex="0">
+      <div class="tx"><b>Block ${esc(first||"them")} as well</b><span>They disappear from your deck, feed and messages, and can't contact you again.</span></div>
+      <span class="sw"></span></div>`:""}
     <button class="btn" id="rp-send" style="width:100%;margin-top:12px" disabled>Send report</button>
-    <button class="btn ghost" id="rp-blockonly" style="width:100%;margin-top:9px">Just block, don't report</button>
-    <p class="dimtext" style="font-size:11.5px;margin:12px 0 0;line-height:1.5">${LIVE
-      ? "Your report is sent to us and read by a person, normally within 24 hours, and we'll tell you the outcome. Blocking takes effect straight away, whatever we decide."
+    ${canBlock&&kind==="user"?`<button class="btn ghost" id="rp-blockonly" style="width:100%;margin-top:9px">Just block, don't report</button>`:""}
+    <p class="dimtext" id="rp-fine" style="font-size:11.5px;margin:12px 0 0;line-height:1.5">${LIVE
+      ? (kind==="message"
+          ? "We'll see this message and the ten before it in the conversation, so we can understand it in context. "
+          : "")+"A person reviews it, usually within 24 hours, and you'll find the outcome in Settings, under Support inbox."+(canBlock?" Blocking takes effect straight away, whatever we decide.":"")
       : "You're looking at the demo, so this report stays on this device and reaches nobody. Sign in and it goes to a person who reads it."}</p>`;
   $("#sheet").classList.add("on");
   let reason=null;
-  sb.querySelectorAll("[data-r]").forEach(o=>o.onclick=()=>{
+  const pick=o=>{
     reason=o.dataset.r;
-    sb.querySelectorAll("[data-r]").forEach(x=>x.classList.toggle("on",x.dataset.r===reason));
-    $("#rp-notewrap").style.display=reason==="other"?"":"none";
+    sb.querySelectorAll("[data-r]").forEach(x=>{x.classList.toggle("on",x.dataset.r===reason);x.setAttribute("aria-pressed",x.dataset.r===reason)});
+    $("#rp-notewrap").hidden=false;
+    const need=reason==="other"||reason==="ip";
+    $("#rp-notelabel").textContent=need
+      ?(reason==="ip"?"Which of your work is it, and where did you first publish it?":"What happened?")
+      :"Anything else we should know?";
+    $("#rp-note").placeholder=need?"Required, so we can act on it.":"Optional. What happened, and when.";
+    const u=$("#rp-urgent");
+    u.hidden=!URGENT_REASONS.includes(reason);
+    u.innerHTML=urgentHelpHTML(reason,true);
+    const bl=$("#rp-block");
+    if(bl){const on=BLOCK_BY_DEFAULT.includes(reason);bl.classList.toggle("on",on);bl.setAttribute("aria-checked",on)}
     $("#rp-send").disabled=false;
+    setTimeout(()=>{const b=$("#rp-send");if(b)b.scrollIntoView({block:"nearest",behavior:"smooth"})},40);
+  };
+  sb.querySelectorAll("[data-r]").forEach(o=>{
+    o.onclick=()=>pick(o);
+    o.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick(o)}};
   });
-  $("#rp-block").onclick=()=>$("#rp-block").classList.toggle("on");
+  const bl=$("#rp-block");
+  if(bl){
+    const flip=()=>{bl.classList.toggle("on");bl.setAttribute("aria-checked",bl.classList.contains("on"))};
+    bl.onclick=flip;bl.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();flip()}};
+  }
   $("#rp-send").onclick=async()=>{
     const btn=$("#rp-send"),note=($("#rp-note")&&$("#rp-note").value||"").trim();
-    const alsoBlock=$("#rp-block").classList.contains("on");
+    if((reason==="other"||reason==="ip")&&!note){$("#rp-note").focus();return toast("Tell us a little about it first")}
+    const alsoBlock=!!(bl&&bl.classList.contains("on"));
     btn.disabled=true;btn.textContent="Sending…";
     /* The report goes first. If it cannot be filed we say so instead of
        claiming it was — "Report filed" when nothing left the device is the
        kind of lie that gets someone hurt. */
-    const sent=await reportUser(id,reason,note);
+    const res=await reportUser(id,reason,note,target);
     btn.disabled=false;btn.textContent="Send report";
-    if(!sent)return;
-    S.reports=(S.reports||[]).concat([{id,reason,note,at:new Date().toISOString()}]);
+    if(!res.ok)return;
+    if(!LIVE)S.reports=(S.reports||[]).concat([{id,kind,reason,note,at:new Date().toISOString()}]);
     save();
     let blocked=true;
     if(alsoBlock)blocked=await blockUser(id,reason,note);
-    $("#sheet").classList.remove("on");
     refreshDiscover();renderFeed();renderChats();renderYou();
-    toast("Report filed"+(alsoBlock&&blocked?" and "+p.name.split(" ")[0]+" blocked":""));
+    if(LIVE)loadSafetyBadge();
+    reportSent({reason,kind,what,first,already:res.already,blocked:alsoBlock&&blocked});
   };
-  $("#rp-blockonly").onclick=async()=>{
-    const btn=$("#rp-blockonly");btn.disabled=true;
+  const bo=$("#rp-blockonly");
+  if(bo)bo.onclick=async()=>{
+    bo.disabled=true;
     const ok=await blockUser(id,null,"");
-    btn.disabled=false;
+    bo.disabled=false;
     if(!ok)return;
     $("#sheet").classList.remove("on");
     refreshDiscover();renderFeed();renderChats();renderYou();
-    toast(p.name.split(" ")[0]+" blocked");
+    toast(first+" blocked");
   };
 }
+
+/*  The numbers to call, by reason. Phone links are a convenience:
+    the numbers are written out in full as well, because a link can do
+    nothing inside some browsers and a person in a hurry must not be
+    left tapping a dead button. */
+function urgentHelpHTML(reason,before){
+  const tel=(n,l)=>`<a href="tel:${n}">${l||n}</a>`;
+  if(reason==="self_harm")return `<b>If they're in danger right now, call ${tel("911")}.</b>
+    You can also call or text ${tel("988")} (the Suicide and Crisis Lifeline) to talk about how to help them, any time.
+    ${before?"We may send them support resources; we won't say who reported.":"We may send them support resources. We won't say who reported."}`;
+  if(reason==="threat")return `<b>If you or anyone else is in danger right now, call ${tel("911")}.</b>
+    A report to us isn't a report to the police.`;
+  if(reason==="child_safety")return `<b>If a child is in danger right now, call ${tel("911")}.</b>
+    You can also report to the National Center for Missing &amp; Exploited Children at report.cybertip.org or ${tel("18008435678","1-800-843-5678")}.
+    Please don't save, screenshot or forward the content, even to report it. We keep what we need.`;
+  return "";
+}
+
+/*  After sending. Facebook and Instagram both say three things here:
+    it arrived, what happens next, and what you can do now. */
+function reportSent(o){
+  const sb=$("#sheetbody");
+  const urgent=URGENT_REASONS.includes(o.reason);
+  sb.innerHTML=`<div class="grabber"></div>
+    <div class="rp-done">${CHECK}</div>
+    <h2 style="font-size:21px;margin:6px 0 6px;text-align:center">${o.already?"You've already reported this":"Thanks for letting us know"}</h2>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px;text-align:center;line-height:1.55">${LIVE
+      ? (o.already?"Your first report is still being reviewed. We'll tell you the outcome in your Support inbox."
+          :"A person will review it, usually within 24 hours. You'll find the outcome in your Support inbox, under Settings.")
+      : "In the demo this stays on this device."}${o.blocked?` ${esc(o.first||"They")} ${o.first?"is":"are"} blocked.`:""}</p>
+    ${urgent?`<div class="rp-urgent">${urgentHelpHTML(o.reason,false)}</div>`:""}
+    <button class="btn" id="rp-ok" style="width:100%;margin-top:6px">Done</button>
+    ${LIVE?`<button class="btn ghost" id="rp-inbox" style="width:100%;margin-top:9px">Open Support inbox</button>`:""}`;
+  $("#sheet").classList.add("on");
+  $("#rp-ok").onclick=()=>$("#sheet").classList.remove("on");
+  const ib=$("#rp-inbox");if(ib)ib.onclick=()=>openSupport();
+}
+
 const FLAG='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 21V4.5h14l-3 4.5 3 4.5H5"/></svg>';
+
+/* ============================================================
+   SUPPORT INBOX — Facebook's name for it, and what it holds there:
+   every report you sent and what became of it, and anything Jammy
+   has decided about your own account or posts, each with its
+   "ask us to look again" button while that is still possible.
+   ============================================================ */
+var SAFETY_UNREAD=0;  // var: the settings list can be drawn before this line runs
+async function loadSafetyBadge(){
+  if(!LIVE||!JammyAPI.safety||!JammyAPI.safety.status)return;
+  const r=await JammyAPI.safety.status();
+  if(r.error||!r.data)return;
+  applyAccountStatus(r.data);
+}
+function paintSafetyBadge(){
+  const b=$("#support-badge");
+  if(b){b.textContent=SAFETY_UNREAD;b.hidden=!SAFETY_UNREAD}
+}
+
+async function openSupport(tab){
+  tab=tab||"notices";
+  const sb=$("#sheetbody");
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 style="font-size:21px;margin-bottom:4px">Support inbox</h2>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 12px">${LIVE
+      ?"Reports you've sent, and anything we've decided about your account. Only you can see this."
+      :"You're in the demo, so reports stay on this device and reach nobody."}</p>
+    <div class="vswitch" id="sp-tabs" style="margin:0 0 12px;display:inline-flex">
+      <button data-t="notices"${tab==="notices"?' class="on"':""}>Updates</button>
+      <button data-t="reports"${tab==="reports"?' class="on"':""}>Your reports</button>
+    </div>
+    <div id="sp-list"><p class="dimtext">Loading…</p></div>`;
+  $("#sheet").classList.add("on");
+  sb.querySelectorAll("#sp-tabs button").forEach(b=>b.onclick=()=>openSupport(b.dataset.t));
+  const host=$("#sp-list");
+
+  /*  An older api.js still in the browser's cache, before the
+      page reloads: say so rather than throwing. */
+  if(LIVE&&!(JammyAPI.safety&&JammyAPI.safety.notices)){
+    host.innerHTML=`<p class="dimtext">Reload Jammy to see your Support inbox.</p>`;return;
+  }
+  if(!LIVE){
+    const list=S.reports||[];
+    host.innerHTML=list.length?list.map(r=>{const p=A(r.id);
+      return `<div class="inforow" style="padding-left:0;padding-right:0"><span>${esc(p?p.name:"Report")}</span><span>${esc(r.reason||"unspecified")} · ${esc(dayPhrase(r.at).toLowerCase())}</span></div>`}).join("")
+      :`<div class="empty"><p style="font-size:13.5px">Nothing here yet.</p></div>`;
+    return;
+  }
+
+  if(tab==="reports"){
+    const r=await JammyAPI.safety.myReports();
+    if(!$("#sp-list"))return;
+    if(r.error){host.innerHTML=`<p class="dimtext">${esc(authMessage(r.error))}</p>`;return}
+    const rows=r.data||[];
+    if(!rows.length){host.innerHTML=`<div class="empty"><h3>No reports</h3><p style="font-size:13.5px">If something on Jammy isn't right, use Report in the ••• menu on it.</p></div>`;return}
+    host.innerHTML="";
+    rows.forEach(x=>{
+      const c=el("div","spcard");
+      const st=x.status==="open"?"In review":x.status==="actioned"?"Action taken":"No action taken";
+      c.innerHTML=`<div class="adtop"><b>${esc(cap(REPORT_WHAT[x.target_kind]||"report"))}: ${esc(x.label||"")}</b>
+          <span class="adstatus ${x.status==="actioned"?"live":""}">${st}</span></div>
+        <div class="addim">${esc(cap(x.reason_label||""))} · sent ${esc(dayPhrase(x.created_at).toLowerCase())}${x.decided_at?" · decided "+esc(dayPhrase(x.decided_at).toLowerCase()):""}</div>`;
+      if(x.can_appeal){
+        const b=el("button","btn ghost sm","Ask us to look again");
+        b.style.marginTop="10px";
+        b.onclick=()=>openAppeal(x.dismiss_action,"reporter",()=>openSupport("reports"));
+        c.appendChild(b);
+      }
+      host.appendChild(c);
+    });
+    return;
+  }
+
+  const r=await JammyAPI.safety.notices();
+  if(!$("#sp-list"))return;
+  if(r.error){host.innerHTML=`<p class="dimtext">${esc(authMessage(r.error))}</p>`;return}
+  const rows=r.data||[];
+  if(!rows.length){host.innerHTML=`<div class="empty"><h3>Nothing yet</h3><p style="font-size:13.5px">When you report something, or we make a decision about your account, it shows up here.</p></div>`;}
+  else{
+    host.innerHTML="";
+    rows.forEach(n=>{
+      const c=el("div","spcard"+(n.read_at?"":" unread"));
+      c.innerHTML=`<div class="adtop"><b>${esc(n.title)}</b><span class="addim" style="flex:none">${esc(relTime(n.created_at))}</span></div>
+        <p class="spbody">${esc(n.body)}</p>
+        ${n.appeal_status?`<div class="addim" style="margin-top:6px">${n.appeal_status==="open"?"You asked us to look again. We're on it."
+          :n.appeal_status==="overturned"?"Reviewed again: the decision was reversed.":"Reviewed again: the decision stands."}</div>`:""}`;
+      if(n.can_appeal){
+        const b=el("button","btn ghost sm",n.kind==="report_outcome"?"Ask us to look again":"Disagree with this decision");
+        b.style.marginTop="10px";
+        b.onclick=()=>openAppeal(n.action_id,n.kind==="report_outcome"?"reporter":"owner",()=>openSupport("notices"));
+        c.appendChild(b);
+      }
+      host.appendChild(c);
+    });
+  }
+  /*  Read once opened: the badge on Settings goes, the bold stays
+      for this visit so you can see which ones were new. */
+  if(rows.some(n=>!n.read_at)){
+    JammyAPI.safety.markNoticesRead().then(()=>{SAFETY_UNREAD=0;paintSafetyBadge()});
+  }
+}
+function cap(s){s=String(s||"");return s.charAt(0).toUpperCase()+s.slice(1)}
+
+function openAppeal(actionId,side,after){
+  const sb=$("#sheetbody");
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 style="font-size:21px;margin-bottom:4px">${side==="reporter"?"Ask us to look again":"Ask for another review"}</h2>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px;line-height:1.55">${side==="reporter"
+      ?"A person will review your report again, usually within 48 hours, and tell you what they decide."
+      :"A person will look at the decision again, usually within 48 hours. If we got it wrong, we'll reverse it and it won't count against you."}</p>
+    <div class="field"><label>${side==="reporter"?"What did we miss?":"Why do you think we got it wrong?"}</label>
+      <textarea id="ap-why" maxlength="1000" placeholder="Optional, but it helps."></textarea></div>
+    <button class="btn" id="ap-send" style="width:100%">Send</button>
+    <button class="btn ghost" id="ap-cancel" style="width:100%;margin-top:9px">Back</button>`;
+  $("#sheet").classList.add("on");
+  $("#ap-cancel").onclick=()=>after?after():$("#sheet").classList.remove("on");
+  $("#ap-send").onclick=async()=>{
+    const b=$("#ap-send");b.disabled=true;b.textContent="Sending…";
+    const r=await JammyAPI.safety.appeal(actionId,$("#ap-why").value.trim());
+    b.disabled=false;b.textContent="Send";
+    if(r.error)return toast(authMessage(r.error));
+    toast("Sent. We'll take another look");
+    loadSafetyBadge();
+    if(after)after();else $("#sheet").classList.remove("on");
+  };
+}
+
+/* ============================================================
+   A RESTRICTED ACCOUNT
+
+   Instagram's pattern: you open the app and the first thing you see
+   is what happened, until when, why, and the button to disagree.
+   Not a broken app that quietly refuses to post. The database is
+   what actually stops a suspended account from posting (see
+   mod_guard_restricted in 51_moderation.sql); this screen is the
+   explanation.
+   ============================================================ */
+var ACCOUNT_STATE=null;
+function applyAccountStatus(st){
+  ACCOUNT_STATE=st;
+  SAFETY_UNREAD=st.unread||0;
+  paintSafetyBadge();
+  if(st.state==="suspended"||st.state==="banned")showRestricted(st);
+  else hideRestricted();
+}
+function hideRestricted(){
+  const o=$("#restricted");if(o)o.remove();
+  document.body.classList.remove("is-restricted");
+}
+function showRestricted(st){
+  let o=$("#restricted");
+  /*  Inside <main>, just under the sheet, so the Support inbox and
+      the appeal form open ON TOP of this screen rather than behind
+      it. The tab bar is hidden while it shows. */
+  if(!o){o=el("div","");o.id="restricted";o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");
+    const m=document.querySelector("main");(m||document.body).appendChild(o)}
+  document.body.classList.add("is-restricted");
+  const banned=st.state==="banned";
+  const until=st.until?new Date(st.until):null;
+  const when=until?until.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})+" at "+until.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):"";
+  o.setAttribute("aria-label",banned?"Your account is disabled":"Your account is suspended");
+  o.innerHTML=`<div class="rs-in">
+    <div class="rs-ic">${LOCK}</div>
+    <h1>${banned?"Your account is disabled":"Your account is suspended"}</h1>
+    ${until?`<p class="rs-until">Until ${esc(when)}</p>`:""}
+    <p class="rs-msg">${esc(st.message||(banned?"Your account has been disabled for going against Jammy's community guidelines.":"Your account is suspended for going against Jammy's community guidelines."))}</p>
+    <p class="rs-fine">${banned
+      ?"Nobody can see your profile, posts or tracks while your account is disabled."
+      :"While you're suspended, nobody can see your profile, and you can't post, message or swipe. Everything comes back by itself when the time is up."}</p>
+    ${st.appeal_status==="open"?`<p class="rs-state">You've asked for another review. We'll tell you what we decide.</p>`
+      :st.appeal_status==="upheld"?`<p class="rs-state">We reviewed it again and the decision stands.</p>`
+      :st.can_appeal?`<button class="btn" id="rs-appeal" style="width:100%">Disagree with this decision</button>`:""}
+    <button class="btn ghost" id="rs-inbox" style="width:100%;margin-top:9px">Support inbox</button>
+    <button class="btn ghost" id="rs-out" style="width:100%;margin-top:9px">Sign out</button>
+    <button class="rs-link" id="rs-del">Delete my account</button>
+    <p class="rs-fine">Questions: safety@jammy.social</p>
+  </div>`;
+  const reopen=()=>{$("#sheet").classList.remove("on");loadSafetyBadge()};
+  const ap=$("#rs-appeal");
+  if(ap)ap.onclick=()=>openAppeal(st.action_id,"owner",reopen);
+  $("#rs-inbox").onclick=()=>openSupport();
+  $("#rs-out").onclick=()=>{hideRestricted();ACCOUNT_STATE=null;try{signOut()}catch(e){location.reload()}};
+  $("#rs-del").onclick=()=>openDeleteAccount();
+}
+
+/*  When the server refuses something because the account is
+    restricted, show why rather than a bare error. */
+function restrictedError(e){
+  const m=String((e&&e.message)||e||"");
+  if(/account is restricted/i.test(m)){loadSafetyBadge();return true}
+  return false;
+}
+
+/* ============================================================
+   THE SAFETY QUEUE — staff only
+
+   Stella: "fix the backend for the reporting tech so that I as the
+   owner can review reports and proceed."
+
+   Built the way Meta's and Instagram's reviewers work, scaled to one
+   person:
+   * one CASE per reported thing, however many reports it gets, so
+     ten people reporting one post is one decision;
+   * worst first: a child at risk, self-harm and threats on top, then
+     anything three or more people reported, then oldest first;
+   * the decision screen shows a COPY of what was reported, taken at
+     the moment of the report, so deleting it does not hide it;
+   * the person's history beside it, because a first mistake and a
+     fifth are not the same decision (Instagram's strike system);
+   * every outcome tells the reporters and the person automatically,
+     and the person can appeal for 30 days.
+
+   As with the ad desk, the row is hidden from members as a
+   courtesy; every function behind it checks is_staff() itself.
+   ============================================================ */
+var MOD_COUNTS=null;
+async function loadModCounts(){
+  if(!LIVE||!IS_STAFF||!JammyAPI.mod)return;
+  const r=await JammyAPI.mod.counts();
+  if(r.error||!r.data)return;
+  const first=MOD_COUNTS===null;
+  MOD_COUNTS=r.data;
+  paintModBadge();
+  /*  Nothing emails her, so on opening the app an urgent case says
+      so out loud, once. */
+  if(first&&MOD_COUNTS.urgent)toast(`${MOD_COUNTS.urgent} urgent ${MOD_COUNTS.urgent===1?"report":"reports"} waiting in the Safety queue`);
+}
+function paintModBadge(root){
+  const b=root?root.querySelector("#modq-badge"):$("#modq-badge");if(!b||!MOD_COUNTS)return;
+  const n=(MOD_COUNTS.open||0)+(MOD_COUNTS.appeals||0);
+  b.textContent=MOD_COUNTS.urgent?("!"+n):n;
+  b.hidden=!n;
+  b.classList.toggle("urgent",!!MOD_COUNTS.urgent);
+}
+
+const MOD_RULES=REPORT_REASONS.map(([k,t])=>[k,t]);
+const MOD_KIND={user:"Account",post:"Post",comment:"Comment",message:"Message",card:"Jam card",track:"Track",band:"Band"};
+const MOD_ACTION_WORD={dismiss:"No violation",remove:"Removed",clear_profile:"Photo and bio removed",warn:"Warning",
+  suspend:"Suspended",ban:"Banned",restore:"Reversed on appeal",lift:"Restriction lifted",reopen:"Reopened",
+  uphold:"Appeal: decision kept",resources:"Support resources sent",note:"Note",ncmec:"Reported to NCMEC"};
+function reasonTitle(k){const r=REPORT_REASONS.find(x=>x[0]===k);return r?r[1]:(k||"")}
+function ageFrom(d){if(!d)return null;const b=new Date(d),n=new Date();let a=n.getFullYear()-b.getFullYear();
+  if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate()))a--;return a}
+
+async function openSafetyQueue(tab){
+  tab=tab||"open";
+  const sb=$("#sheetbody");
+  const c=MOD_COUNTS||{};
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">Safety queue</h2>
+    <div class="vswitch" id="mq-tabs" style="margin:6px 0 12px;display:inline-flex;max-width:100%;overflow-x:auto">
+      ${[["open","To review"+(c.open?" ("+c.open+")":"")],["appeals","Appeals"+(c.appeals?" ("+c.appeals+")":"")],["done","Done"],["find","Find"]]
+        .map(([k,l])=>`<button data-t="${k}"${k===tab?' class="on"':""}>${l}</button>`).join("")}
+    </div>
+    <div id="mq-list"><p class="dimtext">Loading…</p></div>`;
+  $("#sheet").classList.add("on");
+  sb.querySelectorAll("#mq-tabs button").forEach(b=>b.onclick=()=>openSafetyQueue(b.dataset.t));
+  loadModCounts();
+  const host=$("#mq-list");
+
+  if(tab==="find")return modFind(host);
+  if(tab==="appeals")return modAppealsList(host);
+
+  const r=await JammyAPI.mod.queue(tab==="done"?"done":"open");
+  if(!$("#mq-list"))return;
+  if(r.error){host.innerHTML=`<p class="dimtext">${esc(authMessage(r.error))}</p>`;return}
+  const rows=r.data||[];
+  if(!rows.length){
+    host.innerHTML=`<div class="empty"><h3>${tab==="open"?"Nothing to review":"Nothing decided yet"}</h3>
+      <p style="font-size:13.5px">${tab==="open"?"When somebody reports something, it lands here, worst first.":"Decided cases are kept here."}</p></div>`;
+    return;
+  }
+  host.innerHTML="";
+  rows.forEach(x=>{
+    const b=el("button","spcard mqrow");
+    const pr=x.priority===1?`<span class="modchip urgent">Urgent</span>`:x.priority===2?`<span class="modchip high">High</span>`:"";
+    b.innerHTML=`<div class="adtop">${pr}<b>${esc(MOD_KIND[x.target_kind]||x.target_kind)}: ${esc(x.label||"")}</b></div>
+      <div class="addim">${esc((x.reasons||[]).map(reasonTitle).join(", ")||(x.opened_by_staff?"Opened by staff":""))}</div>
+      <div class="addim">${x.reports} ${x.reports===1?"report":"reports"}${x.reporters>1?" from "+x.reporters+" people":""}
+        · ${esc(relTime(x.created_at))}${x.reopened?" · reopened":""}
+        ${x.owner_handle?` · @${esc(x.owner_handle)}`:""}${x.owner_strikes?` · <b>${x.owner_strikes} past ${x.owner_strikes===1?"strike":"strikes"}</b>`:""}</div>
+      ${tab==="done"?`<div class="addim">Outcome: ${esc((x.outcome||x.status||"").split("+").map(a=>MOD_ACTION_WORD[a]||a).join(" + "))} · ${esc(relTime(x.resolved_at))}</div>`:""}`;
+    b.onclick=()=>openModCase(x.id,tab);
+    host.appendChild(b);
+  });
+}
+
+/*  What to do, written where the decision is made rather than in a
+    document nobody opens at 1am. */
+function modGuidance(reasons,ev){
+  const has=k=>(reasons||[]).includes(k);
+  const out=[];
+  if(has("child_safety"))out.push(`<b>A child may be at risk.</b> Don't download, screenshot or forward anything. If a child is in danger now, call 911.
+    Sexual content involving a minor must be reported to NCMEC: report.cybertip.org or 1-800-843-5678. Then remove it, ban the account,
+    and record the CyberTipline report number with “Record NCMEC report” below. The evidence is preserved automatically and is never auto-deleted.`);
+  if(has("self_harm"))out.push(`<b>Possible self-harm.</b> If there's a specific, immediate danger, call 911 for them. Use “Send support resources”:
+    it sends them 988 and the Crisis Text Line, kindly, without saying who reported. Only remove content that shows or encourages self-harm.`);
+  if(has("threat"))out.push(`<b>Threat.</b> If someone is in immediate danger, call 911. A credible threat of violence: remove it and ban. If it names a time, place or person, you can also tell local police.`);
+  if(has("minor")){
+    const a=ev&&ev.row&&ev.row.birth_date?ageFrom(ev.row.birth_date):null;
+    out.push(`<b>Possibly under 18.</b> ${a!=null?`They gave a date of birth that makes them ${a}. `:""}If their posts, photos or messages say they're under 18, ban the account under “being under 18”; they can appeal.`);
+  }
+  if(has("ip"))out.push(`<b>Someone's music or photos.</b> Act when the reporter shows it's theirs (where they published it first). Remove the item; warn on a first case.`);
+  return out.length?`<div class="rp-urgent">${out.join("<br><br>")}</div>`:"";
+}
+
+async function openModCase(id,back){
+  const sb=$("#sheetbody");
+  sb.innerHTML=`<div class="grabber"></div><p class="dimtext">Opening…</p>`;
+  $("#sheet").classList.add("on");
+  const r=await JammyAPI.mod.detail(id);
+  if(r.error){sb.innerHTML=`<div class="grabber"></div><p class="dimtext">${esc(authMessage(r.error))}</p>`;return}
+  const d=r.data, c=d.case, ev=c.evidence||{}, o=d.owner;
+  const open=c.status==="open";
+  const sensitive=(c.reasons||[]).some(k=>k==="sexual"||k==="child_safety");
+  const ownerAge=o&&o.birth_date?ageFrom(o.birth_date):null;
+  sb.innerHTML=`<div class="grabber"></div>
+    <button class="btn ghost sm" id="mc-back" style="margin-bottom:10px">‹ Back to the queue</button>
+    <div class="adtop">${c.priority===1?`<span class="modchip urgent">Urgent</span>`:c.priority===2?`<span class="modchip high">High</span>`:""}
+      <b style="white-space:normal">${esc(MOD_KIND[c.target_kind]||"")} ${open?"to review":"— "+(c.status==="actioned"?"action taken":"no violation")}</b></div>
+    <div class="addim" style="margin-bottom:10px">${esc((c.reasons||[]).map(reasonTitle).join(", "))} · opened ${esc(relTime(c.created_at))}
+      · ${d.still_up?"still on Jammy":"<b>no longer on Jammy</b> (this is the copy made when it was reported)"}</div>
+    ${open?modGuidance(c.reasons,ev):""}
+    <h3 class="mq-h">What was reported</h3>
+    <div class="modev" id="mc-ev"></div>
+    <h3 class="mq-h">${d.reports.length} ${d.reports.length===1?"report":"reports"}</h3>
+    <div>${d.reports.map(x=>`<div class="mq-rep"><b>${esc(x.reason_label?cap(x.reason_label):x.reason)}</b>
+        <span class="addim">from @${esc(x.reporter||"deleted account")} · ${esc(relTime(x.at))}</span>
+        ${x.note?`<p>“${esc(x.note)}”</p>`:""}</div>`).join("")||`<p class="addim">Opened by staff, with no report.</p>`}</div>
+    <h3 class="mq-h">The person responsible</h3>
+    ${o?`<div class="mq-person">
+        <div class="av" style="width:42px;height:42px;flex:none">${avatarOf({id:o.id,name:o.name,photo_path:o.photo_path})}</div>
+        <div><b>${esc(o.name||"")}</b> <span class="addim">@${esc(o.handle||"")}</span>
+          <div class="addim">${ownerAge!=null?"Age "+ownerAge+" by their date of birth · ":""}joined ${esc(dayPhrase(o.created_at).toLowerCase())}${o.city?" · "+esc(o.city):""}</div>
+          <div class="addim">${o.restriction?`<b>${o.restriction.kind==="banned"?"Banned":"Suspended until "+esc(new Date(o.restriction.until).toLocaleDateString())}</b> · `:""}${d.past_cases} other ${d.past_cases===1?"case":"cases"} · has filed ${d.reported_by_owner} ${d.reported_by_owner===1?"report":"reports"}</div>
+        </div></div>`
+      :`<p class="addim">${c.target_owner?"Their account has since been deleted.":"Nobody."}</p>`}
+    ${d.history.length?`<h3 class="mq-h">History</h3><div>${d.history.map(h=>`<div class="mq-hist${h.reversed?" rev":""}">
+        <b>${esc(MOD_ACTION_WORD[h.action]||h.action)}</b>${h.rule?" · "+esc(reasonTitle(h.rule)):""}${h.until?" · until "+esc(new Date(h.until).toLocaleDateString()):""}
+        <span class="addim"> · ${esc(relTime(h.at))}${h.by?" by @"+esc(h.by):""}${h.reversed?" · reversed":""}</span>
+        ${h.note?`<div class="addim">Note: ${esc(h.note)}</div>`:""}</div>`).join("")}</div>`:""}
+    <div class="mq-acts" id="mc-acts"></div>`;
+  $("#mc-back").onclick=()=>openSafetyQueue(back||"open");
+  renderEvidence($("#mc-ev"),c.target_kind,ev,sensitive);
+
+  const acts=$("#mc-acts");
+  const add=(label,cls,fn)=>{const b=el("button","btn "+cls,label);b.onclick=()=>fn(b);acts.appendChild(b);return b};
+  if(open){
+    add("Take action","",()=>openModDecide(d,back));
+    add("No violation","ghost",b=>openModDismiss(d,back));
+  }
+  if(o){
+    add("Send support resources","ghost",b=>confirmThen("Send support resources?",
+      `@${o.handle} gets a kind message with 988 and the Crisis Text Line. It doesn't say who reported them and isn't a penalty.`,
+      "Send them",async()=>{const x=await JammyAPI.mod.sendResources(c.id);if(x.error)return toast(authMessage(x.error));toast("Sent");openModCase(id,back)}));
+  }
+  add("Add a private note","ghost",()=>modNoteSheet(c.id,"note",()=>openModCase(id,back)));
+  if((c.reasons||[]).includes("child_safety"))
+    add("Record NCMEC report","ghost",()=>modNoteSheet(c.id,"ncmec",()=>openModCase(id,back)));
+}
+
+/*  The copy of the thing, drawn plainly. Photos and videos in a case
+    about sexual content or a child are covered until tapped, so
+    opening the queue never shows them by surprise. */
+function renderEvidence(host,kind,ev,sensitive){
+  const row=ev.row||{};
+  const parts=[];
+  const txt=t=>t?`<p class="modtxt">${esc(t)}</p>`:"";
+  if(kind==="user"){
+    parts.push(`<b>${esc(row.display_name||"")}</b> <span class="addim">@${esc(row.handle||"")}</span>`);
+    parts.push(txt(row.bio));
+    parts.push(`<div class="addim">${[row.city,(row.instruments||[]).join(", "),row.birth_date?"born "+row.birth_date:null].filter(Boolean).map(esc).join(" · ")}</div>`);
+  }else if(kind==="comment"){
+    parts.push(txt(row.body));
+    if(ev.post_body)parts.push(`<div class="addim">On @${esc(ev.post_author||"")}'s post: “${esc(ev.post_body)}”</div>`);
+  }else if(kind==="message"){
+    const ctx=ev.context||[];
+    parts.push(`<div class="modthread">${ctx.map(m=>`<div class="modmsg${m.id===row.id?" hl":""}">
+        <span class="addim">@${esc(m.from||"deleted")} · ${esc(new Date(m.at).toLocaleString())}</span>
+        ${m.body?`<div>${esc(m.body)}</div>`:""}${m.clip_path?`<div class="modmedia" data-clip="${esc(m.clip_path)}"></div>`:""}</div>`).join("")}</div>`);
+  }else if(kind==="card"){
+    parts.push(`<b>${esc(row.title||"")}</b>`);parts.push(txt(row.place));
+  }else if(kind==="track"){
+    parts.push(`<b>${esc(row.title||"")}</b>`);
+  }else if(kind==="band"){
+    parts.push(`<b>${esc(row.name||"")}</b>`);parts.push(txt(row.about));
+    parts.push(`<div class="addim">${(ev.members||[]).length} members${row.city?" · "+esc(row.city):""}</div>`);
+  }else{
+    parts.push(txt(row.body));
+    if(row.place)parts.push(`<div class="addim">${esc(row.place)}</div>`);
+  }
+  const files=["photo_path","media_path","poster_path","cover_path","avatar_path","audio_path"].filter(k=>row[k]&&!(k==="poster_path"&&row.media_path));
+  files.forEach(k=>parts.push(`<div class="modmedia" data-path="${esc(row[k])}"></div>`));
+  host.innerHTML=parts.join("")||`<p class="addim">Nothing was copied for this one.</p>`;
+  host.querySelectorAll(".modmedia").forEach(async box=>{
+    const clip=box.dataset.clip, path=clip||box.dataset.path;
+    const url=await JammyAPI.mod.mediaUrl(path,!!clip);
+    if(!url){box.innerHTML=`<span class="addim">File not available</span>`;return}
+    const ext=(path.split(".").pop()||"").toLowerCase();
+    const isVid=/^(mp4|webm|mov|m4v|qt)$/.test(ext)&&!clip;
+    const isAud=!!clip||/^(mp3|m4a|wav|ogg|aac|flac|opus)$/.test(ext)||(ext==="webm"&&/audio|clip/.test(path));
+    const show=()=>{
+      box.innerHTML=isAud?`<audio controls preload="none" src="${esc(url)}"></audio>`
+        :isVid?`<video controls playsinline preload="metadata" src="${esc(url)}"></video>`
+        :`<img alt="" src="${esc(url)}">`;
+    };
+    if(sensitive&&!isAud){
+      box.innerHTML=`<button class="modcover">Sensitive. Tap to view</button>`;
+      box.querySelector("button").onclick=show;
+    }else show();
+  });
+}
+
+function openModDismiss(d,back){
+  const sb=$("#sheetbody");
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">No violation</h2>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px;line-height:1.55">Nothing is removed. The ${d.reports.length===1?"reporter is":d.reports.length+" reporters are"} told it doesn't go against the guidelines,
+      offered blocking, and can ask for another look within 30 days. The person reported is not told anything.</p>
+    <div class="field"><label>Private note (only staff see it)</label><textarea id="md-note" maxlength="2000" placeholder="Why, in a sentence, for next time"></textarea></div>
+    <button class="btn" id="md-go" style="width:100%">Close as no violation</button>
+    <button class="btn ghost" id="md-back" style="width:100%;margin-top:8px">Back</button>`;
+  $("#md-back").onclick=()=>openModCase(d.case.id,back);
+  $("#md-go").onclick=async()=>{
+    const b=$("#md-go");b.disabled=true;
+    const r=await JammyAPI.mod.decide(d.case.id,{decision:"dismiss",note:$("#md-note").value.trim()});
+    b.disabled=false;
+    if(r.error)return toast(authMessage(r.error));
+    toast("Closed. Reporters told");openSafetyQueue(back||"open");
+  };
+}
+
+function openModDecide(d,back){
+  const c=d.case, o=d.owner, kind=c.target_kind;
+  const what=REPORT_WHAT[kind]||"item";
+  const sb=$("#sheetbody");
+  const rule0=(c.reasons||[])[0]||"other";
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">Take action</h2>
+    <div class="field"><label>Which rule it breaks</label>
+      <select id="md-rule">${MOD_RULES.map(([k,t])=>`<option value="${k}"${k===rule0?" selected":""}>${esc(t)}</option>`).join("")}</select></div>
+    <div class="toggle${d.still_up?" on":""}" id="md-remove" role="switch" tabindex="0" aria-checked="${d.still_up}">
+      <div class="tx"><b>${kind==="user"?"Remove their profile photo and bio":"Remove this "+what}</b>
+        <span>${d.still_up?"Taken off Jammy for everyone. A copy is kept, so it can be put back if an appeal succeeds.":"Already gone. Leave this off."}</span></div><span class="sw"></span></div>
+    ${o?`<div class="field" style="margin-top:12px"><label>And for @${esc(o.handle)}</label>
+      <div class="vswitch" id="md-pen" style="display:inline-flex;flex-wrap:wrap;margin:0">
+        ${[["none","Nothing more"],["warn","Warning"],["suspend","Suspend"],["ban","Ban"]].map(([k,l])=>`<button data-p="${k}"${k==="none"?' class="on"':""}>${l}</button>`).join("")}
+      </div></div>
+      <div class="field" id="md-dayswrap" hidden><label>For how long</label>
+        <select id="md-days">${[[1,"1 day"],[3,"3 days"],[7,"7 days"],[30,"30 days"],[90,"90 days"]].map(([v,l])=>`<option value="${v}"${v===7?" selected":""}>${l}</option>`).join("")}</select></div>
+      <p class="addim" id="md-penwhy" style="margin:-4px 0 10px">${d.history.filter(h=>!h.reversed&&["remove","clear_profile","warn","suspend","ban"].includes(h.action)).length
+        ? "They have earlier strikes: see History. Instagram's practice is warning, then suspension, then ban."
+        : "No earlier strikes. A first, non-urgent problem is usually removal and a warning."}</p>`
+      :`<p class="addim">The account behind it has been deleted, so there is nobody to warn or suspend.</p>`}
+    <div class="field"><label>Message to them (optional; they'll see it)</label>
+      <textarea id="md-msg" maxlength="600" placeholder="Plain and specific, e.g. “Selling followers isn't allowed on Jammy.”"></textarea></div>
+    <div class="field"><label>Private note (only staff see it)</label>
+      <textarea id="md-note" maxlength="2000"></textarea></div>
+    <p class="dimtext" style="font-size:12px;line-height:1.5;margin:0 0 12px">They're told what was done, under which rule, until when, and your message, with a button to appeal within 30 days. They're never told who reported them. Reporters are told action was taken.</p>
+    <button class="btn" id="md-go" style="width:100%">Confirm</button>
+    <button class="btn ghost" id="md-back" style="width:100%;margin-top:8px">Back</button>`;
+  let pen="none";
+  const rm=$("#md-remove");
+  const flip=()=>{rm.classList.toggle("on");rm.setAttribute("aria-checked",rm.classList.contains("on"))};
+  rm.onclick=flip;rm.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();flip()}};
+  sb.querySelectorAll("#md-pen button").forEach(b=>b.onclick=()=>{
+    pen=b.dataset.p;
+    sb.querySelectorAll("#md-pen button").forEach(x=>x.classList.toggle("on",x===b));
+    $("#md-dayswrap").hidden=pen!=="suspend";
+  });
+  $("#md-back").onclick=()=>openModCase(c.id,back);
+  $("#md-go").onclick=()=>{
+    const remove=rm.classList.contains("on");
+    if(!remove&&pen==="none")return toast("Choose to remove it, or a warning, suspension or ban");
+    const dec={decision:"action",remove,penalty:pen,days:pen==="suspend"?+$("#md-days").value:null,
+      rule:$("#md-rule").value,message:$("#md-msg").value.trim(),note:$("#md-note").value.trim()};
+    const go=async()=>{
+      const b=$("#md-go");if(b)b.disabled=true;
+      const r=await JammyAPI.mod.decide(c.id,dec);
+      if(b)b.disabled=false;
+      if(r.error)return toast(authMessage(r.error));
+      toast("Done. Everyone involved has been told");
+      openSafetyQueue(back||"open");
+    };
+    if(pen==="ban")return confirmThen("Ban @"+o.handle+" permanently?",
+      "They can't use Jammy, and their email address can't sign up again. They can appeal within 30 days; you can lift it any time from the Find tab.",
+      "Ban them",go);
+    go();
+  };
+}
+
+function modNoteSheet(caseId,kind,after){
+  const sb=$("#sheetbody");
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">${kind==="ncmec"?"Record NCMEC report":"Private note"}</h2>
+    ${kind==="ncmec"?`<p class="dimtext" style="font-size:13.5px;margin:0 0 12px;line-height:1.55">After you report at report.cybertip.org, put the CyberTipline report number here. The case's evidence is kept and never auto-deleted.</p>`:""}
+    <div class="field"><label>${kind==="ncmec"?"Report number, and anything they asked for":"Note"}</label><textarea id="mn-t" maxlength="2000"></textarea></div>
+    <button class="btn" id="mn-go" style="width:100%">Save</button>
+    <button class="btn ghost" id="mn-back" style="width:100%;margin-top:8px">Back</button>`;
+  $("#mn-back").onclick=after;
+  $("#mn-go").onclick=async()=>{
+    const t=$("#mn-t").value.trim();if(!t)return toast("Write something first");
+    const r=await JammyAPI.mod.note(caseId,t,kind);
+    if(r.error)return toast(authMessage(r.error));
+    toast("Saved");after();
+  };
+}
+
+async function modAppealsList(host){
+  const r=await JammyAPI.mod.appeals("open");
+  if(!$("#mq-list"))return;
+  if(r.error){host.innerHTML=`<p class="dimtext">${esc(authMessage(r.error))}</p>`;return}
+  const rows=r.data||[];
+  if(!rows.length){host.innerHTML=`<div class="empty"><h3>No appeals waiting</h3><p style="font-size:13.5px">When someone disagrees with a decision, it lands here.</p></div>`;return}
+  host.innerHTML="";
+  rows.forEach(a=>{
+    const card=el("div","spcard");
+    const isOwner=a.side==="owner";
+    card.innerHTML=`<div class="adtop"><b>@${esc(a.handle||"")} ${isOwner?"disagrees with":"wants another look at"}: ${esc(MOD_ACTION_WORD[a.action]||a.action)}</b></div>
+      <div class="addim">${esc(MOD_KIND[a.target_kind]||"")}: ${esc(a.label||"")}${a.rule?" · "+esc(reasonTitle(a.rule)):""} · decided by @${esc(a.decided_by||"staff")} · appealed ${esc(relTime(a.created_at))}</div>
+      ${a.reason?`<p class="modtxt">“${esc(a.reason)}”</p>`:`<p class="addim">They didn't say why.</p>`}
+      <div class="modev" data-ev></div>
+      <div class="adacts"></div>`;
+    renderEvidence(card.querySelector("[data-ev]"),a.target_kind,a.snapshot||{},false);
+    const acts=card.querySelector(".adacts");
+    const add=(label,cls,fn)=>{const b=el("button","btn "+cls,label);b.onclick=()=>fn(b);acts.appendChild(b)};
+    if(a.case_id)add("Open the case","ghost",()=>openModCase(a.case_id,"appeals"));
+    add(isOwner?"Reverse it":"Reopen the case","",()=>modAppealDecide(a,true));
+    add("Keep the decision","ghost",()=>modAppealDecide(a,false));
+    host.appendChild(card);
+  });
+}
+function modAppealDecide(a,overturn){
+  const sb=$("#sheetbody");
+  const isOwner=a.side==="owner";
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">${overturn?(isOwner?"Reverse the decision":"Reopen the case"):"Keep the decision"}</h2>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px;line-height:1.55">${overturn
+      ?(isOwner?"What was removed is put back, any suspension or ban is lifted, it stops counting against them, and they get an apology."
+               :"The case goes back into the queue for a fresh decision, and everyone is told the new outcome.")
+      :"They're told it was reviewed again and the decision stands."}</p>
+    <div class="field"><label>Message to them (optional)</label><textarea id="ad-msg" maxlength="600"></textarea></div>
+    <div class="field"><label>Private note</label><textarea id="ad-note" maxlength="2000"></textarea></div>
+    <button class="btn" id="ad-go" style="width:100%">Confirm</button>
+    <button class="btn ghost" id="ad-back" style="width:100%;margin-top:8px">Back</button>`;
+  $("#ad-back").onclick=()=>openSafetyQueue("appeals");
+  $("#ad-go").onclick=async()=>{
+    const b=$("#ad-go");b.disabled=true;
+    const r=await JammyAPI.mod.decideAppeal(a.id,overturn,$("#ad-msg").value.trim(),$("#ad-note").value.trim());
+    b.disabled=false;
+    if(r.error)return toast(authMessage(r.error));
+    const s=r.data||{};
+    toast(s.status==="overturned"?(s.restored===false&&["remove","clear_profile"].includes(a.action)?"Reversed. The content couldn't be put back, and they've been told":"Reversed. They've been told")
+      :s.status==="reopened"?"Reopened. It's back in To review":"Kept. They've been told");
+    openSafetyQueue("appeals");
+  };
+}
+
+function modFind(host){
+  host.innerHTML=`<div class="field"><label>Handle or name</label>
+      <input id="mf-q" type="search" autocomplete="off" placeholder="@handle"></div>
+    <div id="mf-res"></div>`;
+  const q=$("#mf-q");let t=null;
+  const run=async()=>{
+    const v=q.value.trim();const res=$("#mf-res");if(!res)return;
+    if(v.length<2){res.innerHTML="";return}
+    const r=await JammyAPI.mod.findUser(v);
+    if(r.error){res.innerHTML=`<p class="dimtext">${esc(authMessage(r.error))}</p>`;return}
+    const rows=r.data||[];
+    if(!rows.length){res.innerHTML=`<p class="addim">Nobody by that name.</p>`;return}
+    res.innerHTML="";
+    rows.forEach(u=>{
+      const card=el("div","spcard");
+      card.innerHTML=`<div class="adtop"><b>${esc(u.display_name||"")} <span class="addim">@${esc(u.handle)}</span></b>
+          ${u.is_banned?`<span class="adstatus live">${u.restriction==="suspended"?"Suspended":"Banned"}</span>`:""}</div>
+        <div class="addim">Joined ${esc(dayPhrase(u.created_at).toLowerCase())} · ${u.strikes} ${u.strikes===1?"strike":"strikes"}${u.until?" · until "+esc(new Date(u.until).toLocaleDateString()):""}</div>
+        <div class="adacts"></div>`;
+      const acts=card.querySelector(".adacts");
+      const b1=el("button","btn ghost","Open a case");
+      b1.onclick=async()=>{const x=await JammyAPI.mod.openCase("user",u.id,"Opened from Find a person");
+        if(x.error)return toast(authMessage(x.error));openModCase(x.data,"find")};
+      acts.appendChild(b1);
+      if(u.is_banned){
+        const b2=el("button","btn ghost","Lift restriction");
+        b2.onclick=()=>confirmThen("Lift @"+u.handle+"'s restriction?","Their account works again straight away, and they're told.",
+          "Lift it",async()=>{const x=await JammyAPI.mod.lift(u.id,"Lifted from Find a person");
+            if(x.error)return toast(authMessage(x.error));toast("Lifted");openSafetyQueue("find")});
+        acts.appendChild(b2);
+      }
+      res.appendChild(card);
+    });
+  };
+  q.oninput=()=>{clearTimeout(t);t=setTimeout(run,250)};
+  setTimeout(()=>q.focus(),60);
+}
+
 
 /* ---------- band media ---------- */
 const CLIP_LABEL={live:"Live",rehearsal:"Rehearsal",studio:"Studio",video:"Video"};
@@ -14153,6 +14971,12 @@ function openBand(id){
       openBandList();renderYou();
     };
     foot.appendChild(lv);
+  }else if(LIVE&&/^[0-9a-f-]{36}$/i.test(String(b.id))){
+    /*  A band you are not in can be reported, as a Facebook Page can:
+        the band itself, with whoever made it answerable for it. */
+    const rp=el("button","quiet danger","Report this band");
+    rp.onclick=()=>openReport(b.createdBy||b.created_by||null,{kind:"band",id:b.id});
+    foot.appendChild(rp);
   }
   h.appendChild(foot);
   $("#bandview").classList.add("on");
@@ -14414,17 +15238,10 @@ function openBlocked(){
   if(!list.length)host.appendChild(el("div","empty",`<p style="font-size:13.5px">Blocking is instant and silent — they're never told.</p>`));
   $("#sheet").classList.add("on");
 }
-function openMyReports(){
-  const sb=$("#sheetbody"),list=S.reports||[];
-  sb.innerHTML=`<div class="grabber"></div>
-    <h2 style="font-size:21px;margin-bottom:4px">Your reports</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 12px">${!list.length?"You haven't reported anyone."
-      :LIVE?"Each one was sent to us and is read by a person, normally within 24 hours. We'll tell you the outcome."
-      :"You're in the demo, so these stayed on this device and reached nobody."}</p>
-    ${list.map(r=>{const p=A(r.id);
-      return `<div class="inforow"><span>${esc(p?p.name:r.id)}</span><span>${esc(r.reason||"unspecified")} · ${esc(dayPhrase(r.at).toLowerCase())}</span></div>`}).join("")}`;
-  $("#sheet").classList.add("on");
-}
+/*  "Your reports" became the Support inbox, which holds the same
+    list plus what happened to each one. Kept under its old name
+    because older code still calls it. */
+function openMyReports(){ return openSupport("reports"); }
 function openAccount(){
   const a=S.account||{},sb=$("#sheetbody");
   sb.innerHTML=`<div class="grabber"></div>
@@ -15739,6 +16556,12 @@ function obClearError(){
    "AuthApiError: Token has expired or is invalid" helps nobody. */
 function authMessage(e){
   const m=String((e&&(e.message||e.error_description))||e||"").toLowerCase();
+  /*  The database refused because this account is suspended or
+      banned. Show the screen that explains it, not just a line. */
+  if(m.includes("account is restricted")){
+    setTimeout(()=>{try{loadSafetyBadge()}catch(x){}},0);
+    return "Your account is restricted right now.";
+  }
   /*  These two read the same to a person and are nothing alike.
 
       "For security purposes, you can only request this after N
@@ -17488,6 +18311,15 @@ askProviders();
 /*  And whether this account runs the business, which decides
     whether the ad desk is drawn at all. */
 checkStaff();
+/*  And whether this account can be used at all right now (a
+    suspension or ban), plus anything new in the Support inbox.
+    Checked again whenever Jammy comes back to the front, so a
+    suspension that ends while the phone is in a pocket ends on
+    screen too. */
+if(LIVE)loadSafetyBadge();
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"&&LIVE){loadSafetyBadge();if(IS_STAFF)loadModCounts()}
+});
 
 /*  Every form field says what it is on screen, and none of them said
     it to a screen reader.

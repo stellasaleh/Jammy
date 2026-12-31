@@ -1307,6 +1307,42 @@
     return p;
   }
 
+  /*  THE SAFETY QUEUE — staff only.
+
+      Every function here is security definer and checks is_staff()
+      in its own body, exactly like the ad desk: a member who calls
+      them is told "not authorised". backend/51_moderation.sql. */
+  const mod = {
+    counts: () => call(() => sb.rpc("mod_counts")),
+    queue: (status = "open") => call(() => sb.rpc("mod_queue", { p_status: status, p_limit: 200 })),
+    detail: (caseId) => call(() => sb.rpc("mod_case_detail", { p_case: caseId })),
+    decide: (caseId, d) => call(() => sb.rpc("mod_decide", {
+      p_case: caseId, p_decision: d.decision, p_remove: !!d.remove, p_penalty: d.penalty || "none",
+      p_days: d.days ?? null, p_rule: d.rule || null, p_message: d.message || null, p_note: d.note || null,
+    })),
+    openCase: (kind, id, note) => call(() => sb.rpc("mod_open_case", { p_kind: kind, p_id: id, p_note: note || null })),
+    note: (caseId, note, kind = "note") => call(() => sb.rpc("mod_add_note", { p_case: caseId, p_note: note, p_kind: kind })),
+    sendResources: (caseId) => call(() => sb.rpc("mod_send_resources", { p_case: caseId })),
+    lift: (userId, note) => call(() => sb.rpc("mod_lift", { p_user: userId, p_note: note || null })),
+    appeals: (status = "open") => call(() => sb.rpc("mod_appeals", { p_status: status })),
+    decideAppeal: (id, overturn, message, note) => call(() => sb.rpc("mod_decide_appeal", {
+      p_appeal: id, p_overturn: !!overturn, p_message: message || null, p_note: note || null,
+    })),
+    findUser: (q) => call(() => sb.rpc("mod_find_user", { p_q: q })),
+    /*  Reported files. Voice clips live in the private jam-clips
+        bucket, and staff may open a clip only while it is held for a
+        case ("staff read held media"); everything else is in the
+        public media bucket. */
+    mediaUrl: async (path, isClip) => {
+      if (!path) return null;
+      if (isClip) {
+        const r = await sb.storage.from("jam-clips").createSignedUrl(path, 600);
+        return r && r.data ? r.data.signedUrl : null;
+      }
+      return sb.storage.from("jammy-media").getPublicUrl(path).data.publicUrl;
+    },
+  };
+
   const ads = {
     /*  Whether this account can run the business. is_staff() takes
         no argument and answers about the caller, so it cannot be
@@ -1558,17 +1594,25 @@
        where blocker_id is you, so it tells you about your own actions
        and nothing about who has blocked you. */
     blocked: () => call(() => sb.rpc("my_blocks")),
-    report: ({ userId, postId, messageId, reason, note }) =>
-      call(async () => {
-        const me = await uid();
-        return sb.from("reports").insert({
-          reporter_id: me,
-          target_user: userId || null,
-          target_post: postId || null,
-          target_message: messageId || null,
-          reason, note: note || null,
-        });
-      }),
+    /*  Report anything: a person, post, comment, message, jam card,
+        track or band. file_report() copies the thing at that moment,
+        puts it into a case, and tells the reporter it arrived (see
+        backend/51_moderation.sql). It answers { case_id, already,
+        urgent }: already = you had reported this one; urgent = a
+        child at risk, self-harm or a threat, for which the app shows
+        emergency numbers straight away. */
+    report: ({ kind, id, userId, postId, messageId, commentId, reason, note }) => {
+      const k = kind || (messageId ? "message" : commentId ? "comment" : postId ? "post" : "user");
+      const t = id || messageId || commentId || postId || userId;
+      return call(() => sb.rpc("file_report", { p_kind: k, p_id: t, p_reason: reason, p_note: note || null }));
+    },
+    myReports: () => call(() => sb.rpc("my_reports")),
+    notices: () => call(() => sb.rpc("my_safety_notices")),
+    markNoticesRead: () => call(() => sb.rpc("mark_safety_notices_read")),
+    /*  Whether this account can be used right now, and how many new
+        notices are waiting. Also ends a suspension whose time is up. */
+    status: () => call(() => sb.rpc("my_account_status")),
+    appeal: (actionId, reason) => call(() => sb.rpc("file_appeal", { p_action: actionId, p_reason: reason || null })),
     registerDevice: (token, platform) =>
       call(async () => {
         const me = await uid();
@@ -1694,5 +1738,5 @@
     remove: (id) => call(() => sb.from("jam_cards").delete().eq("id", id)),
   };
 
-  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account, free, ads, map, cards };
+  window.JammyAPI = { sb, auth, profile, discover, find, chat, clips, bands, feed, radio, safety, account, free, ads, map, cards, mod };
 })();
