@@ -20,6 +20,7 @@ const BIN = "/usr/lib/postgresql/16/bin";
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), "jammy-pg-"));
 const PORT = String(55000 + Math.floor(Math.random() * 900));
 const MIGRATION = path.join(__dirname, "..", "backend", "44_feed_ranked.sql");
+const FRESH = path.join(__dirname, "..", "backend", "52_feed_fresh.sql");
 const asPg = (cmd, args, opts = {}) => {
   const isRoot = process.getuid && process.getuid() === 0;
   return isRoot
@@ -102,6 +103,9 @@ const T = "2027-01-10 18:00:00+00";                  // "now", fixed
     let again = true;
     try { sql(fs.readFileSync(MIGRATION, "utf8")); } catch (e) { again = false; }
     ok(again, "and can be run a second time without harm");
+    let freshOK = true;
+    try { sql(fs.readFileSync(FRESH, "utf8")); sql(fs.readFileSync(FRESH, "utf8")); } catch (e) { freshOK = false; console.log(String(e.stderr || e.message).slice(0, 600)); }
+    ok(freshOK, "52_feed_fresh.sql installs on top, twice");
     if (!installed) throw new Error("stop");
 
     /*  People. point(x, y) is (longitude, latitude). */
@@ -136,6 +140,11 @@ const T = "2027-01-10 18:00:00+00";                  // "now", fixed
       P("far-5h", FAR, 5),
       P("mid-2h", MID, 2),
       P("nowhere-30m", NOWHERE, 0.5),
+      P("near-1.5h", NEAR, 1.5),
+      P("my-post-1m", V, 1 / 60),
+      P("my-post-3h", V, 3),
+      gig("flamingos-gig-this-morning", NEAR, 4, 30),
+      gig("gig-near-next-week-old", NEAR, 10, 24 * 5),
       gig("gig-near-tomorrow-old", FAR, 240, 20, cambridge),   // LA author, but the venue is pinned in Cambridge
       gig("gig-near-next-week", NEAR, 2, 24 * 6),
       gig("gig-far-tomorrow", FAR, 1.5, 20),
@@ -154,14 +163,21 @@ const T = "2027-01-10 18:00:00+00";                  // "now", fixed
     const order = f.map(x => x.b);
     console.log("      " + order.join(" > "));
     const at = n => order.indexOf(n);
-    ok(at("gig-near-tomorrow-old") === 0 || at("gig-near-tomorrow-old") === 1,
-       "a nearby gig happening tomorrow is back at the top, though it was announced ten days ago", order.join(", "));
-    ok(at("gig-near-next-week") < 3, "a nearby gig announced two hours ago is near the top too");
-    ok(at("near-3h") < at("far-1h"), "something posted nearby three hours ago sits above something far away from an hour ago");
-    ok(at("far-5h") < at("near-10h"), "but fresh still wins overall: a far post from 5 hours ago beats a nearby one from 10");
+    ok(at("my-post-1m") === 0, "the post you just made is first in your own feed (Facebook, Instagram)", order.join(", "));
+    ok(at("flamingos-gig-this-morning") > at("far-1h") && at("flamingos-gig-this-morning") > at("nowhere-30m"),
+       "a nearby gig posted this morning no longer sits above posts made since", order.join(", "));
+    ok(at("my-post-3h") > at("far-1h") && at("my-post-3h") < at("far-5h"), "after an hour, your post takes its normal place by time");
+    ok(at("gig-near-tomorrow-old") > -1 && at("gig-near-tomorrow-old") < at("far-5h"),
+       "a nearby gig happening tomorrow comes back up as a reminder, though it was announced ten days ago", order.join(", "));
+    ok(at("gig-near-next-week") < at("far-1h"), "a nearby gig announced two hours ago gets a small lift");
+    ok(at("near-1.5h") < at("far-1h"), "something nearby gets a small edge over something far away of about the same age");
+    ok(at("far-1h") < at("near-3h"), "but newer wins: a far post from 1 hour ago beats a nearby one from 3 hours ago");
+    ok(at("far-5h") < at("near-10h"), "and a far post from 5 hours ago beats a nearby one from 10");
     ok(at("far-1h") < at("far-5h"), "far posts still appear, newest first among themselves");
-    ok(at("mid-2h") > -1 && at("mid-2h") < at("far-1h"), "something 40 miles away gets part of the boost (it fades with distance)");
-    ok(at("gig-far-tomorrow") > at("near-3h"), "a gig across the country gets no special treatment");
+    ok(at("mid-2h") > -1 && at("mid-2h") < at("far-5h"), "something 40 miles away gets part of the lift (it fades with distance)");
+    ok(at("gig-far-tomorrow") > at("far-1h") && at("gig-far-tomorrow") < at("near-3h"), "a gig across the country gets no special treatment: just its time", order.join(", "));
+    ok(at("gig-near-next-week-old") > at("near-3h") && at("gig-near-next-week-old") > at("far-5h"),
+       "a gig near you next week is NOT pinned at the top until it happens (44 did that)", order.join(", "));
     ok(at("gig-near-over") === order.length - 1 || at("gig-near-over") > at("near-10h"), "a gig that's over sinks below newer posts");
     ok(at("bad-date") > -1, "a gig with a date that makes no sense still shows (it just isn't treated as a gig)");
     ok(at("future-post") === -1, "a post made after the feed was opened waits for the next refresh, so pages never shift");
@@ -173,8 +189,8 @@ const T = "2027-01-10 18:00:00+00";                  // "now", fixed
 
     console.log("\nSOMEBODY WITH NO LOCATION");
     const nf = feed(NOWHERE).map(x => x.b);
-    const chron = sql(`select body from posts where created_at <= timestamptz '${T}' order by created_at desc`).split("\n");
-    const fresh = nf.filter(b => !["gig-near-over", "gig-near-tomorrow-old", "gig-far-tomorrow", "gig-near-next-week"].includes(b));
+    const chron = sql(`select body from posts where created_at <= timestamptz '${T}' order by created_at desc, id desc`).split("\n");
+    const fresh = nf.filter(b => !["gig-near-over", "gig-near-tomorrow-old", "gig-far-tomorrow", "gig-near-next-week", "flamingos-gig-this-morning", "gig-near-next-week-old", "nowhere-30m"].includes(b));
     ok(JSON.stringify(fresh) === JSON.stringify(chron.filter(b => fresh.includes(b))),
        "gets the plain newest-first feed", nf.join(", "));
 
