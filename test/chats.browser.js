@@ -254,7 +254,10 @@ const inDays = (d, h) => { const t = new Date(); t.setDate(t.getDate() + d); t.s
   ok((await bubbles()).some(t => /already happ/.test(t)), "(your message is on screen)", (await bubbles()).join(" | "));
   /*  Somebody else's message offers nothing. */
   await p.evaluate(() => [...document.querySelectorAll("#ch-msgs .msg.them")].pop().click());
-  ok(await p.evaluate(() => !document.querySelector("#ch-msgs .mact")), "tapping THEIR message offers no delete");
+  /*  ...except Report (51_moderation.sql): never Delete. */
+  ok(await p.evaluate(() => { const m = document.querySelector("#ch-msgs .mact"); return !m || (!/Delete/.test(m.textContent) && /Report/.test(m.textContent)); }),
+     "tapping THEIR message offers Report, never delete");
+  await p.evaluate(() => [...document.querySelectorAll("#ch-msgs .msg.them")].pop().click());
   /*  Yours does. */
   await p.evaluate(() => document.querySelector("#ch-msgs .msg.me .mtext").click());
   ok(await p.evaluate(() => !!document.querySelector("#ch-msgs .mact .mdel")), "tapping YOUR message shows Delete under it");

@@ -208,6 +208,14 @@ function makeAPI(opts = {}) {
     },
     /*  The ad desk. amStaff answers false by default: a musician is
         not a moderator, and the row must never appear for one. */
+    mod: {
+      counts: async () => ({ data: null, error: null }), queue: async () => ({ data: [], error: null }),
+      detail: async () => ({ data: null, error: null }), decide: async () => ({ data: {}, error: null }),
+      openCase: async () => ({ data: null, error: null }), note: async () => ({ data: null, error: null }),
+      sendResources: async () => ({ data: null, error: null }), lift: async () => ({ data: null, error: null }),
+      appeals: async () => ({ data: [], error: null }), decideAppeal: async () => ({ data: {}, error: null }),
+      findUser: async () => ({ data: [], error: null }), mediaUrl: async () => null,
+    },
     ads: {
       amStaff: async () => ({ data: !!opts.staff, error: null }),
       queue: async () => ({ data: opts.adQueue || [], error: null }),
@@ -260,6 +268,11 @@ function makeAPI(opts = {}) {
       /* the server's list of who you've blocked — the app used to never
          ask for this, so a stale local entry hid somebody for ever */
       blocked: async () => { log.push("blocked"); return { data: opts.serverBlocks || [], error: null }; },
+      status: async () => ({ data: opts.accountStatus || { state: "ok", unread: 0 }, error: null }),
+      myReports: async () => ({ data: [], error: null }),
+      notices: async () => ({ data: [], error: null }),
+      markNoticesRead: async () => ({ data: null, error: null }),
+      appeal: async () => ({ data: "ap", error: null }),
       block: async (id) => {
         log.push("block:" + id);
         if (opts.blockFails) return err(opts.blockFails);
@@ -875,14 +888,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   {
     const { w, api } = await boot(true, signedIn({}));
     await wait(90);
-    const sent = await w.__peek('reportUser("p1","harassment","they would not stop")');
+    const sent = (await w.__peek('reportUser("p1","harassment","they would not stop")')).ok;
     ok(api._log.some((l) => l === "report:harassment"), "the report is sent");
     ok(sent === true, "and confirmed");
   }
   {
     const { w, api } = await boot(true, signedIn({ reportFails: "Failed to fetch" }));
     await wait(90);
-    const sent = await w.__peek('reportUser("p1","harassment","")');
+    const sent = (await w.__peek('reportUser("p1","harassment","")')).ok;
     ok(sent === false, "a report that could not be filed is never called filed");
     const t = w.document.querySelector("#toast");
     ok(t && /couldn't send that report/i.test(t.textContent), "and the user is told");
@@ -2778,7 +2791,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     w.__peek('openReport("ghost9")'); await wait(250);
 
     const sb = w.document.querySelector("#sheetbody");
-    ok(/Pick what happened/i.test(sb.textContent), "the report form opens");
+    ok(/Why are you reporting/i.test(sb.textContent), "the report form opens");
     sb.querySelector("[data-r]").click(); await wait(80);
     w.document.querySelector("#rp-send").click(); await wait(400);
     ok(api._log.some((l) => l.startsWith("report:")),

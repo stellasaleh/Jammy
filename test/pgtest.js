@@ -8,7 +8,7 @@ const fs = require("fs"), path = require("path"), os = require("os");
 
 const BIN = "/usr/lib/postgresql/16/bin";
 
-function start() {
+function start(extra = "") {
   const DIR = fs.mkdtempSync(path.join(os.tmpdir(), "jammy-pg-"));
   const PORT = String(55000 + Math.floor(Math.random() * 900));
   const isRoot = process.getuid && process.getuid() === 0;
@@ -17,7 +17,7 @@ function start() {
     : execFileSync(cmd, args, { encoding: "utf8", ...opts });
   fs.chmodSync(DIR, 0o777);
   asPg(`${BIN}/initdb`, ["-D", path.join(DIR, "data"), "-U", "postgres", "--auth=trust", "-E", "UTF8"], { stdio: "pipe" });
-  asPg(`${BIN}/pg_ctl`, ["-D", path.join(DIR, "data"), "-o", `-p ${PORT} -k ${DIR} -c listen_addresses=''`,
+  asPg(`${BIN}/pg_ctl`, ["-D", path.join(DIR, "data"), "-o", `-p ${PORT} -k ${DIR} -c listen_addresses='' ${extra}`,
     "-l", path.join(DIR, "log"), "-w", "start"], { stdio: "pipe" });
   const sql = (text, uid) => asPg("psql",
     ["-h", DIR, "-p", PORT, "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-qAtX", "-F", "|"],

@@ -48,88 +48,51 @@ select p.handle, p.display_name, s.role
 
 
 -- ------------------------------------------------------------
---  2. WHAT HAS BEEN REPORTED
+--  2. REPORTS NOW LIVE IN THE APP
 --
---  Run this once a day while people are testing. Reports arrive
---  silently — nothing emails you — so looking is the only way to
---  know.
+--  Since 51_moderation.sql, reports are reviewed in Jammy itself:
+--  You -> Settings -> Safety queue. It shows only on staff
+--  accounts, and every button behind it checks is_staff() on the
+--  server, so a member who found it would be refused.
 --
---  'minor' is the most serious reason and sorts first. Anything
---  involving a child is the one category where you act first and
---  think afterwards: suspend the account and then look.
--- ------------------------------------------------------------
-select r.id,
-       r.created_at,
-       r.reason,
-       r.note,
-       reporter.handle  as reported_by,
-       target.handle    as about,
-       target.display_name,
-       target.is_banned,
-       r.target_post,
-       r.target_message
-  from reports r
-  left join profiles reporter on reporter.id = r.reporter_id
-  left join profiles target   on target.id   = r.target_user
- where r.status = 'open'
- order by (r.reason = 'minor') desc, r.created_at;
-
-
--- ------------------------------------------------------------
---  3. LOOK AT WHAT WAS REPORTED
+--  There you can see each case with a copy of what was reported,
+--  every report about it, and the person's history; remove it;
+--  warn, suspend (1 to 365 days) or ban the person; dismiss it;
+--  send support resources; decide appeals. Everyone involved is
+--  told the outcome automatically.
 --
---  Paste the id from the report above.
--- ------------------------------------------------------------
---  the post, if it was a post
-select p.id, p.created_at, p.body, p.tag, p.media_path, au.handle as author
-  from posts p join profiles au on au.id = p.author_id
- where p.id = '<post id>';
-
---  the message, if it was a message
-select m.id, m.created_at, m.body, m.clip_label, s.handle as sender
-  from messages m join profiles s on s.id = m.sender_id
- where m.id = '<message id>';
-
---  everything that person has posted lately
-select p.created_at, p.tag, p.body
-  from posts p join profiles pr on pr.id = p.author_id
- where pr.handle = '<handle>'
- order by p.created_at desc
- limit 25;
-
-
--- ------------------------------------------------------------
---  4. DECIDE
+--  Do NOT decide cases by editing tables here. The functions in
+--  the app keep the audit log, the notices and the appeal rights
+--  in step; an UPDATE typed here skips all three.
 --
---  Every report ends as one of these two. Leaving it 'open' means
---  it shows up in job 2 for ever and you stop trusting the list.
+--  The jobs below only READ, for when the app is not to hand.
 -- ------------------------------------------------------------
---  nothing wrong, or already handled another way
-update reports set status = 'dismissed' where id = '<report id>';
+--  what is waiting, worst first
+select c.created_at, c.priority, c.target_kind, c.label, c.reasons,
+       (select count(*) from reports r where r.case_id = c.id) as reports,
+       p.handle as about
+  from mod_cases c left join profiles p on p.id = c.target_owner
+ where c.status = 'open'
+ order by c.priority, c.created_at;
 
---  you acted on it
-update reports set status = 'actioned'  where id = '<report id>';
+--  everything ever decided about one person
+select m.created_at, m.action, m.rule, m.until, m.user_message, m.internal_note,
+       m.reversed_at, mo.handle as by
+  from mod_actions m
+  left join profiles mo on mo.id = m.moderator_id
+ where m.user_id = (select id from profiles where handle = '<handle>')
+ order by m.created_at desc;
+
+--  appeals waiting
+select a.created_at, a.side, a.reason, m.action, m.rule
+  from appeals a join mod_actions m on m.id = a.action_id
+ where a.status = 'open' order by a.created_at;
 
 
 -- ------------------------------------------------------------
---  5. SUSPEND AN ACCOUNT
---
---  is_banned hides them from Discover, from search, from the feed
---  and from the radio. Their account and their data stay — this is
---  reversible, and reversible is the right default when you are
---  deciding alone and quickly.
---
---  Deleting somebody's account is NOT done from here. If it ever
---  has to happen, tell me and we will do it properly, because it
---  cannot be undone.
+--  3 to 5. (Retired. Deciding, suspending and lifting are in the
+--  app now, for the reason above.)
 -- ------------------------------------------------------------
-update profiles set is_banned = true  where handle = '<handle>';
-
---  and to lift it
-update profiles set is_banned = false where handle = '<handle>';
-
---  who is currently suspended
-select handle, display_name, city from profiles where is_banned;
 
 
 -- ------------------------------------------------------------

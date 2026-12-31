@@ -220,7 +220,12 @@ window.__api = {
            removeTrack: () => ok(true) },
   account: { export: () => ok({ profile: me, posts: [] }),
              remove: () => { log("deleteAccount"); return ok({ deleted:true }); } },
+  mod: { counts: () => ok(null), queue: () => ok([]), detail: () => ok(null), decide: () => ok({}), openCase: () => ok(null),
+         note: () => ok(null), sendResources: () => ok(null), lift: () => ok(null), appeals: () => ok([]),
+         decideAppeal: () => ok({}), findUser: () => ok([]), mediaUrl: () => Promise.resolve(null) },
   safety: { block: () => ok({}), unblock: () => ok({}), report: () => ok({}), disconnect: () => ok({}),
+    status: () => ok({ state: "ok", unread: 0 }), myReports: () => ok([]), notices: () => ok([]),
+    markNoticesRead: () => ok(null), appeal: () => ok(null),
             blocked: () => ok([]) },
 };
 
