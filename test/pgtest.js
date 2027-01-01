@@ -26,7 +26,7 @@ function start(extra = "") {
     try { asPg(`${BIN}/pg_ctl`, ["-D", path.join(DIR, "data"), "-m", "immediate", "stop"], { stdio: "pipe" }); } catch (e) {}
     try { fs.rmSync(DIR, { recursive: true, force: true }); } catch (e) {}
   };
-  return { sql, stop };
+  return { sql, stop, DIR, PORT, isRoot };
 }
 
 /*  Just enough of Jammy's schema for 44 and 45 to install unchanged. */

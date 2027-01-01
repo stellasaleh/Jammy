@@ -94,7 +94,7 @@ function startFull(upto = 50) {
          values ('${id}', '${(handle + n).slice(0, 20)}', '${name || handle}', '1995-01-01', 'Boston')`);
     return id;
   };
-  return { sql, as, anon, user, stop: pg.stop, raw };
+  return { sql, as, anon, user, stop: pg.stop, raw, DIR: pg.DIR, PORT: pg.PORT, isRoot: pg.isRoot };
 }
 
 module.exports = { startFull, migrations };
