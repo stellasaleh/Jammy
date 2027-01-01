@@ -331,7 +331,7 @@
     "looking_for", "looking_for_instruments", "influences",
     "rehearsal_days", "remote_ok",
     "verified_at", "is_banned", "terms_agreed_at", "created_at",
-    "has_location",
+    "has_location", "founding_member",
     /*  Your own availability, for the strip at the top of the feed.
         Readable by everyone, writable only through set_free_until()
         — see 39_free_to_jam.sql, which grants exactly that. */
@@ -367,6 +367,24 @@
       call(async () => {
         const me = await uid();
         return sb.from("profiles").select(PROFILE_COLUMNS).eq("id", me).single();
+      }),
+
+    /*  PRE-REGISTRATION (53_prelaunch.sql).
+        handleStatus: is this @name free? Works signed in or out.
+        claimHandle: take it now and hold it for 24 hours while
+          sign-up finishes, so nobody else can in the meantime.
+        setInviter: who sent you (their handle), once, in your
+          first day.
+        invites: who joined through your link.
+        founding: is this person a founding member? */
+    handleStatus: (h) => call(() => sb.rpc("handle_status", { p_handle: h })),
+    claimHandle: (h) => call(() => sb.rpc("claim_handle", { p_handle: h })),
+    setInviter: (h) => call(() => sb.rpc("set_my_inviter", { p_handle: h })),
+    invites: () => call(() => sb.rpc("my_invites")),
+    founding: (id) =>
+      call(async () => {
+        const r = await sb.from("profiles").select("founding_member").eq("id", id).maybeSingle();
+        return { data: !!(r.data && r.data.founding_member), error: r.error };
       }),
 
     get: (id) =>

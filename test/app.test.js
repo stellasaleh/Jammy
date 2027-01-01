@@ -61,6 +61,11 @@ function makeAPI(opts = {}) {
       onChange: () => {},
     },
     profile: {
+      handleStatus: async (h) => ({ data: { handle: h, available: true, message: "@" + h + " is free.", suggestions: [] }, error: null }),
+      claimHandle: async (h) => ({ data: { claimed: true, available: true, handle: h }, error: null }),
+      setInviter: async () => ({ data: true, error: null }),
+      invites: async () => ({ data: [], error: null }),
+      founding: async () => ({ data: false, error: null }),
       create: async (f) => { log.push("createProfile:" + f.handle); return opts.createFails ? err(opts.createFails) : { data: { id: "u1", handle: f.handle, display_name: f.name, city: f.city, instruments: f.instruments, genres: f.genres, looking_for: f.lookingFor, rehearsal_days: f.days }, error: null }; },
       mine: async () => { log.push("loadMe"); return opts.profile ? { data: opts.profile, error: null } : { data: null, error: null }; },
       /* setLocationFails lets a test hold srvLoc still. Saving a location

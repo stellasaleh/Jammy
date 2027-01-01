@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claim your name on Jammy</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/app/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/app/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/app/icons/icon-180.png">
+<meta name="description" content="Jammy is coming to iPhone and Android. Claim your @name now and your account is ready on launch day. Free for musicians.">
+<meta property="og:title" content="Claim your @name on Jammy">
+<meta property="og:description" content="Find musicians near you to play with. Join before launch and be a founding member. Free.">
+<meta property="og:image" content="https://jammy.social/img/app-discover-dark.webp">
+<meta property="og:url" content="https://jammy.social/join/">
+<meta name="theme-color" content="#120A0D" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#F7F0E4" media="(prefers-color-scheme:light)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<!--
+  PRE-REGISTRATION: jammy.social/join
+
+  Stella, 1 Jan 2027: "I want to open up Jammy to preregistration.
+  Right now it's just a web app, but I want people to know about it
+  for when I launch and so that they immediately get an account
+  started or set up when the app does come out ... I will promote
+  this on its instagram ... make sure that two people can't take the
+  same handle"
+
+  The link for her Instagram bio. One job: pick an @name, see at once
+  whether it's free, and go and make the account. The account is a
+  real Jammy account, the same one the phone apps will sign in to.
+
+  The handle is CHECKED here but not yet taken: a page anyone can
+  open without an account can't hold names for people, or one person
+  could hold them all. It is taken, and held for 24 hours, the moment
+  they confirm their email and press Continue on the name screen
+  (claim_handle in backend/53_prelaunch.sql). The page says so.
+
+  ?from=<handle> is an invite link: it's passed on to sign-up, which
+  records who invited whom once the account exists.
+-->
+<style>
+:root{
+  --bg:#120A0D;--surface:#1E1318;--s2:#2A1D22;--line:rgba(247,240,228,.13);--line2:rgba(247,240,228,.22);
+  --text:#F7F0E4;--dim:rgba(247,240,228,.62);--mag:#E5285C;--amber:#F58220;--ok:#4FD6A8;--bad:#FF7A8A;
+  --gut:20px;
+  color-scheme:dark;box-sizing:border-box;
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){
+    --bg:#F7F0E4;--surface:#FFFDF7;--s2:#ECE0CE;--line:rgba(26,16,18,.13);--line2:rgba(26,16,18,.24);
+    --text:#1A1012;--dim:#5E4C48;--mag:#C9174A;--amber:#B85C08;--ok:#0E7D5E;--bad:#B3123F;color-scheme:light}
+}
+@media (min-width:600px){:root{--gut:28px}}
+*,*::before,*::after{box-sizing:inherit}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Inter Tight","Helvetica Neue",Arial,sans-serif;font-size:17px;line-height:1.6;
+  padding-bottom:env(safe-area-inset-bottom,0px)}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--mag);outline-offset:3px}
+.wrap{max-width:1080px;margin:0 auto;
+  padding-left:max(var(--gut),env(safe-area-inset-left,0px));
+  padding-right:max(var(--gut),env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;text-wrap:balance}
+
+nav{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top,0px);
+  background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line)}
+.navin{display:flex;align-items:center;gap:12px;min-height:64px}
+.word{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:25px;letter-spacing:-.045em;
+  background:linear-gradient(96deg,var(--mag) 5%,#F2553F 52%,var(--amber) 96%);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.navcta{margin-left:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:15px;
+  min-height:44px;padding:0 20px;border-radius:999px;background:var(--mag);color:#fff;white-space:nowrap;
+  box-shadow:0 10px 28px -14px var(--mag)}
+.btn.ghost{background:transparent;border:1px solid var(--line2);color:var(--text);box-shadow:none}
+.btn.big{min-height:54px;font-size:17px;padding:0 26px}
+.btn[aria-disabled="true"]{opacity:.45;pointer-events:none;box-shadow:none}
+.btn:active{transform:scale(.98)}
+
+.hero{display:grid;gap:40px;padding:44px 0 20px}
+@media (min-width:900px){.hero{grid-template-columns:1.05fr .95fr;align-items:center;padding:76px 0 40px}}
+.eyebrow{font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--mag);margin:0 0 14px}
+h1{font-size:clamp(40px,9vw,66px);line-height:1;letter-spacing:-.04em;margin:0 0 18px}
+h1 em{font-style:normal;white-space:nowrap;background:linear-gradient(96deg,var(--mag),#F2553F 55%,var(--amber));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:19px;color:var(--dim);margin:0 0 26px;max-width:46ch}
+
+/* the claim box */
+.claim{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;max-width:520px}
+.invited{font-size:14px;color:var(--dim);margin:0 0 10px}
+.invited b{color:var(--text)}
+.hfield{display:flex;align-items:center;border:1.5px solid var(--line2);border-radius:14px;background:var(--bg);
+  padding:0 14px;min-height:56px;transition:border-color .15s}
+.hfield:focus-within{border-color:var(--mag)}
+.hfield.ok{border-color:var(--ok)}
+.hfield.bad{border-color:var(--bad)}
+.hfield .at{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:22px;color:var(--dim);margin-right:2px}
+.hfield input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:20px;font-weight:600;
+  color:var(--text);-webkit-text-fill-color:var(--text);caret-color:var(--mag);padding:12px 0}
+.hfield input::placeholder{color:var(--dim);-webkit-text-fill-color:var(--dim);font-weight:500}
+.status{min-height:26px;margin:10px 2px 0;font-size:15px;line-height:1.45}
+.status.ok{color:var(--ok)}
+.status.bad{color:var(--bad)}
+.status .tick{font-weight:700}
+.sugs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+.sugs button{border:1px solid var(--line2);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600}
+.sugs button:hover{border-color:var(--mag);color:var(--mag)}
+.claim .btn{width:100%;margin-top:14px}
+.claim .fine{font-size:13px;color:var(--dim);margin:12px 2px 0;line-height:1.5}
+.count{margin:18px 0 0;font-size:15px;color:var(--dim)}
+.count b{color:var(--text);font-family:"Bricolage Grotesque",sans-serif;font-size:19px}
+
+/* the badge, as it looks on a profile */
+.card{max-width:360px;width:100%;margin:0 auto;border-radius:28px;background:var(--surface);
+  border:1px solid var(--line);padding:26px 22px;text-align:center;box-shadow:0 30px 70px -36px rgba(0,0,0,.75)}
+.card .av{width:92px;height:92px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;
+  font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:36px;color:#fff;
+  background:linear-gradient(135deg,var(--mag),#7A28D6)}
+.card h3{margin:0;font-size:26px;letter-spacing:-.03em;line-height:1.1}
+.card .h{color:var(--dim);font-size:15px;margin:4px 0 12px;overflow-wrap:anywhere}
+.fm{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;letter-spacing:.02em;
+  padding:6px 12px;border-radius:999px;color:var(--mag);
+  background:color-mix(in srgb,var(--mag) 12%,transparent);border:1px solid color-mix(in srgb,var(--mag) 35%,transparent)}
+.fm svg{width:14px;height:14px}
+.card .meta{font-family:"JetBrains Mono",monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--dim);margin:14px 0 0}
+
+section{padding:56px 0;border-top:1px solid var(--line)}
+@media (min-width:900px){section{padding:80px 0}}
+h2{font-size:clamp(30px,6vw,42px);letter-spacing:-.032em;line-height:1.05;margin:0 0 28px}
+.points{list-style:none;margin:0;padding:0;display:grid;gap:22px}
+@media (min-width:760px){.points{grid-template-columns:repeat(3,1fr);gap:28px}}
+.points li{border-top:2px solid var(--mag);padding-top:14px}
+.points b{display:block;font-size:19px;margin-bottom:6px;font-family:"Bricolage Grotesque",sans-serif;letter-spacing:-.01em}
+.points span{color:var(--dim);font-size:16px}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;gap:16px;max-width:640px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:start;font-size:17px}
+.steps li::before{content:counter(s);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
+  background:var(--s2);font-weight:700;font-family:"Bricolage Grotesque",sans-serif}
+.steps span{color:var(--dim)}
+.steps b{display:block}
+
+footer{border-top:1px solid var(--line);padding:34px 0 48px;color:var(--dim);font-size:14.5px}
+.foot{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.foot .word{font-size:21px;margin-right:auto}
+.foot a:hover{color:var(--mag)}
+.foot + p{margin:14px 0 0;font-size:14px}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap navin">
+  <a class="word" href="../index.html" aria-label="Jammy home">Jammy</a>
+  <div class="navcta"><a class="btn ghost" href="../app/">Open Jammy</a></div>
+</div></nav>
+
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <p class="eyebrow">Coming to iPhone and Android</p>
+      <h1>Claim your <em>@name.</em></h1>
+      <p class="sub">Join Jammy before launch and your account is waiting for you on day one: same email, same profile, nothing to set up twice. Everyone who joins now is a founding member.</p>
+
+      <div class="claim" id="claim">
+        <p class="invited" id="invited" hidden></p>
+        <label for="h" class="visually-hidden" style="position:absolute;left:-9999px">Your handle</label>
+        <div class="hfield" id="hfield">
+          <span class="at" aria-hidden="true">@</span>
+          <input id="h" type="text" inputmode="text" autocomplete="username" autocapitalize="none" autocorrect="off"
+                 spellcheck="false" maxlength="21" placeholder="yourname" aria-describedby="status">
+        </div>
+        <div class="status" id="status" aria-live="polite"></div>
+        <div class="sugs" id="sugs"></div>
+        <a class="btn big" id="go" href="../app/" aria-disabled="true">Claim it</a>
+        <p class="fine">It's yours the moment you confirm your email on the next screen. Jammy is free, and for people 18 and over.</p>
+        <p class="count" id="count" hidden></p>
+      </div>
+    </div>
+
+    <div class="card" aria-hidden="true">
+      <div class="av" id="card-av">J</div>
+      <h3 id="card-name">You</h3>
+      <div class="h" id="card-h">@yourname</div>
+      <span class="fm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.6 6.1 6.6.5-5 4.3 1.6 6.4L12 16.4l-5.8 3.4 1.6-6.4-5-4.3 6.6-.5z"/></svg>Founding member</span>
+      <p class="meta">Trumpet · Keys · Boston</p>
+    </div>
+  </div>
+</main>
+
+<section><div class="wrap">
+  <h2>Why join now</h2>
+  <ul class="points">
+    <li><b>Your @name, before anyone else</b><span>One name per person, and it stays yours. Nobody can take it while you finish signing up.</span></li>
+    <li><b>Founding member, for good</b><span>Everyone who joins before launch gets the mark on their profile. It can't be earned later.</span></li>
+    <li><b>Start finding people now</b><span>Jammy already works in your browser. Find musicians near you, message them, start a band.</span></li>
+  </ul>
+</div></section>
+
+<section><div class="wrap">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><div><b>Pick your @name above</b><span>We'll tell you straight away if it's free.</span></div></li>
+    <li><div><b>Confirm your email</b><span>We send you a code. That's your account: no password to remember.</span></div></li>
+    <li><div><b>Say what you play</b><span>A minute or two. Then you're in.</span></div></li>
+    <li><div><b>On launch day, sign in on your phone</b><span>Same email, and everything's already there. We'll let you know when the apps are out.</span></div></li>
+  </ol>
+</div></section>
+
+<footer><div class="wrap">
+  <div class="foot">
+    <a class="word" href="../index.html">Jammy</a>
+    <a href="../index.html">Home</a>
+    <a href="../privacy.html">Privacy</a>
+    <a href="../terms.html">Terms</a>
+    <a href="mailto:contact@jammy.social">contact@jammy.social</a>
+  </div>
+  <p>© <span id="yr">2027</span> Jammy LLC</p>
+</div></footer>
+
+<script src="../app/supabase.js"></script>
+<script src="../app/config.js"></script>
+<script>
+"use strict";
+var LIVE = !!(window.JAMMY_LIVE && window.supabase && window.JAMMY_CONFIG);
+var sb = null;
+try { if (LIVE) sb = window.supabase.createClient(window.JAMMY_CONFIG.url, window.JAMMY_CONFIG.anonKey,
+  { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }); } catch (e) { LIVE = false; }
+
+var $ = function (id) { return document.getElementById(id); };
+$("yr").textContent = new Date().getFullYear();
+
+/*  The counter only appears once it's worth showing: "7 musicians
+    have joined" reads as empty, not exclusive. */
+var SHOW_COUNT_FROM = 50;
+
+var params = new URLSearchParams(location.search);
+function clean(h) { return String(h || "").replace(/^@/, "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20); }
+var from = clean(params.get("from"));
+if (from) {
+  $("invited").hidden = false;
+  $("invited").innerHTML = "<b></b> invited you to Jammy.";
+  $("invited").querySelector("b").textContent = "@" + from;
+}
+
+//  not "status": that is already window.status, a string, in every browser
+var input = $("h"), go = $("go"), statusEl = $("status"), sugs = $("sugs"), field = $("hfield");
+var timer = null, asked = 0, current = "";
+
+function link(h) {
+  var q = new URLSearchParams();
+  if (h) q.set("handle", h);
+  if (from) q.set("from", from);
+  q.set("src", "join");
+  return "../app/?" + q.toString();
+}
+function setState(kind, msg) {
+  field.className = "hfield" + (kind ? " " + kind : "");
+  statusEl.className = "status" + (kind ? " " + kind : "");
+  statusEl.textContent = msg || "";
+}
+function paintCard(h) {
+  $("card-h").textContent = "@" + (h || "yourname");
+  $("card-av").textContent = (h || "j").charAt(0).toUpperCase();
+}
+function ready(h) {
+  go.setAttribute("aria-disabled", "false");
+  go.href = link(h);
+  go.textContent = "Claim @" + h;
+}
+function notReady() {
+  go.setAttribute("aria-disabled", "true");
+  go.textContent = "Claim it";
+}
+
+async function check(h) {
+  var mine = ++asked;
+  if (!LIVE) {
+    //  No database (a copy of the site, or a test): still let them go
+    //  on; the sign-up screen checks for real.
+    setState("", ""); ready(h); return;
+  }
+  setState("", "Checking…");
+  var r;
+  try { r = await sb.rpc("handle_status", { p_handle: h }); } catch (e) { r = { error: e }; }
+  if (mine !== asked) return;          // they've typed more since
+  if (r.error || !r.data) {
+    setState("", "Couldn't check right now. You can still go on; we'll check on the next screen.");
+    ready(h); return;
+  }
+  var d = r.data;
+  sugs.innerHTML = "";
+  if (d.available) {
+    setState("ok", "✓ @" + d.handle + " is free");
+    ready(d.handle);
+  } else {
+    setState("bad", d.message);
+    notReady();
+    (d.suggestions || []).forEach(function (s) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = "@" + s;
+      b.onclick = function () { input.value = s; onInput(); input.focus(); };
+      sugs.appendChild(b);
+    });
+  }
+}
+
+function onInput() {
+  var h = clean(input.value);
+  if (input.value !== h) input.value = h;   // only letters, numbers and _ ever appear
+  paintCard(h);
+  sugs.innerHTML = "";
+  clearTimeout(timer);
+  current = h;
+  if (!h) { setState("", ""); notReady(); return; }
+  if (h.length < 3) { setState("", "At least 3 letters, numbers or underscores."); notReady(); return; }
+  notReady();
+  timer = setTimeout(function () { if (current === h) check(h); }, 300);
+}
+input.addEventListener("input", onInput);
+input.addEventListener("keydown", function (e) {
+  if (e.key === "Enter" && go.getAttribute("aria-disabled") === "false") location.href = go.href;
+});
+go.addEventListener("click", function (e) {
+  if (go.getAttribute("aria-disabled") === "true") e.preventDefault();
+});
+
+var pre = clean(params.get("handle"));
+if (pre) { input.value = pre; onInput(); }
+
+(async function counts() {
+  if (!LIVE) return;
+  try {
+    var r = await sb.rpc("prelaunch_stats", { p_city: null });
+    if (r.error || !r.data || r.data.members < SHOW_COUNT_FROM) return;
+    $("count").hidden = false;
+    $("count").innerHTML = "<b></b> musicians have joined so far.";
+    $("count").querySelector("b").textContent = r.data.members.toLocaleString();
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

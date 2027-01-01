@@ -939,6 +939,19 @@ button.bavbig,button.avbig{cursor:pointer}
 .mq-hist.rev b{text-decoration:line-through}
 .mq-acts{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
 .mq-acts .btn{flex:1 1 46%}
+.founding{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;letter-spacing:.02em;
+  padding:4px 10px;border-radius:999px;margin-top:8px;color:var(--mag-ink,var(--mag));
+  background:color-mix(in srgb,var(--mag) 12%,transparent);border:1px solid color-mix(in srgb,var(--mag) 35%,transparent)}
+.founding svg{width:12px;height:12px;flex:none}
+.hstat{font-size:13px;margin-top:6px;min-height:18px;color:var(--dim)}
+.hstat.ok{color:var(--ok,#2a9d6f)}
+.hstat.bad{color:var(--mag-ink,var(--mag))}
+.hsugs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hsugs:empty{display:none}
+.pick.sm{min-height:32px;padding:4px 12px;font-size:13px}
+.invlink{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600;
+  overflow-wrap:anywhere;background:var(--bg);user-select:all;-webkit-user-select:all}
+.invrow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .crow .nb{background:var(--mag);color:#fff;font-size:11px;font-weight:700;min-width:20px;height:20px;
   padding:0 6px;border-radius:999px;display:grid;place-items:center;flex:none}
 .crow .nb[hidden]{display:none}
@@ -2355,8 +2368,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2026-12-31a"></script>
-<script src="api.js?v=2026-12-31a"></script>
+<script src="config.js?v=2027-01-01a"></script>
+<script src="api.js?v=2027-01-01a"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -2364,6 +2377,27 @@ a.evrow{text-decoration:none;color:inherit}
    Every data path below checks this, so the demo keeps working
    untouched until the keys are in place. */
 const LIVE = !!(window.JAMMY_LIVE && window.JammyAPI);
+/*  ARRIVING FROM jammy.social/join (53_prelaunch.sql)
+
+    ?handle= is the @name they picked there, filled in for them on the
+    name screen; ?from= is whoever's invite link they came by. Both
+    are kept for a week, because signing up goes through an email
+    code and may finish in another tab or tomorrow. */
+const JOIN=(()=>{
+  const clean=h=>String(h||"").replace(/^@/,"").toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,20);
+  let j={};
+  try{j=JSON.parse(localStorage.getItem("jammy:join")||"{}")||{}}catch(e){}
+  if(j.at&&Date.now()-j.at>7*864e5)j={};
+  try{
+    const q=new URLSearchParams(location.search);
+    const h=clean(q.get("handle")),f=clean(q.get("from"));
+    if(h||f){
+      j={handle:h||j.handle||"",from:f||j.from||"",at:Date.now()};
+      localStorage.setItem("jammy:join",JSON.stringify(j));
+    }
+  }catch(e){}
+  return j;
+})();
 /* ============ utils ============ */
 const $=s=>document.querySelector(s);
 const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
@@ -3410,7 +3444,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2026-12-31a";
+const BUILD="2027-01-01a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -11590,16 +11624,31 @@ async function loadMyInvites(){
 }
 
 /* ============ profile sheet ============ */
+/*  FOUNDING MEMBER (53_prelaunch.sql): everyone whose account was
+    made before launch. Set by the database, never by the app. */
+const FOUNDING_BADGE=`<span class="founding" title="Joined Jammy before launch"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.6 6.1 6.6.5-5 4.3 1.6 6.4L12 16.4l-5.8 3.4 1.6-6.4-5-4.3 6.6-.5z"/></svg>Founding member</span>`;
+const FOUNDING={};
+async function paintFounding(id){
+  if(!LIVE||!/^[0-9a-f-]{36}$/i.test(String(id))||!JammyAPI.profile.founding)return;
+  if(!(id in FOUNDING)){
+    const r=await JammyAPI.profile.founding(id);
+    FOUNDING[id]=!r.error&&!!r.data;
+  }
+  const slot=document.getElementById("pf-founding");
+  if(slot&&FOUNDING[id])slot.innerHTML=FOUNDING_BADGE;
+}
 function openProfile(id){
   /* never do nothing: a tap that silently fails reads as a broken app */
   const p=personOr(id);
+  setTimeout(()=>paintFounding(p.id||id),0);
   const b=$("#sheetbody");
   b.innerHTML=`<div class="grabber"></div>
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
       ${zoomableAvatar(p,68)}
       <div style="flex:1;min-width:0"><h2 style="font-size:26px;letter-spacing:-.035em;line-height:1.05">${esc(p.name)}</h2>
         <div class="ey" style="margin-top:7px">${esc([p.role,p.city].filter(Boolean).join(" \u00B7 "))}</div>
-        ${p.handle?`<div class="dimtext" style="font-size:13px;margin-top:3px">${esc(p.handle)}</div>`:""}</div>
+        ${p.handle?`<div class="dimtext" style="font-size:13px;margin-top:3px">${esc(p.handle)}</div>`:""}
+        <span id="pf-founding"></span></div>
     </div>
     ${p.unknown?`<p class="dimtext" style="font-size:13px;margin:0 0 12px;line-height:1.5">
       Jammy can't load this person's details right now — they may have left, or
@@ -11869,6 +11918,7 @@ function renderYou(){
     <h2 class="youname">${esc(me.name||"You")}</h2>
     <div class="ey youmeta">${esc([me.role||"Add your instrument",me.city].filter(Boolean).join(" \u00B7 "))}</div>
     ${me.handle?`<div class="dimtext" style="font-size:13px;margin-top:3px">${esc(me.handle)}</div>`:""}
+    ${me.founding?FOUNDING_BADGE:""}
     ${me.bio?`<p class="youbio">${esc(me.bio)}</p>`:""}
     ${genres.length?`<div class="youtags">${genres.map(g=>`<span class="chip">${esc(g)}</span>`).join("")}</div>`:""}
     <button class="btn ghost youedit" id="me-edit">Edit profile</button>`;
@@ -12007,6 +12057,8 @@ function renderYou(){
   y.appendChild(el("div","sechead",`<h2>Settings</h2>`));
   const set=el("div");set.style.padding="0 18px";
   const SETTINGS=[
+   ["Invite musicians",()=>INVITED_COUNT?(INVITED_COUNT+" joined with your link"):"Your link, to share anywhere",
+    ()=>openInvite()],
    ["Push notifications",()=>S.account&&S.account.notifications?"On · messages, connections, band reminders":"Off · tap to turn on",
     ()=>{S.account=S.account||{};S.account.notifications=!S.account.notifications;save();
       if(S.account.notifications&&window.Notification&&Notification.requestPermission){try{Notification.requestPermission()}catch(e){}}
@@ -13893,6 +13945,7 @@ function openReport(id,target){
     if(alsoBlock)blocked=await blockUser(id,reason,note);
     refreshDiscover();renderFeed();renderChats();renderYou();
     if(LIVE)loadSafetyBadge();
+if(LIVE)loadInvites().then(r=>{if(r&&r.length)renderYou()});
     reportSent({reason,kind,what,first,already:res.already,blocked:alsoBlock&&blocked});
   };
   const bo=$("#rp-blockonly");
@@ -13945,6 +13998,67 @@ function reportSent(o){
 }
 
 const FLAG='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 21V4.5h14l-3 4.5 3 4.5H5"/></svg>';
+
+/* ============================================================
+   INVITE MUSICIANS (53_prelaunch.sql)
+
+   Your own link, jammy.social/join?from=<you>. Whoever signs up
+   through it is recorded as invited by you, and you see who. The
+   link goes to the join page rather than straight into the app
+   because that page is made to be opened cold, from an Instagram
+   bio or a group chat, by somebody who has never heard of Jammy.
+   ============================================================ */
+var INVITED_COUNT=0;   // var: the settings list can be drawn before this line runs
+function inviteLink(){
+  const h=cleanHandle(S.me&&S.me.handle);
+  return "https://jammy.social/join/"+(h&&LIVE?"?from="+h:"");
+}
+async function loadInvites(){
+  if(!LIVE||!JammyAPI.profile.invites)return [];
+  const r=await JammyAPI.profile.invites();
+  if(r.error)return null;
+  INVITED_COUNT=(r.data||[]).length;
+  return r.data||[];
+}
+async function openInvite(){
+  const link=inviteLink();
+  const sb=$("#sheetbody");
+  sb.innerHTML=`<div class="grabber"></div>
+    <h2 class="sheeth">Invite musicians</h2>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px;line-height:1.55">Jammy gets better with every player near you. Send your link to your bandmates, your jam night, your group chats.${LIVE?" Anyone who joins before launch is a founding member.":""}</p>
+    <div class="invlink"><span id="inv-url">${esc(link)}</span></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn" id="inv-copy" style="flex:1">Copy link</button>
+      ${navigator.share?`<button class="btn ghost" id="inv-share" style="flex:1">Share</button>`:""}
+    </div>
+    <h3 class="mq-h" style="margin-top:22px">Joined with your link</h3>
+    <div id="inv-list"><p class="dimtext" style="font-size:13.5px">${LIVE?"Loading\u2026":"In the demo, nobody can join through your link."}</p></div>`;
+  $("#sheet").classList.add("on");
+  $("#inv-copy").onclick=async()=>{
+    const b=$("#inv-copy");
+    try{await navigator.clipboard.writeText(link);b.textContent="Copied"}
+    catch(e){
+      const r=document.createRange();r.selectNodeContents($("#inv-url"));
+      const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
+      toast("Selected. Copy it from here");
+    }
+  };
+  const sh=$("#inv-share");
+  if(sh)sh.onclick=()=>{try{navigator.share({title:"Jammy",text:"Come find musicians near you on Jammy.",url:link}).catch(()=>{})}catch(e){}};
+  if(!LIVE)return;
+  const rows=await loadInvites();
+  const host=$("#inv-list");if(!host)return;
+  if(rows===null){host.innerHTML=`<p class="dimtext" style="font-size:13.5px">Couldn't load this right now.</p>`;return}
+  if(!rows.length){host.innerHTML=`<p class="dimtext" style="font-size:13.5px">Nobody yet. When someone signs up through your link, they'll show here.</p>`;return}
+  host.innerHTML="";
+  rows.forEach(x=>{
+    const r=el("div","invrow");
+    r.innerHTML=`<div class="av" style="width:36px;height:36px;flex:none">${avatarOf({id:x.handle,name:x.display_name,photo_path:x.photo_path})}</div>
+      <div style="min-width:0"><b>${esc(x.display_name||"")}</b><div class="addim">@${esc(x.handle)} \u00b7 joined ${esc(dayPhrase(x.joined_at).toLowerCase())}</div></div>`;
+    host.appendChild(r);
+  });
+  renderYou();
+}
 
 /* ============================================================
    SUPPORT INBOX — Facebook's name for it, and what it holds there:
@@ -16595,6 +16709,8 @@ function authMessage(e){
       be shown as they are. */
   if(m.includes("permission denied")||m.includes("jwt expired")||m.includes("jwt")&&m.includes("invalid"))
     return "You're not signed in right now. Reload Jammy and sign in to carry on.";
+  if(m.includes("handle is taken"))return "That handle is taken. Pick another.";
+  if(m.includes("kept for jammy"))return "That handle is kept for Jammy itself. Pick another.";
   if(m.includes("duplicate")||m.includes("unique")){
     if(m.includes("handle"))return "That handle is taken — pick another.";
     return "That's already registered.";
@@ -16636,6 +16752,7 @@ function adoptProfile(r){
        know which file to remove when it is replaced */
     photo:r.photo_path||null,
     photoPath:r.photo_path||null,
+    founding:!!r.founding_member,
     loc:S.me&&S.me.loc?S.me.loc:{...HOME},
     /* never carry the demo's recording into a real account */
     tracks:(S.me&&S.me.tracks||[]).filter(t=>t&&t.title!=="Kitchen Demo")};
@@ -17602,14 +17719,69 @@ function renderStep(){
     body.innerHTML=`<h1>What should people call you?</h1>
       <p class="sub">Use the name you'd give at a gig. You can change it later.</p>
       <div class="field"><label>Name</label><input id="ob-name" placeholder="Alex Moreno" autocomplete="name"></div>
-      <div class="field"><label>Handle</label><input id="ob-handle" placeholder="@alexmoreno"></div>
+      <div class="field"><label>Handle</label><input id="ob-handle" placeholder="@alexmoreno" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="ob-hstat">
+        <div class="hstat" id="ob-hstat" aria-live="polite"></div><div class="hsugs" id="ob-hsugs"></div></div>
       <div class="field"><label>City</label><input id="ob-city" autocomplete="address-level2"></div>`;
     foot.innerHTML=`<button class="btn" id="ob-next" disabled>Continue</button>`;
     const n=$("#ob-name"),h=$("#ob-handle"),c=$("#ob-city"),next=$("#ob-next");
+    const hs=$("#ob-hstat"),sg=$("#ob-hsugs");
+    /*  ONE @NAME PER PERSON, CHECKED AS YOU TYPE AND TAKEN ON CONTINUE.
+
+        It used to be checked only when the very last button was
+        pressed, six screens later: "That handle is taken" after
+        you'd set up everything else, and in those minutes anybody
+        could take it. Now it's checked as you type (handle_status)
+        and taken the moment you press Continue (claim_handle),
+        which holds it for you for 24 hours while you finish. Two
+        people pressing Continue on the same name at the same
+        instant: one gets it, the other is told here and offered
+        alternatives. 53_prelaunch.sql. */
+    let hAsked=0,hTimer=null,hOK=null;
+    const hPaint=(cls,msg,list)=>{
+      hs.className="hstat"+(cls?" "+cls:"");hs.textContent=msg||"";
+      sg.innerHTML="";
+      (list||[]).forEach(x=>{const b=el("button","pick sm","@"+x);b.type="button";
+        b.onclick=()=>{h.value="@"+x;h.dataset.touched="1";hCheck()};sg.appendChild(b)});
+    };
+    const hCheck=()=>{
+      const v=cleanHandle(h.value);
+      clearTimeout(hTimer);hOK=null;
+      if(!LIVE||!JammyAPI.profile.handleStatus){hPaint("","");return}
+      if(v.length<3){hPaint("",v?"At least 3 letters, numbers or underscores.":"");return}
+      const mine=++hAsked;
+      hTimer=setTimeout(async()=>{
+        const r=await JammyAPI.profile.handleStatus(v);
+        if(mine!==hAsked)return;
+        if(r.error||!r.data){hPaint("","");return}
+        hOK=!!r.data.available;
+        hPaint(hOK?"ok":"bad",hOK?"\u2713 @"+r.data.handle+" is free":r.data.message,r.data.suggestions);
+      },300);
+    };
     const check=()=>{next.disabled=!(n.value.trim()&&c.value.trim())};
-    n.oninput=()=>{check();if(!h.dataset.touched)h.value="@"+n.value.toLowerCase().replace(/[^a-z0-9]/g,"")};
-    h.oninput=()=>{h.dataset.touched="1"};c.oninput=check;
-    next.onclick=()=>{obDraft.name=n.value.trim();obDraft.handle=h.value.trim()||"@user";obDraft.city=c.value.trim();obGo(5)};
+    if(obDraft.handle){h.value=obDraft.handle;h.dataset.touched="1"}
+    else if(JOIN.handle){h.value="@"+JOIN.handle;h.dataset.touched="1"}
+    if(obDraft.name)n.value=obDraft.name;
+    if(obDraft.city)c.value=obDraft.city;
+    check();if(h.value)hCheck();
+    n.oninput=()=>{check();if(!h.dataset.touched){h.value="@"+n.value.toLowerCase().replace(/[^a-z0-9]/g,"");hCheck()}};
+    h.oninput=()=>{h.dataset.touched="1";hCheck()};c.oninput=check;
+    next.onclick=async()=>{
+      obDraft.name=n.value.trim();obDraft.city=c.value.trim();
+      let v=cleanHandle(h.value)||cleanHandle(n.value);
+      if(v.length<3)v=(v+"user").slice(0,20);
+      obDraft.handle="@"+v;
+      if(LIVE&&JammyAPI.profile.claimHandle){
+        next.disabled=true;next.textContent="Checking @"+v+"\u2026";
+        const r=await JammyAPI.profile.claimHandle(v);
+        next.textContent="Continue";check();
+        if(r.error&&!/claim_handle|function/i.test(String(r.error.message||""))){toast(authMessage(r.error));return}
+        if(r.data&&r.data.claimed===false&&r.data.available===false){
+          hPaint("bad",r.data.message,r.data.suggestions);h.focus();
+          return;
+        }
+      }
+      obSave();obGo(5);
+    };
   }
 
   else if(st.id==="instruments"){
@@ -17775,6 +17947,11 @@ async function finishOnboarding(){
     if(r.error){obError(r.error);return}
     obClearError();
     if(r.data)adoptProfile(r.data);
+    /*  Came by somebody's invite link: say so, once. Never holds up
+        getting in. */
+    if(JOIN.from&&JammyAPI.profile.setInviter){
+      JammyAPI.profile.setInviter(JOIN.from).then(()=>{try{localStorage.removeItem("jammy:join")}catch(e){}});
+    }else{try{localStorage.removeItem("jammy:join")}catch(e){}}
   }
   S.account={method:obDraft.method,contact:obDraft.contact||null,dob:obDraft.dob,
     agreedAt:new Date().toISOString(),notifications:!!obDraft.notif,createdAt:new Date().toISOString(),
