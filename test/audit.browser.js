@@ -176,6 +176,7 @@ window.__api = {
            cancelEvent: () => ok(true), schedule_mine: () => ok([]),
            saveSetlist: () => ok([{ song_count: 0, saved_at: null }]), recentSetlists: () => ok([]),
            gigsNearMe: () => { log("gigsNearMe"); return maybe("gigs", POP ? gigs : []); },
+           gigPostsNear: () => { log("gigPostsNear"); return maybe("gigs", []); },
            page: () => ok([]), askToJoin: () => ok("sent"),
            requests: () => ok([]), requestCount: () => ok(0),
            /*  Band invitations. A brand-new person on an empty Jammy

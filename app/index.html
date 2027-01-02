@@ -2389,8 +2389,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2027-01-02c"></script>
-<script src="api.js?v=2027-01-02c"></script>
+<script src="config.js?v=2027-01-02d"></script>
+<script src="api.js?v=2027-01-02d"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -2404,6 +2404,19 @@ const LIVE = !!(window.JAMMY_LIVE && window.JammyAPI);
     name screen; ?from= is whoever's invite link they came by. Both
     are kept for a week, because signing up goes through an email
     code and may finish in another tab or tomorrow. */
+/*  Which app's built-in browser this is, or "" for a real browser.
+    Instagram, Facebook, TikTok and friends open links inside
+    themselves; Google and Apple sign-in refuse to run there. */
+const IN_APP_BROWSER=(()=>{
+  const ua=navigator.userAgent||"";
+  if(/Instagram/i.test(ua))return "Instagram";
+  if(/FBAN|FBAV|FB_IAB|FBIOS|FB4A/.test(ua))return "Facebook";
+  if(/musical_ly|BytedanceWebview|TikTok/i.test(ua))return "TikTok";
+  if(/Snapchat/i.test(ua))return "Snapchat";
+  if(/LinkedInApp/i.test(ua))return "LinkedIn";
+  if(/\bLine\//.test(ua))return "LINE";
+  return "";
+})();
 const JOIN=(()=>{
   const clean=h=>String(h||"").replace(/^@/,"").toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,20);
   let j={};
@@ -3465,7 +3478,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2027-01-02c";
+const BUILD="2027-01-02d";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -15650,7 +15663,7 @@ function openAddEvent(bandId,editing){
             phone's own calendar. min is today, except when editing a
             date that has already started, which must still be savable. -->
       <div class="field" style="flex:1.4"><label for="ne-date">Date</label>
-        <input id="ne-date" type="date" value="${isoDay(d0)}" min="${isoDay(Math.min(Date.now(),+d0))}"></div>
+        <input id="ne-date" type="date" value="${isoDay(d0)}" min="${isoDay(Math.min(Date.now(),+new Date(d0)))}"></div>
       <div class="field" style="flex:1"><label for="ne-time">Time</label><input id="ne-time" type="time" value="${hm0}"></div></div>
     <div class="field placefield"><label for="ne-place">Where</label>
       <div class="placein"><input id="ne-place" type="text" placeholder="Sound Museum, Room 214" value="${esc(ed?ed.place||"":"")}" autocomplete="off" enterkeyhint="search">
@@ -17650,7 +17663,18 @@ function renderStep(){
       google:`<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14a6 6 0 0 1 0-3.8V7.6H3.1a10 10 0 0 0 0 8.8L6.4 14z"/><path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.1 7.6l3.3 2.6C7.2 7.8 9.4 5.9 12 5.9z"/></svg>Continue with Google`,
       apple:`<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M16.3 12.8c0-2.4 2-3.5 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.6.9s-1.9-.9-3.1-.8c-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.8 2.4 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.1.8 1.3 0 2.1-1.2 2.9-2.3.9-1.3 1.3-2.6 1.3-2.7 0 0-2.5-1-2.6-3.9zM14 5.6c.7-.8 1.1-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>Continue with Apple`,
     };
-    const ways=["email","phone","google","apple"].filter(m=>!LIVE||AUTH_ON[m]);
+    /*  INSIDE INSTAGRAM'S OWN BROWSER, GOOGLE WILL NOT SIGN ANYONE IN.
+
+        "Link in bio" opens jammy.social inside Instagram, not Safari or
+        Chrome, and Google refuses every sign-in from a browser built
+        into another app (Error 403: disallowed_useragent). Apple does
+        the same. So there the buttons are dead ends, and the first
+        thing a new musician from the Instagram post would meet is an
+        error page. Email works anywhere: the code is typed in, there
+        is no link to follow out of the app. So inside those browsers
+        email is the only door, with one line on how to get Google. */
+    const inApp=IN_APP_BROWSER;
+    const ways=["email","phone","google","apple"].filter(m=>(!LIVE||AUTH_ON[m])&&!(inApp&&(m==="google"||m==="apple")));
     /*  One door, and it has to say so.
 
         This read "Create your free account", which is only half
@@ -17666,7 +17690,8 @@ function renderStep(){
         sign up again under a second address. */
     body.innerHTML=`<h1>Sign in to Jammy</h1>
       <p class="sub">New here, or coming back — it's the same button. We'll send a 6-digit code to check it's you. If you've used Jammy before, this takes you straight back to your account.</p>
-      ${ways.map((m,i)=>`<button class="authbtn${i===0?" primary":""}" data-m="${m}">${AUTHBTN[m]}</button>`).join("")}`;
+      ${ways.map((m,i)=>`<button class="authbtn${i===0?" primary":""}" data-m="${m}">${AUTHBTN[m]}</button>`).join("")}
+      ${inApp&&(!LIVE||AUTH_ON.google||AUTH_ON.apple)?`<p class="sub" id="ob-inapp" style="font-size:14px;margin-top:16px">You're in ${inApp}'s browser, where Google and Apple sign-in don't work. Email works fine here. To use Google instead, tap <b>•••</b> at the top and choose <b>Open in browser</b>.</p>`:""}`;
     foot.innerHTML=`<p class="fine">Jammy is 18+. We ask for your date of birth next and never show it to anyone.</p>`;
     body.querySelectorAll("[data-m]").forEach(b=>b.onclick=async()=>{
       const m=b.dataset.m;
