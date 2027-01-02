@@ -81,7 +81,8 @@ window.__api={
   map:{ nearby:()=>ok(window.__jams||[]),
         search:(q,near)=>{ window.__sent.searches=(window.__sent.searches||[]).concat([{q,near}]);
           return ok(/lilypad/i.test(q)?[{lat:42.3732,lng:-71.1006,name:"The Lilypad",place:"The Lilypad, Cambridge",
-            full:"The Lilypad, 1353 Cambridge Street, Inman Square, Cambridge, Massachusetts"}]:[]) },
+            full:"The Lilypad, 1353 Cambridge Street, Inman Square, Cambridge, Massachusetts"}]
+            :/^port townsend$/i.test(q)?[{lat:48.117,lng:-122.760,name:"Port Townsend",place:"Port Townsend",full:"Port Townsend, Washington"}]:[]) },
         reverse:(lat,lng)=>{ window.__sent.reverse=(window.__sent.reverse||0)+1; return ok({name:"Hampshire St",place:"Hampshire St, Cambridge"}) } },
   safety:{ block:()=>ok({}), unblock:()=>ok({}), report:()=>ok({}), disconnect:()=>ok({}), blocked:()=>ok([]) },
 };
@@ -292,8 +293,30 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
     ok(/press Post again/.test(await toastText()), "and says Post again skips it", await toastText());
     await p.click("#cp-go");
     await p.waitForTimeout(800);
-    ok(await p.evaluate((b) => window.__sent.posts.length === b + 1 && window.__sent.posts.slice(-1)[0].p_lat == null, before),
-       "and the second Post goes up without a pin");
+    /*  Stella, 2 Jan: a typed venue left the gig placed at the poster's
+        home in Discover. The second Post now takes the best match. */
+    ok(await p.evaluate((b) => window.__sent.posts.length === b + 1 && Math.abs(window.__sent.posts.slice(-1)[0].p_lat - 42.3732) < 1e-6, before),
+       "and the second Post places it at the best match for what was typed");
+
+    console.log("   a venue the map doesn't know, in a town it does");
+    await p.evaluate(() => { PIN = null; composerForm("show", null) });
+    await p.waitForTimeout(250);
+    await p.fill("#cf-venue", "Brigid's Loft, Port Townsend");
+    await p.fill("#cf-when", inDays(1));
+    await p.fill("#cf-time", "18:30");
+    const before2 = await p.evaluate(() => window.__sent.posts.length);
+    await p.click("#cp-go"); await p.waitForTimeout(1500);
+    await p.click("#cp-go"); await p.waitForTimeout(1200);
+    const bl = await p.evaluate(() => window.__sent.posts.slice(-1)[0]);
+    ok(await p.evaluate((b) => window.__sent.posts.length === b + 1, before2) && Math.abs(bl.p_lat - 48.117) < 1e-6 && /Brigid's Loft, Port Townsend/.test(bl.p_place),
+       "it's placed in Port Townsend, keeping the venue's name", JSON.stringify({ lat: bl.p_lat, place: bl.p_place }));
+
+    console.log("   gig times carry their time zone");
+    const tzs = await p.evaluate(() => ({ sent: window.__sent.posts.slice(-1)[0].p_fields.tz, local: LOCAL_TZ,
+      la: zonedISO("2027-01-02", "18:30", "America/Los_Angeles"), ny: zonedISO("2027-07-04", "20:00", "America/New_York") }));
+    ok(tzs.sent && tzs.sent === tzs.local, "a gig is sent with the poster's time zone", JSON.stringify(tzs));
+    ok(tzs.la === "2027-01-03T02:30:00.000Z", "6:30 PM Pacific is worked out as 6:30 PM Pacific", tzs.la);
+    ok(tzs.ny === "2027-07-05T00:00:00.000Z", "summer time too", tzs.ny);
 
     console.log("   no map in the composer");
     await p.evaluate(() => { PIN = null; composerForm("show", null) });

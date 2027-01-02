@@ -62,6 +62,25 @@ try {
   ok(!list(near).includes(tonight), "nothing from a banned account");
   db.sql(`update profiles set is_banned = false where id = '${sophia}'`);
 
+  console.log("\nTIME ZONES (57_gig_times.sql)");
+  const oldGig = db.sql(`insert into posts(author_id, tag, body, fields) values ('${sophia}', 'show', 'old', '{"when":"2027-01-02","time":"18:30"}') returning id`);
+  r = tries(() => { const q = fs.readFileSync(path.join(BACKEND, "57_gig_times.sql"), "utf8"); db.sql(q); db.sql(q); });
+  ok(!r.err, "57_gig_times.sql installs, twice", r.err);
+  ok(db.sql(`select fields->>'tz' from posts where id = '${oldGig}'`) === "America/Los_Angeles",
+     "a gig posted before today from Bainbridge is given Pacific time");
+  const when = (f) => db.sql(`select to_char(jammy_event_at('show', '${f}'::jsonb) at time zone 'UTC', 'YYYY-MM-DD HH24:MI')`);
+  ok(when('{"when":"2027-01-02","time":"18:30","tz":"America/Los_Angeles"}') === "2027-01-03 02:30",
+     "6:30 PM in Port Townsend is 6:30 PM Pacific, not London", when('{"when":"2027-01-02","time":"18:30","tz":"America/Los_Angeles"}'));
+  ok(when('{"when":"2027-07-04","time":"20:00","tz":"America/New_York"}') === "2027-07-05 00:00", "summer time is handled (Eastern daylight time)");
+  ok(when('{"when":"2027-01-02","time":"18:30"}') === "2027-01-02 23:30", "a post with no zone is read as Eastern, not London");
+  ok(when('{"when":"2027-01-02","time":"18:30","tz":"Not/AZone"}') === "2027-01-02 23:30", "a nonsense zone is ignored safely");
+  ok(db.sql(`select jammy_event_at('show', '{"when":"garbage"}'::jsonb) is null`) === "t", "a broken date is no date");
+  db.as(sophia, `select 1`);
+  //  The feed no longer sinks tonight's gig in the afternoon.
+  const over = db.sql(`select (jammy_event_at('show', '{"when":"2027-01-02","time":"18:30","tz":"America/Los_Angeles"}'::jsonb)
+                                <= '2027-01-02 16:30 America/Los_Angeles'::timestamptz - interval '6 hours')::text`);
+  ok(over === "false", "at 4:30 PM Pacific the feed no longer treats a 6:30 PM gig as over");
+
   r = tries(() => db.anon(`select * from gig_posts_near()`));
   ok(!!r.err, "signed-out visitors can't call it");
 } catch (e) {

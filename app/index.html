@@ -2368,8 +2368,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2027-01-02a"></script>
-<script src="api.js?v=2027-01-02a"></script>
+<script src="config.js?v=2027-01-02b"></script>
+<script src="api.js?v=2027-01-02b"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3444,7 +3444,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2027-01-02a";
+const BUILD="2027-01-02b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -4575,6 +4575,42 @@ function samePin(a,b){
     what gives directions the exact spot. "The Lilypad" as words can
     send Google Maps to the wrong Lilypad; a point cannot. What went
     is the little map under it and dropping a pin by hand. */
+/*  The poster's time zone, e.g. "America/Los_Angeles". */
+const LOCAL_TZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"}catch(e){return "UTC"}})();
+/*  "2027-01-02" + "18:30" in "America/Los_Angeles" -> the real moment,
+    as an ISO string, whatever the viewer's own clock says. Without a
+    zone (posts from before 2 Jan) it falls back to the viewer's. */
+function zonedISO(day,time,tz){
+  const t=/^\d{2}:\d{2}$/.test(time||"")?time:"20:00";
+  const naive=new Date(day+"T"+t+":00Z");              // the wall clock, pretending it's UTC
+  if(isNaN(naive))return null;
+  if(!tz)return new Date(day+"T"+t).toISOString();
+  try{
+    const parts=new Intl.DateTimeFormat("en-US",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"2-digit",
+      day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(naive)
+      .reduce((o,x)=>(o[x.type]=x.value,o),{});
+    const asIfUTC=Date.UTC(+parts.year,+parts.month-1,+parts.day,+parts.hour%24,+parts.minute,+parts.second);
+    const offset=asIfUTC-naive.getTime();                // how far that zone is from UTC then
+    return new Date(naive.getTime()-offset).toISOString();
+  }catch(e){return new Date(day+"T"+t).toISOString()}
+}
+/*  Best guess at where a typed venue is, near the poster. */
+async function guessPlace(typed){
+  if(!typed||!JammyAPI.map||!JammyAPI.map.search)return null;
+  const me=myLoc();
+  const near=(me&&typeof me.lat==="number"&&me!==NO_LOC)?{lat:me.lat,lng:me.lng}:null;
+  const tries=[typed];
+  const town=typed.includes(",")?typed.split(",").pop().trim():"";
+  if(town.length>=3)tries.push(town);
+  for(const q of tries){
+    try{
+      const r=await JammyAPI.map.search(q,near);
+      const hit=r&&!r.error&&(r.data||[])[0];
+      if(hit)return {lat:hit.lat,lng:hit.lng,place:typed};
+    }catch(e){}
+  }
+  return null;
+}
 function placeBox(kind,repaint){
   return placeFinder({
     input:$("#cf-"+PLACE_FIELD[kind]), panel:$("#cp-place"), findBtn:$("#cp-find"),
@@ -9024,6 +9060,12 @@ function composerForm(kind,editing,carry){
   function draft(){
     const fields={};
     b.querySelectorAll("[data-f]").forEach(i=>{if(i.value.trim())fields[i.dataset.f]=i.value.trim()});
+    /*  A date and time mean nothing without the place's clock. "6:30
+        PM" was stored bare, and the server read it as 6:30 PM in
+        London (UTC), so a Port Townsend gig counted as over at 4:30
+        in the afternoon. The poster's own time zone goes with it:
+        they are announcing a gig where they are. 57_gig_times.sql. */
+    if(fields.when)fields.tz=(editing&&editing.fields&&editing.fields.tz)||LOCAL_TZ;
     const nt=(kind==="track"&&trkMode==="new")?newTrack():null;
     return {id:(editing&&editing.id)||"preview",who:"me",at:(editing&&editing.at)||new Date().toISOString(),
       type:kind,txt:txt.value.trim()||"…",fields,media,
@@ -9100,6 +9142,17 @@ function composerForm(kind,editing,carry){
       placeNudged=true;
       place.find(true);
       return toast("Pick the venue so it shows on the map \u2014 or press Post again to skip");
+    }
+    /*  They pressed Post again without picking a spot. Rather than a
+        gig with no place at all - which Discover could then only put
+        at the poster's home (Stella, 2 Jan) - take the best match for
+        what they typed, near them; failing that, the town after the
+        last comma ("Brigid's Loft, Port Townsend" -> Port Townsend).
+        Nothing found: it posts as before, with the words. */
+    if(place&&!PIN&&placeNudged&&!editing&&place.typed()&&LIVE){
+      const go0=$("#cp-go");go0.disabled=true;go0.textContent="Finding the venue\u2026";
+      PIN=await guessPlace($("#cf-"+PLACE_FIELD[kind]).value.trim());
+      go0.disabled=false;go0.textContent="Post to the feed";
     }
     const d=draft();
     const nt=(kind==="track"&&trkMode==="new")?newTrack():null;
@@ -9612,7 +9665,7 @@ function gigFromPost(j){
   const f=j.fields||{};
   let at=null;
   if(f.when&&/^\d{4}-\d{2}-\d{2}$/.test(f.when)){
-    at=new Date(f.when+"T"+(/^\d{2}:\d{2}$/.test(f.time||"")?f.time:"20:00")).toISOString();
+    at=zonedISO(f.when,f.time,f.tz);
     if(new Date(at)<Date.now()-3*3600e3)return null;      /* it has happened */
   }else{
     if(new Date(j.created_at)<Date.now()-14*86400e3)return null;
