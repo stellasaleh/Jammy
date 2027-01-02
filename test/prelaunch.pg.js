@@ -26,6 +26,7 @@ function session(db, text) {
 const db = startFull(52);
 const SQL53 = fs.readFileSync(path.join(BACKEND, "53_prelaunch.sql"), "utf8");
 const SQL54 = fs.readFileSync(path.join(BACKEND, "54_total_count.sql"), "utf8");
+const SQL55 = fs.readFileSync(path.join(BACKEND, "55_founding_100.sql"), "utf8");
 (async () => {
 try {
   const early = db.user("early");   // here before 53
@@ -127,22 +128,40 @@ try {
   r = tries(() => db.as(staffer, `update profiles set handle = 'jammy' where id = '${staffer}'`));
   ok(!r.err, "staff can take @jammy for the official account", r.err);
 
-  console.log("\nFOUNDING MEMBERS");
-  ok(db.sql(`select founding_member from profiles where id = '${ann}'`) === "t", "joining before launch makes you a founding member");
+  console.log("\nFOUNDING MEMBERS: THE FIRST 100 SIGN-UPS");
+  r = tries(() => { db.sql(SQL54); db.sql(SQL55); db.sql(SQL55); });
+  ok(!r.err, "54 and 55 install (55 twice)", r.err);
+  ok(db.sql(`select founding_member from profiles where id = '${ann}'`) === "t", "everyone who already had the star keeps it");
+  const given0 = +db.sql(`select value from jammy_settings where key = 'founding_given'`);
+  ok(given0 === +db.sql(`select count(*) from profiles where founding_member`), "and counts towards the 100", given0);
   r = tries(() => db.as(ann, `update profiles set founding_member = false where id = '${ann}'`));
-  ok(!!r.err, "nobody can change the mark themselves");
+  ok(!!r.err, "nobody can change the star themselves");
   ok(db.as(bob, `select founding_member from profiles where id = '${ann}'`) === "t", "everyone can see it");
-  r = tries(() => db.as(staffer, `select set_launch_at(now() - interval '1 minute')`));
-  ok(!r.err, "staff set the launch date", r.err);
-  r = tries(() => db.as(ann, `select set_launch_at(now() + interval '1 year')`));
-  ok(r.err && /not authorised/.test(r.err), "members can't");
-  const hal = signup("hal@example.com");
-  db.as(hal, `insert into profiles(id, handle, display_name, birth_date, city, founding_member)
-              values ('${hal}', 'latecomer', 'H', '1995-01-01', 'Boston', true)`);
-  ok(db.sql(`select founding_member from profiles where id = '${hal}'`) === "f",
-     "after launch, new accounts aren't founding members, even if the app says they are");
-  ok(db.sql(`select founding_member from profiles where id = '${ann}'`) === "t", "and the founding members keep it");
-  db.sql(`delete from jammy_settings`);
+  //  Fill the places up to 99 given, then sign two more people up.
+  db.sql(`update jammy_settings set value = '98' where key = 'founding_given'`);
+  const n99 = signup("n99@example.com"), n100 = signup("n100@example.com"), n101 = signup("n101@example.com");
+  db.as(n99, `insert into profiles(id, handle, display_name, birth_date, city, founding_member) values ('${n99}', 'number99', 'A', '1995-01-01', 'Boston', false)`);
+  db.as(n100, `insert into profiles(id, handle, display_name, birth_date, city) values ('${n100}', 'number100', 'B', '1995-01-01', 'Boston')`);
+  db.as(n101, `insert into profiles(id, handle, display_name, birth_date, city, founding_member) values ('${n101}', 'number101', 'C', '1995-01-01', 'Boston', true)`);
+  ok(db.sql(`select founding_member from profiles where id = '${n99}'`) === "t", "the 99th sign-up gets the star (even if the app says otherwise)");
+  ok(db.sql(`select founding_member from profiles where id = '${n100}'`) === "t", "so does the 100th");
+  ok(db.sql(`select founding_member from profiles where id = '${n101}'`) === "f", "the 101st doesn't, even if the app says it should");
+  db.sql(`delete from profiles where id = '${n99}'`);
+  const n102 = signup("n102@example.com");
+  db.as(n102, `insert into profiles(id, handle, display_name, birth_date, city) values ('${n102}', 'number102', 'D', '1995-01-01', 'Boston')`);
+  ok(db.sql(`select founding_member from profiles where id = '${n102}'`) === "f", "a founding member deleting their account doesn't open up a place");
+  ok(J(db.anon(`select prelaunch_stats()`)).founding_left === 0, "the join page can see there are none left");
+  //  The 100th place, two people at the same instant.
+  db.sql(`update jammy_settings set value = '99' where key = 'founding_given'`);
+  const x1 = signup("x1@example.com"), x2 = signup("x2@example.com");
+  const s1 = session(db, `set test.uid = '${x1}'; begin; insert into profiles(id, handle, display_name, birth_date, city) values ('${x1}', 'racer_one', 'X', '1995-01-01', 'Boston'); select pg_sleep(0.5); commit;`);
+  await new Promise(res => setTimeout(res, 150));
+  const s2 = session(db, `set test.uid = '${x2}'; insert into profiles(id, handle, display_name, birth_date, city) values ('${x2}', 'racer_two', 'Y', '1995-01-01', 'Boston');`);
+  const [o1, o2] = await Promise.all([s1, s2]);
+  ok(db.sql(`select count(*) from profiles where id in ('${x1}', '${x2}') and founding_member`) === "1",
+     "two people signing up for the last place at the same instant: exactly one gets it", o1.err + o2.err);
+  //  Back to a normal count for the rest of the test.
+  db.sql(`update jammy_settings set value = '10' where key = 'founding_given'`);
 
   console.log("\nINVITE LINKS");
   const ivy = signup("ivy@example.com");
@@ -162,12 +181,13 @@ try {
   ok(!!r.err || r.out === "", "who invited whom isn't readable straight from the table");
 
   console.log("\nCOUNTS FOR THE JOIN PAGE");
-  r = tries(() => { db.sql(SQL54); db.sql(SQL54); });
-  ok(!r.err, "54_total_count.sql installs, twice", r.err);
-  db.sql(`update profiles set city = 'Chicago' where id = '${hal}'`);
+  db.sql(`update profiles set city = 'Chicago' where id = '${ivy}'`);
   const st = J(db.anon(`select prelaunch_stats('Boston')`));
-  ok(st.members === 7 && st.founding === 6, "anyone can see how many musicians have joined, everywhere (Chicago counts too)", JSON.stringify(st));
-  ok(Object.keys(st).sort().join(",") === "founding,launch_at,members", "and nothing but the totals: no count by city", JSON.stringify(st));
+  const total = +db.sql(`select count(*) from profiles where not is_banned`);
+  ok(st.members === total && st.founding === +db.sql(`select count(*) from profiles where founding_member and not is_banned`),
+     "anyone can see how many musicians have joined, everywhere (Chicago counts too)", JSON.stringify(st) + " " + total);
+  ok(Object.keys(st).sort().join(",") === "founding,founding_left,launch_at,members", "and nothing but the totals: no count by city", JSON.stringify(st));
+  ok(st.founding_left === 100 - +db.sql(`select value from jammy_settings where key = 'founding_given'`), "and how many founding places are left", st.founding_left);
   ok(JSON.stringify(J(db.anon(`select prelaunch_stats()`))) === JSON.stringify(st), "asking with a city or without gives the same total");
   db.sql(`update profiles set is_banned = true where id = '${jon}'`);
   ok(J(db.anon(`select prelaunch_stats()`)).members === st.members - 1, "banned accounts aren't counted");

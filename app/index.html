@@ -2368,8 +2368,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2027-01-01a"></script>
-<script src="api.js?v=2027-01-01a"></script>
+<script src="config.js?v=2027-01-01b"></script>
+<script src="api.js?v=2027-01-01b"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3444,7 +3444,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2027-01-01a";
+const BUILD="2027-01-01b";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -11624,9 +11624,9 @@ async function loadMyInvites(){
 }
 
 /* ============ profile sheet ============ */
-/*  FOUNDING MEMBER (53_prelaunch.sql): everyone whose account was
-    made before launch. Set by the database, never by the app. */
-const FOUNDING_BADGE=`<span class="founding" title="Joined Jammy before launch"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.6 6.1 6.6.5-5 4.3 1.6 6.4L12 16.4l-5.8 3.4 1.6-6.4-5-4.3 6.6-.5z"/></svg>Founding member</span>`;
+/*  FOUNDING MEMBER: the first 100 people to sign up (55_founding_100.sql;
+    Stella, 1 Jan 2027). Set by the database, never by the app. */
+const FOUNDING_BADGE=`<span class="founding" title="One of the first 100 people on Jammy"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.6 6.1 6.6.5-5 4.3 1.6 6.4L12 16.4l-5.8 3.4 1.6-6.4-5-4.3 6.6-.5z"/></svg>Founding member</span>`;
 const FOUNDING={};
 async function paintFounding(id){
   if(!LIVE||!/^[0-9a-f-]{36}$/i.test(String(id))||!JammyAPI.profile.founding)return;
@@ -14025,7 +14025,7 @@ async function openInvite(){
   const sb=$("#sheetbody");
   sb.innerHTML=`<div class="grabber"></div>
     <h2 class="sheeth">Invite musicians</h2>
-    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px;line-height:1.55">Jammy gets better with every player near you. Send your link to your bandmates, your jam night, your group chats.${LIVE?" Anyone who joins before launch is a founding member.":""}</p>
+    <p class="dimtext" style="font-size:13.5px;margin:0 0 14px;line-height:1.55">Jammy gets better with every player near you. Send your link to your bandmates, your jam night, your group chats.${LIVE?" The first 100 people to join are founding members.":""}</p>
     <div class="invlink"><span id="inv-url">${esc(link)}</span></div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="btn" id="inv-copy" style="flex:1">Copy link</button>
