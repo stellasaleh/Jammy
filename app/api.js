@@ -865,6 +865,10 @@
     /* for people who only want to listen */
     gigsNearMe: (miles, days) =>
       call(() => sb.rpc("gigs_near_me", { radius_miles: miles ?? 25, days: days || 30 })),
+    /*  Gigs announced in the feed, pinned to the map or not
+        (56_gig_posts.sql). */
+    gigPostsNear: (miles, days) =>
+      call(() => sb.rpc("gig_posts_near", { radius_miles: miles ?? 25, days: days || 60 })),
 
     /* The public half of a band, for anyone who is not in it: the
        name, the city, how many play in it, the next public gig, and

@@ -2368,8 +2368,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2027-01-01b"></script>
-<script src="api.js?v=2027-01-01b"></script>
+<script src="config.js?v=2027-01-02a"></script>
+<script src="api.js?v=2027-01-02a"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3444,7 +3444,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2027-01-01b";
+const BUILD="2027-01-02a";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -9621,7 +9621,8 @@ function gigFromPost(j){
   return {id:"p:"+j.id, postId:j.id, post:true, at, undated:!at, created:j.created_at,
     band:j.band_name||j.author_name||"Someone", bandId:j.band_id||null, authorId:j.author_id,
     genres:[], place:j.place||f.venue||"", city:"", miles:j.miles, price:f.price||"",
-    body:j.body||"", lat:j.lat, lng:j.lng, mine:false};
+    body:j.body||"", lat:j.lat!=null?+j.lat:null, lng:j.lng!=null?+j.lng:null,
+    mine:!!(S.me&&j.author_id===S.me.id)};
 }
 async function loadGigs(){
   if(!LIVE||gigsLoading)return;
@@ -9648,11 +9649,24 @@ async function loadGigs(){
       list was only gigs added to a band's schedule. A gig announced
       with "Announce a gig" now appears here as well, as long as it was
       put on the map - which the venue field now does as you write it. */
+  /*  ...pinned to the map OR NOT. Stella, 2 Jan: "discover gigs
+      doesn't seem to be displaying gigs in the area like the
+      flamingos gig happening today". This borrowed the map's query,
+      which can only return posts with a pin; The Flamingos typed
+      their venue without picking it from the map, so tonight's gig
+      was left out. gig_posts_near() places an unpinned gig by the
+      band's home, or the poster's. The map query stays as the
+      fallback for a database without 56_gig_posts.sql. */
   let postGigs=[];
-  const me=myLoc();
-  if(me&&typeof me.lat==="number"&&me!==NO_LOC){
-    const j=await DB.jamsNearby(me.lat,me.lng,miles>0?miles:12500,120);
-    if(!j.error)postGigs=(j.data||[]).filter(x=>x.tag==="show").map(gigFromPost).filter(Boolean);
+  const gp=JammyAPI.bands.gigPostsNear?await JammyAPI.bands.gigPostsNear(miles,60):{error:true};
+  if(!gp.error){
+    postGigs=(gp.data||[]).map(gigFromPost).filter(Boolean);
+  }else{
+    const me=myLoc();
+    if(me&&typeof me.lat==="number"&&me!==NO_LOC){
+      const j=await DB.jamsNearby(me.lat,me.lng,miles>0?miles:12500,120);
+      if(!j.error)postGigs=(j.data||[]).filter(x=>x.tag==="show").map(gigFromPost).filter(Boolean);
+    }
   }
   const t=g=>g.at?new Date(g.at).getTime():Infinity;     /* undated last */
   LIVEGIGS=bandGigs.concat(postGigs).sort((a,b)=>t(a)-t(b));

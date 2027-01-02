@@ -347,6 +347,37 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
   }
 
   /* ================================================================ */
+  console.log("\n5b. A GIG ANNOUNCED WITHOUT A MAP PIN STILL SHOWS");
+  /*  Stella, 2 Jan: "discover gigs doesn't seem to be displaying gigs in
+      the area like the flamingos gig happening today". The Flamingos typed
+      the venue and never picked it from the map, so it had no pin, and the
+      list only took gig posts that had one. 56_gig_posts.sql. */
+  {
+    await p.evaluate(async () => {
+      const today = new Date(); const d = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+      const later = new Date(Date.now() + 2 * 3600e3); const hh = String(later.getHours()).padStart(2, "0") + ":" + String(later.getMinutes()).padStart(2, "0");
+      window.__bandGigs = [];
+      window.__jams = [];
+      window.__api.bands.gigPostsNear = (miles, days) => { window.__gpn = { miles, days };
+        return Promise.resolve({ data: [{ id: "fl1", author_id: "u7", author_name: "Sophia Saleh", band_id: "b9", band_name: "The Flamingos", tag: "show",
+          body: "Come celebrate the new year", fields: { when: d, time: hh, venue: "Brigid's Loft, Port Townsend", price: "Free" },
+          created_at: new Date().toISOString(), lat: null, lng: null, place: "Brigid's Loft, Port Townsend", miles: 0.4, pinned: false }], error: null }); };
+      S.discMode = "gigs"; LIVEGIGS = null; go("disc"); refreshDiscover(); await loadGigs();
+    });
+    await p.waitForTimeout(300);
+    const rows = await p.evaluate(() => [...document.querySelectorAll("#gigs .evrow")].map(r => r.textContent.replace(/\s+/g, " ").trim()));
+    ok(rows.length === 1 && /The Flamingos/.test(rows[0]) && /Brigid's Loft, Port Townsend/.test(rows[0]) && /Free/.test(rows[0]),
+       "tonight's Flamingos gig, with no pin, is in the list", JSON.stringify(rows));
+    ok(await p.evaluate(() => /TODAY/i.test(document.querySelector("#gigs .bgroup").textContent)), "under Today");
+    const href = await p.evaluate(() => document.querySelector("#gigs .gigmain").getAttribute("href"));
+    ok(/destination=Brigid/.test(href), "directions go by the venue's name", href);
+    ok(await p.evaluate(() => document.querySelector("#gigs .gigwho").textContent.trim() === "Band"), "and Band opens The Flamingos");
+    ok((await p.evaluate(() => window.__gpn.miles)) === (await p.evaluate(() => (S.filters && S.filters.radius != null) ? S.filters.radius : 25)),
+       "it asks for the same distance Discover uses");
+    await p.evaluate(() => { delete window.__api.bands.gigPostsNear; });
+  }
+
+  /* ================================================================ */
   console.log("\n6. EDITING A GIG'S LOCATION");
   {
     const ok2 = await p.evaluate(async () => {
