@@ -169,6 +169,7 @@ function makeAPI(opts = {}) {
       recentSetlists: async () => ({ data: [], error: null }),
       schedule_mine: async () => ({ data: [], error: null }),
       gigsNearMe: async (m, d) => { log.push("gigsNearMe:" + m); return { data: opts.gigs || [], error: null }; },
+      gigPostsNear: async (m, d) => { log.push("gigPostsNear:" + m); return { data: opts.gigPosts || [], error: null }; },
       page: async (b) => { log.push("bandPage:" + b); return { data: opts.bandPage ? [opts.bandPage] : [], error: null }; },
       askToJoin: async (b) => { log.push("askToJoin:" + b); return opts.askFails ? err(opts.askFails) : { data: "sent", error: null }; },
       removeMember: async (b, u) => { log.push("removeMember:" + b + ":" + u); return opts.removeFails ? err(opts.removeFails) : { data: true, error: null }; },
