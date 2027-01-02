@@ -392,6 +392,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
     ok(rows.length === 1 && /The Flamingos/.test(rows[0]) && /Brigid's Loft, Port Townsend/.test(rows[0]) && /Free/.test(rows[0]),
        "tonight's Flamingos gig, with no pin, is in the list", JSON.stringify(rows));
     ok(await p.evaluate(() => /TODAY/i.test(document.querySelector("#gigs .bgroup").textContent)), "under Today");
+    await shot("07b-unpinned-gig");
     const href = await p.evaluate(() => document.querySelector("#gigs .gigmain").getAttribute("href"));
     ok(/destination=Brigid/.test(href), "directions go by the venue's name", href);
     ok(await p.evaluate(() => document.querySelector("#gigs .gigwho").textContent.trim() === "Band"), "and Band opens The Flamingos");

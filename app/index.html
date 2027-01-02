@@ -2185,6 +2185,27 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 /* a gig row is a link to directions */
 a.evrow{text-decoration:none;color:inherit}
 .evrow.hasdir{padding:0;align-items:stretch;gap:0}
+/*  Gigs as cards (Stella, 2 Jan: "make this look better") */
+#gigs .sechead{padding-bottom:2px}
+#gigs .evrow.gigrow{margin:0 16px 10px;width:auto;max-width:calc(100% - 32px);box-sizing:border-box;border:1px solid var(--line);border-radius:18px;background:var(--surface);
+  overflow:hidden;box-shadow:0 10px 24px -20px rgba(0,0,0,.45)}
+#gigs .evrow.gigrow:not(.hasdir){padding:14px 14px}
+#gigs .gigmain{padding:14px 10px 14px 14px;gap:14px;align-items:center}
+.gtile{flex:none;width:58px;border-radius:14px;padding:7px 0 6px;text-align:center;line-height:1;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--mag) 16%,var(--surface)),color-mix(in srgb,var(--amber,#F58220) 12%,var(--surface)));
+  border:1px solid color-mix(in srgb,var(--mag) 22%,transparent);color:var(--mag-ink,var(--mag))}
+.gtile b{display:block;font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:26px;letter-spacing:-.03em;margin:3px 0 2px;color:var(--text)}
+.gtile i{display:block;font-style:normal;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:600}
+.gtile.tba b{color:var(--dim)}
+#gigs .gigrow .what{display:flex;flex-direction:column;gap:2px}
+#gigs .gigrow .what .gband{font-family:"Bricolage Grotesque",sans-serif;font-size:17px;font-weight:800;letter-spacing:-.015em;line-height:1.15}
+#gigs .gigrow .what .gtime{font-size:13.5px;font-weight:650;color:var(--text)}
+#gigs .gigrow .what .gtime em{font-style:normal;font-weight:500;color:var(--dim)}
+#gigs .gigrow .what .gplace{font-size:13px;color:var(--dim);line-height:1.35}
+#gigs .gigrow .what .gfar{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);opacity:.85;margin-top:2px}
+#gigs .gigdir{width:62px;padding:8px 0;border-radius:12px;background:color-mix(in srgb,var(--mag) 9%,transparent)}
+#gigs .gigwho{width:54px}
+#gigs .privnote{margin-top:8px}
 .gigmain{flex:1;min-width:0;display:flex;gap:12px;align-items:flex-start;padding:14px 12px 14px 18px;text-decoration:none;color:inherit}
 .gigwho{flex:none;width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
   border:0;border-left:1px solid var(--line);background:none;color:var(--dim);cursor:pointer;padding:0;font:inherit}
@@ -2368,8 +2389,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2027-01-02b"></script>
-<script src="api.js?v=2027-01-02b"></script>
+<script src="config.js?v=2027-01-02c"></script>
+<script src="api.js?v=2027-01-02c"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3444,7 +3465,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2027-01-02b";
+const BUILD="2027-01-02c";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -9769,14 +9790,25 @@ function renderGigs(err){
       the band (or whoever posted it), so you can still see who is
       playing and ask to join. A gig with no venue at all is one big
       button to the band or the post's author, so no row is a dead end. */
+  /*  A gig is a card, not a line in a spreadsheet (Stella, 2 Jan:
+      "make this look better"). The date is a tile you can read at a
+      glance, the way a poster or a ticket shows it; then who, when,
+      where, how far and what it costs, each on its own line. */
   const gigRow=(g,whenHTML)=>{
     const where=[g.place,g.city].filter(Boolean).join(", ");
     const dest=(g.lat!=null&&g.lng!=null)||where;
     const who=()=>g.bandId?openBand(g.bandId):openProfile(g.authorId);
-    const inner=`<div class="what"><b>${esc(g.band)}</b>
-        ${whenHTML}
-        <span>${esc(g.place||"Venue to be announced")}${g.city&&g.place!==g.city?" \u00B7 "+esc(g.city):""}${g.miles!=null?" \u00B7 "+distLabel(g.miles):""}</span>
-        ${g.price?`<span style="opacity:.75">${esc(g.price)}</span>`:""}</div>`;
+    const d=g.at?new Date(g.at):null;
+    const tile=d&&!isNaN(d)
+      ?`<div class="gtile" aria-hidden="true"><i>${esc(d.toLocaleDateString(undefined,{month:"short"}))}</i><b>${d.getDate()}</b><i>${esc(d.toLocaleDateString(undefined,{weekday:"short"}))}</i></div>`
+      :`<div class="gtile tba" aria-hidden="true"><b>?</b><i>Date TBA</i></div>`;
+    const time=d&&!isNaN(d)?clock(g.at):"Date to be announced";
+    const venue=g.place||"Venue to be announced";
+    const far=g.miles!=null&&isFinite(g.miles)?(g.miles<1?"Under a mile away":(g.miles<10?g.miles.toFixed(1):Math.round(g.miles).toLocaleString())+" mi away"):"";
+    const inner=`${tile}<div class="what"><b class="gband">${esc(g.band)}</b>
+        <span class="gtime">${esc(time)}${g.price?` <em>\u00B7 ${esc(g.price)}</em>`:""}</span>
+        <span class="gplace">${esc(venue)}${g.city&&g.place!==g.city?", "+esc(g.city):""}</span>
+        ${far?`<span class="gfar">${esc(far)}</span>`:""}</div>`;
     if(!dest){
       const row=el("button","evrow statbtn gigrow");
       row.onclick=who;
