@@ -121,6 +121,8 @@ function makeAPI(opts = {}) {
       connections: async () => ({ data: [], error: null }),
       requests: async () => { log.push("requests"); return { data: opts.requests || [], error: null }; },
       requestCount: async () => ({ data: (opts.requests || []).length, error: null }),
+      sent: async () => ({ data: opts.sent || [], error: null }),
+      cancelRequest: async (id) => { log.push("cancelRequest:" + id); return { data: true, error: null }; },
     },
     chat: {
       /* the real my_conversations() drops anyone blocked either way, so the
@@ -843,7 +845,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await w.__peek('connect("p1")'); await wait(60);
     ok(api._log.some((l) => l === "swipe:yes:p1"), "asks the server, instead of deciding by itself");
     ok(w.__peek("S.connections.length") === 0, "does NOT claim you are connected");
-    ok(w.__peek("S.requested.p1") === true, "remembers that you asked");
+    ok(!!w.__peek("S.requested.p1"), "remembers that you asked");
     const t = w.document.querySelector("#toast");
     ok(t && /say yes/i.test(t.textContent), "says you are waiting on them");
   }

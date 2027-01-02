@@ -149,6 +149,8 @@ button.jptitle:hover{background:var(--surface2)}
 .jpnav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .jpweek,.jpdays{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
 .jpweek span{font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 0}
+.sentpill{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:12px;font-weight:600;color:var(--dim,#8a7d74);white-space:nowrap}
+.sentpill svg{width:13px;height:13px}
 .inappbox{margin-top:16px;padding:14px;border-radius:14px;background:var(--surface2);font-size:14px;line-height:1.5}
 .inappbox p{margin:6px 0 10px}
 .jpday{aspect-ratio:1;max-height:44px;border-radius:50%;font:inherit;font-size:14.5px;color:var(--text);display:grid;place-items:center}
@@ -2391,8 +2393,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2027-01-02e"></script>
-<script src="api.js?v=2027-01-02e"></script>
+<script src="config.js?v=2027-01-02f"></script>
+<script src="api.js?v=2027-01-02f"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -3523,7 +3525,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2027-01-02e";
+const BUILD="2027-01-02f";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -8841,8 +8843,8 @@ async function connect(id,silent){
   if(connected(id)){openChat(id);return}
 
   if(LIVE){
-    if(S.requested[id]){toast("Already asked — waiting on "+p.name.split(" ")[0]);return}
-    S.requested[id]=true;save();renderFeed();
+    if(S.requested[id]){requestMenu(p);return}
+    S.requested[id]=Date.now();save();renderFeed();
     const r=await DB.swipe(id,"yes");
     if(r.error){
       delete S.requested[id];save();renderFeed();
@@ -8852,7 +8854,10 @@ async function connect(id,silent){
     const row=Array.isArray(r.data)?r.data[0]:r.data;
     const matched=!!(row&&(row.matched||row.is_match));
     if(!matched){
-      toast("Asked "+p.name.split(" ")[0]+" — you'll connect when they say yes");
+      /*  Asked from their profile: the card leaves the deck the way a
+          right swipe does, and everywhere else now says Request sent. */
+      S.seen[id]="yes";save();refreshDiscover();loadSent();
+      toast("Request sent to "+p.name.split(" ")[0]+". You'll connect when they say yes");
       return;
     }
     delete S.requested[id];
@@ -9519,10 +9524,13 @@ function filterSummary(){
    not here. Requests are coalesced: dragging the radius slider across four
    stops should ask once, not four times. */
 let deckLoading=false,deckAgain=false,deckTimer=null;
+let lastDeckLoad=0;
 async function loadDeck(){
   if(!LIVE)return;
   if(deckLoading){deckAgain=true;return}
   deckLoading=true;
+  lastDeckLoad=Date.now();
+  loadSent();
   const r=await DB.matches();
   deckLoading=false;
   if(r.error){
@@ -9569,6 +9577,11 @@ function ensureScreenData(view){
     else refreshFeed();
   }
   if(view==="disc"&&discoverMode()==="gigs"&&LIVEGIGS===null&&!gigsLoading)loadGigs();
+  /*  Stella, 2 Jan: "when new people come on, it should show them on
+      the People tab". The deck was fetched once when the app opened,
+      so somebody who joined after that never appeared until a reload.
+      Opening People now asks again (at most every 20 seconds). */
+  if(view==="disc"&&discoverMode()==="people"&&Date.now()-lastDeckLoad>20000)loadDeck();
   /* Opening Messages re-asks the server who you are actually talking to.
      Without this, a connection somebody ended on their phone went on
      looking live on yours until the whole app was reloaded. */
@@ -10022,6 +10035,24 @@ function renderDeck(){
         c.onclick=openConnections; e.appendChild(c);
       }
     }
+    /*  And the people you've asked who haven't answered. They left the
+        deck when you asked, so without this they were nowhere in
+        Discover at all. */
+    const waiting=(LIVE?SENT:[]).filter(a=>a&&a.name&&!connected(a.id)&&!isBlocked(a.id));
+    if(waiting.length){
+      e.appendChild(el("p","",`Waiting to hear back from ${waiting.length===1?"1 person":waiting.length+" people"} you asked:`)).style.marginTop="14px";
+      const wl=el("div","matelist");
+      waiting.slice(0,8).forEach(a=>{
+        const row=el("button","materow");
+        row.setAttribute("aria-label","Open "+a.name+"'s profile. Request sent");
+        row.innerHTML=`<div class="av">${avatarOf(a)}</div>
+          <div class="t"><b>${esc(a.name)}</b><span>${esc([(a.instruments||[]).slice(0,2).join(", ")||a.role,a.city].filter(Boolean).join(" \u00B7 "))}</span></div>
+          <span class="sentpill">${ICON_TICK}Request sent</span>`;
+        row.onclick=()=>openProfile(a.id);
+        wl.appendChild(row);
+      });
+      e.appendChild(wl);
+    }
     if(POOL().filter(a=>!S.seen[a.id]).length&&f.radius>0){
       const b=el("button","btn",wider===0?"Show any distance":"Widen to "+wider+" miles");
       b.style.marginTop="14px";
@@ -10090,7 +10121,8 @@ function swipe(a,verdict){
       if(verdict==="yes"){
         const row=Array.isArray(r.data)?r.data[0]:r.data;
         const matched=!!(row&&(row.matched||row.is_match));
-        if(matched){connect(a.id);loadConvos()}else toast("Request sent to "+a.name.split(" ")[0]);
+        if(matched){connect(a.id);loadConvos()}
+        else{S.requested[a.id]=Date.now();save();loadSent();toast("Request sent to "+a.name.split(" ")[0])}
       }
       if(LIVEPOOL.length<4)loadDeck();
       if(LIVE&&REQUESTS.some(x=>x.id===a.id))loadRequests();
@@ -10661,6 +10693,58 @@ let LIVECONVOS=[],CONVOID={},msgChannel=null,msgWatchingId=null;
    Before this existed a connection could only happen by coincidence —
    both people swiping yes without either knowing the other had. */
 let REQUESTS=[];
+/*  REQUESTS YOU'VE SENT, AS THE SERVER KNOWS THEM (58_sent_requests.sql)
+
+    Stella, 2 Jan: "if you've already sent a request, rather than the
+    red button that says Connect with so-and-so, it should say Already
+    Asked ... you can just click on it as many times as you want, and
+    it still looks like it's the available feature."
+
+    S.requested used to be this phone's memory alone, so another
+    phone, a cleared browser or a reload forgot it and the button
+    went back to Connect. Now the server's list is the truth. A mark
+    made on this phone after the list was asked for is kept, so a
+    request sent a second ago doesn't flicker back to Connect. */
+let SENT=[];
+async function loadSent(){
+  if(!LIVE||!JammyAPI.discover||!JammyAPI.discover.sent)return;
+  const asked=Date.now();
+  const r=await JammyAPI.discover.sent();
+  if(r.error)return;
+  SENT=remember((r.data||[]).map(rowToArtist)).filter(a=>!connected(a.id));
+  const next={};
+  SENT.forEach(a=>{next[a.id]=true});
+  Object.keys(S.requested||{}).forEach(id=>{
+    const v=S.requested[id];
+    if(typeof v==="number"&&v>=asked-5000&&!connected(id))next[id]=v;
+  });
+  S.requested=next;save();
+  renderFeed();
+  if(discoverMode()==="people")refreshDiscover();
+  const pf=document.querySelector("#pf-conn,#pf-state");
+  if(pf&&$("#sheet").classList.contains("on")&&pf.dataset.for&&!!S.requested[pf.dataset.for]!==(pf.id==="pf-state"&&pf.dataset.kind==="sent"))openProfile(pf.dataset.for);
+}
+/*  Tapping "Request sent": what it means, and the way to take it back. */
+function requestMenu(p){
+  const first=p.name.split(" ")[0];
+  menuSheet("Request sent",
+    first+" can see it in Messages. You'll be connected as soon as "+first+" says yes.",
+    [{label:"Take back my request",note:first+" won't be told",icon:ICN_USER,go:()=>cancelRequest(p)}]);
+}
+async function cancelRequest(p){
+  $("#sheet").classList.remove("on");
+  const was=S.requested[p.id];
+  delete S.requested[p.id];delete S.seen[p.id];save();
+  SENT=SENT.filter(a=>a.id!==p.id);
+  renderFeed();refreshDiscover();
+  if(LIVE&&JammyAPI.discover.cancelRequest){
+    const r=await JammyAPI.discover.cancelRequest(p.id);
+    if(r.error){S.requested[p.id]=was||true;save();renderFeed();refreshDiscover();toast(authMessage(r.error));return}
+    loadDeck();
+  }
+  toast("Request to "+p.name.split(" ")[0]+" taken back");
+}
+
 async function loadRequests(){
   if(!LIVE)return;
   const r=await DB.requests();
@@ -11835,19 +11919,24 @@ function openProfile(id){
            <button class="btn" id="pf-conn">Message</button>
            <button class="btn ghost more" id="pf-more" aria-label="More options about ${esc(p.name)}">${ICON_DOTS}</button>
          </div>`
+      : S.requested&&S.requested[p.id]
+      ? `<div class="pfrow">
+           <button class="btn ghost state" id="pf-state" data-for="${esc(p.id)}" data-kind="sent" style="flex:1">${ICON_TICK}Request sent${ICON_CARET}</button>
+           <button class="btn ghost more" id="pf-more" aria-label="More options about ${esc(p.name)}">${ICON_DOTS}</button>
+         </div>`
       : `<div class="pfrow">
-           <button class="btn" id="pf-conn" style="flex:1">Connect with ${esc(p.name.split(" ")[0])}</button>
+           <button class="btn" id="pf-conn" data-for="${esc(p.id)}" style="flex:1">Connect with ${esc(p.name.split(" ")[0])}</button>
            <button class="btn ghost more" id="pf-more" aria-label="More options about ${esc(p.name)}">${ICON_DOTS}</button>
          </div>`}`;
   $("#sheet").classList.add("on");
   bindTrackRows(b);
   loadTracksFor(p);
-  $("#pf-conn").onclick=()=>{$("#sheet").classList.remove("on");
+  if($("#pf-conn"))$("#pf-conn").onclick=()=>{$("#sheet").classList.remove("on");
     if(connected(p.id)){go("chats");openChat(p.id)}else connect(p.id)};
   /* Both openings lead to the same menu — the one you get from the
      connections list and from a row in Messages too. One menu, the same
      everywhere, beats a tidier split you have to learn. */
-  if($("#pf-state"))$("#pf-state").onclick=()=>personMenu(p,{fromProfile:true});
+  if($("#pf-state"))$("#pf-state").onclick=()=>connected(p.id)?personMenu(p,{fromProfile:true}):requestMenu(p);
   $("#pf-more").onclick=()=>personMenu(p,{fromProfile:true});
 }
 

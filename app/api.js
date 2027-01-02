@@ -579,6 +579,10 @@
        Needs the server because you can only see your own swipes — which
        is precisely why nobody could tell they had been asked. */
     requests: () => call(() => sb.rpc("incoming_requests")),
+    /* 58_sent_requests.sql: who I've asked and who hasn't answered yet,
+       and taking one back. */
+    sent: () => call(() => sb.rpc("my_sent_requests")),
+    cancelRequest: (who) => call(() => sb.rpc("cancel_request", { who })),
     requestCount: () => call(() => sb.rpc("incoming_request_count")),
   };
 

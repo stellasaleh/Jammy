@@ -129,6 +129,7 @@ window.__api = {
               connections: () => ok(POP ? [{id:"u5",display_name:"Rue Delacroix",handle:"rue",photo_path:null,city:"Boston"}] : []),
               requests: () => maybe("requests", POP ? [{swipe_id:"s1",from_id:"u5",display_name:"Rue Delacroix",handle:"rue",photo_path:null,city:"Boston",instruments:["Drums"],genres:["Indie"],miles:2.1,created_at:new Date().toISOString()}] : []),
               requestCount: () => ok(POP ? 1 : 0),
+              sent: () => { log("sent"); return ok([]); }, cancelRequest: (id) => { log("cancelRequest:"+id); return ok(true); },
               answerRequest: (id,yes) => { log("answerRequest:"+id+":"+yes); return maybe("answer", [{matched:yes, conversation_id:"c1"}]); } },
   chat: { list: () => maybe("convos", POP ? convos : []),
           messages: () => ok([]),

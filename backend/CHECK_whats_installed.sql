@@ -4,11 +4,11 @@
 --  Not a migration. Nothing is changed: every line only reads.
 --  Paste it into the Supabase SQL editor and press Run.
 --
---  One row per update file, 01 to 57, with something that file
+--  One row per update file, 01 to 58, with something that file
 --  leaves behind. "ok" means it is in place; "MISSING" means that
 --  file still needs to be run. The first row adds them up.
 --
---  Updated 31 Dec 2026 to cover everything up to 57_gig_times.
+--  Updated 2 Jan 2027 to cover everything up to 58_sent_requests.
 -- ============================================================
 
 with fn(name) as (
@@ -144,7 +144,9 @@ expected(ord, file, thing, present) as (values
   (56, '56_gig_posts.sql',          'gigs announced in the feed show in Discover > Gigs, pinned or not',
        exists (select 1 from fn where name = 'gig_posts_near')),
   (57, '57_gig_times.sql',          'gig times read in the gig''s own time zone, not UTC',
-       exists (select 1 from fn where name = 'jammy_tz_guess'))
+       exists (select 1 from fn where name = 'jammy_tz_guess')),
+  (58, '58_sent_requests.sql',      '"Request sent" shown on every device, and requests can be taken back',
+       exists (select 1 from fn where name = 'my_sent_requests'))
 )
 select lpad(ord::text, 2) || '  ' ||
        case when present then 'ok       ' else 'MISSING  ' end ||
