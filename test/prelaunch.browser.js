@@ -187,12 +187,20 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
   await shot(p, "join-free");
   ok(rpcs.some(r => /^handle_status/.test(r)) && !rpcs.some(r => /claim_handle/.test(r)), "it only ever asks whether a name is free; it can't take one");
 
+  members = 99;
+  p = await joinPage();
+  await p.waitForTimeout(300);
+  ok(await p.isHidden("#count"), "at 99 musicians, still no counter");
+  members = 100;
+  p = await joinPage();
+  await p.waitForTimeout(300);
+  ok(/^100 musicians have joined Jammy so far/.test(await p.textContent("#count")), "at 100, it switches on", await p.textContent("#count"));
   members = 240;
   p = await joinPage("?from=Ann_Fiddle&handle=cellist");
   ok(/@ann_fiddle invited you/.test(await p.textContent("#invited")), "an invite link says who invited you");
   await p.waitForTimeout(500);
   ok((await p.inputValue("#h")) === "cellist" && /from=ann_fiddle/.test(await p.getAttribute("#go", "href")), "a name in the link is filled in, and the invite is passed on");
-  ok(/240 musicians have joined Jammy so far/.test(await p.textContent("#count")), "past 50 members, the count of ALL musicians shows");
+  ok(/240 musicians have joined Jammy so far/.test(await p.textContent("#count")), "it counts ALL musicians");
   ok(rpcs.filter(r => /^prelaunch_stats/.test(r)).every(r => !/Boston|p_city":"/.test(r)), "and it never asks for one city", JSON.stringify(rpcs.filter(r => /^prelaunch_stats/.test(r))));
 
   p = await joinPage("", { down: true });

@@ -236,8 +236,9 @@ var $ = function (id) { return document.getElementById(id); };
 $("yr").textContent = new Date().getFullYear();
 
 /*  The counter only appears once it's worth showing: "7 musicians
-    have joined" reads as empty, not exclusive. */
-var SHOW_COUNT_FROM = 50;
+    have joined" reads as empty, not exclusive. Stella, 1 Jan 2027:
+    "lets switch it on at 100 musicians". */
+var SHOW_COUNT_FROM = 100;
 
 var params = new URLSearchParams(location.search);
 function clean(h) { return String(h || "").replace(/^@/, "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20); }
