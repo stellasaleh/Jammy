@@ -52,6 +52,7 @@ const TURNSTILE = `window.turnstile={render:(el,o)=>{window.__ts=o;return 1},res
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml" };
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
+const ANDROID_IG = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36 Instagram 361.0.0.35.82 Android (34/14; 420dpi; 1080x2205; Google/google; Pixel 8; shiba; shiba; en_US; 672123456)";
 const INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22C152 Instagram 361.0.0.35.82 (iPhone15,3; iOS 18_2; en_US; en; scale=3.00; 1290x2796; 672123456)";
 
 (async () => {
@@ -112,13 +113,21 @@ const INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleW
     const ways = await p.$$eval("#ob-body [data-m]", bs => bs.map(b => b.dataset.m));
     const hint = await p.$("#ob-inapp");
     await shot(tag + "3-signin");
+    ok(ways[0] === "email" && ways.includes("google"), "email first, and Continue with Google is there too", JSON.stringify(ways));
+    ok(!(await p.textContent("#ob-inapp")).trim(), "with nothing else in the way");
     if (ua === INSTAGRAM) {
-      ok(JSON.stringify(ways) === '["email"]', "inside Instagram only email is offered, because Google refuses to sign in there", JSON.stringify(ways));
-      ok(hint && /Instagram's browser/.test(await hint.textContent()) && /Open in browser/.test(await hint.textContent()),
-         "with one line on how to use Google instead");
-    } else {
-      ok(ways[0] === "email" && ways.includes("google"), "in a normal browser: email first, Google as well", JSON.stringify(ways));
-      ok(!hint, "and no Instagram note");
+      await p.evaluate(() => { window.__oauth = 0; const A = window.JammyAPI.auth;
+        A.googleOAuth = A.googleIdToken = A.appleOAuth = () => { window.__oauth++; return Promise.resolve({ data: null, error: null }); }; });
+      await p.click('#ob-body [data-m="google"]'); await p.waitForTimeout(400);
+      const box = await p.textContent("#ob-inapp");
+      ok(/doesn't work inside Instagram/.test(box) && /Open in external browser/.test(box),
+         "inside Instagram, tapping Google says why it can't work there and exactly how to get out", box);
+      ok(/Or use email/.test(box), "and that email works right where they are");
+      const link = await p.textContent("#ob-inurl");
+      ok(/jammy|localhost/.test(link) && /handle=newplayer/.test(link) && /from=ann_fiddle/.test(link),
+         "the link to open elsewhere carries their @name and invite with it", link);
+      ok((await p.evaluate(() => window.__oauth)) === 0, "and it never sends them to Google's error page");
+      await shot(tag + "3b-google-inapp");
     }
     await p.click('#ob-body [data-m="email"]'); await p.waitForTimeout(400);
 
@@ -195,6 +204,24 @@ const INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleW
 
   await journey("A NEW MUSICIAN IN SAFARI ON AN IPHONE", IPHONE, "");
   await journey("THE SAME, INSIDE INSTAGRAM'S BROWSER (LINK IN BIO), WITH A FRIEND'S INVITE", INSTAGRAM, "?from=ann_fiddle");
+
+  console.log("\nINSIDE INSTAGRAM ON ANDROID");
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: ANDROID_IG, isMobile: true });
+    await ctx.route(/^https?:\/\/(?!localhost)/, (r) => /supabase\.co/.test(r.request().url()) ? r.fulfill({ status: 404, body: "{}" }) : r.abort());
+    const p = await ctx.newPage();
+    const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(`http://localhost:${PORT}/app/?handle=bassbot&src=join`); await p.waitForTimeout(1500);
+    await p.click("#ob-next"); await p.waitForTimeout(400);
+    await p.evaluate(() => { const A = window.JammyAPI.auth; window.__oauth = 0; A.googleOAuth = A.googleIdToken = () => { window.__oauth++; return Promise.resolve({}); }; });
+    await p.click('#ob-body [data-m="google"]').catch(() => {}); await p.waitForTimeout(600);
+    const out = await p.evaluate(() => window.__outside || "").catch(() => "");
+    ok(/^intent:\/\/.*handle=bassbot.*package=com\.android\.chrome/.test(out), "tapping Google opens the same page in Chrome, @name and all", out);
+    ok((await p.evaluate(() => window.__oauth).catch(() => 0)) === 0, "without trying Google inside Instagram");
+    ok(/Open in Chrome/.test(await p.textContent("#ob-inapp").catch(() => "")), "and says what to do if Chrome doesn't open");
+    ok(errs.length === 0, "no errors", errs.join(" | "));
+    await ctx.close();
+  }
 
   await browser.close(); srv.close();
   console.log(`\n${pass} passed, ${fail} failed`);

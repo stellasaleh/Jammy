@@ -149,6 +149,8 @@ button.jptitle:hover{background:var(--surface2)}
 .jpnav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .jpweek,.jpdays{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
 .jpweek span{font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 0}
+.inappbox{margin-top:16px;padding:14px;border-radius:14px;background:var(--surface2);font-size:14px;line-height:1.5}
+.inappbox p{margin:6px 0 10px}
 .jpday{aspect-ratio:1;max-height:44px;border-radius:50%;font:inherit;font-size:14.5px;color:var(--text);display:grid;place-items:center}
 .jpday:hover:not(:disabled),.jpday:focus-visible{background:var(--surface2);outline:none}
 .jpday.today{box-shadow:inset 0 0 0 1.5px var(--mag)}
@@ -2389,8 +2391,8 @@ a.evrow{text-decoration:none;color:inherit}
      version drift, and it still works when the app is wrapped for the
      App Store, where an external script is a liability. -->
 <script src="supabase.js"></script>
-<script src="config.js?v=2027-01-02d"></script>
-<script src="api.js?v=2027-01-02d"></script>
+<script src="config.js?v=2027-01-02e"></script>
+<script src="api.js?v=2027-01-02e"></script>
 <script>
 "use strict";
 /* ============ live vs demo ============
@@ -2417,6 +2419,49 @@ const IN_APP_BROWSER=(()=>{
   if(/\bLine\//.test(ua))return "LINE";
   return "";
 })();
+/*  Tapping Google inside Instagram (or Facebook, TikTok...).
+
+    Google refuses to sign anyone in from a browser built into
+    another app, so the button can't work where it is. On Android,
+    Chrome can be opened straight from here. On an iPhone nothing a
+    page does can open Safari (Instagram blocks every trick), so it
+    says how: the ••• menu, Open in external browser. Either way the
+    @name and invite they came with go along in the link, because the
+    other browser has none of what this one remembered. */
+function inAppLink(){
+  const q=new URLSearchParams();
+  if(JOIN.handle)q.set("handle",JOIN.handle);
+  if(JOIN.from)q.set("from",JOIN.from);
+  const qs=q.toString();
+  return location.origin+location.pathname.replace(/\/$/,"/index.html")+(qs?"?"+qs:"");
+}
+function leaveInApp(m){
+  const url=inAppLink(),who=m==="apple"?"Apple":"Google";
+  const box=$("#ob-inapp");
+  const android=/Android/i.test(navigator.userAgent||"");
+  if(box){
+    box.innerHTML=`<div class="inappbox" role="status">
+      <b>${who} sign-in doesn't work inside ${IN_APP_BROWSER}.</b>
+      <p>${android
+        ?`Opening Chrome\u2026 If nothing happens, tap <b>\u22ee</b> at the top right and choose <b>Open in Chrome</b>.`
+        :`Tap <b>\u2022\u2022\u2022</b> at the top right, choose <b>Open in external browser</b>, then tap Continue with ${who} there.`}
+        Or use email: it works right here.</p>
+      <div class="invlink"><span id="ob-inurl">${esc(url.replace(/^https:\/\//,""))}</span></div>
+      <button type="button" class="btn ghost" id="ob-incopy" style="width:100%;margin-top:8px">Copy link</button></div>`;
+    const c=$("#ob-incopy");
+    if(c)c.onclick=async()=>{
+      try{await navigator.clipboard.writeText(url);c.textContent="Copied \u2014 paste it into Safari or Chrome"}
+      catch(e){const r=document.createRange();r.selectNodeContents($("#ob-inurl"));
+        const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast("Selected. Copy it from here")}
+    };
+    box.scrollIntoView({block:"nearest"});
+  }
+  if(android){
+    const intent="intent://"+url.replace(/^https?:\/\//,"")+"#Intent;scheme=https;package=com.android.chrome;end";
+    window.__outside=intent;
+    try{location.href=intent}catch(e){}
+  }
+}
 const JOIN=(()=>{
   const clean=h=>String(h||"").replace(/^@/,"").toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,20);
   let j={};
@@ -3478,7 +3523,7 @@ function remember(list){(list||[]).forEach(p=>{if(p&&p.id)KNOWN.set(p.id,p)});re
 /* Bump this on every deploy. It shows at the bottom of Settings, so a
    tester can read it out and settle whether they are on the new build
    before anybody starts debugging a bug that was fixed yesterday. */
-const BUILD="2027-01-02d";
+const BUILD="2027-01-02e";
 
 /*  Bands this person is in, by id, as the server last described
     them. Read by the composer's "post as" picker, by posts that
@@ -17674,7 +17719,11 @@ function renderStep(){
         is no link to follow out of the app. So inside those browsers
         email is the only door, with one line on how to get Google. */
     const inApp=IN_APP_BROWSER;
-    const ways=["email","phone","google","apple"].filter(m=>(!LIVE||AUTH_ON[m])&&!(inApp&&(m==="google"||m==="apple")));
+    /*  Stella, 2 Jan: "sign up with google isn't appearing on it".
+        A missing Google button reads as broken, so it stays on the
+        screen; tapping it there explains the way out instead of
+        sending them to Google's error page (see leaveInApp). */
+    const ways=["email","phone","google","apple"].filter(m=>!LIVE||AUTH_ON[m]);
     /*  One door, and it has to say so.
 
         This read "Create your free account", which is only half
@@ -17691,7 +17740,7 @@ function renderStep(){
     body.innerHTML=`<h1>Sign in to Jammy</h1>
       <p class="sub">New here, or coming back — it's the same button. We'll send a 6-digit code to check it's you. If you've used Jammy before, this takes you straight back to your account.</p>
       ${ways.map((m,i)=>`<button class="authbtn${i===0?" primary":""}" data-m="${m}">${AUTHBTN[m]}</button>`).join("")}
-      ${inApp&&(!LIVE||AUTH_ON.google||AUTH_ON.apple)?`<p class="sub" id="ob-inapp" style="font-size:14px;margin-top:16px">You're in ${inApp}'s browser, where Google and Apple sign-in don't work. Email works fine here. To use Google instead, tap <b>•••</b> at the top and choose <b>Open in browser</b>.</p>`:""}`;
+      <div id="ob-inapp"></div>`;
     foot.innerHTML=`<p class="fine">Jammy is 18+. We ask for your date of birth next and never show it to anyone.</p>`;
     body.querySelectorAll("[data-m]").forEach(b=>b.onclick=async()=>{
       const m=b.dataset.m;
@@ -17707,6 +17756,7 @@ function renderStep(){
       /* Google and Apple leave the page entirely and come back signed
          in, so there is no next step to walk to — and no "Signed in"
          to announce, because nothing has happened yet. */
+      if((m==="google"||m==="apple")&&inApp){leaveInApp(m);return}
       if(m==="google"||m==="apple"){
         b.disabled=true;
         if(m==="google")googleLeaving();
