@@ -4,11 +4,11 @@
 --  Not a migration. Nothing is changed: every line only reads.
 --  Paste it into the Supabase SQL editor and press Run.
 --
---  One row per update file, 01 to 53, with something that file
+--  One row per update file, 01 to 54, with something that file
 --  leaves behind. "ok" means it is in place; "MISSING" means that
 --  file still needs to be run. The first row adds them up.
 --
---  Updated 31 Dec 2026 to cover everything up to 53_prelaunch.
+--  Updated 31 Dec 2026 to cover everything up to 54_total_count.
 -- ============================================================
 
 with fn(name) as (
@@ -135,7 +135,10 @@ expected(ord, file, thing, present) as (values
        exists (select 1 from pg_proc where proname = 'feed_ranked'
                  and pg_get_functiondef(oid) ilike '%reminder starts the day before%')),
   (53, '53_prelaunch.sql',          'claim your @handle, founding members, invite links',
-       exists (select 1 from fn where name = 'claim_handle') and exists (select 1 from pg_trigger where tgname = 'profiles_handle_guard'))
+       exists (select 1 from fn where name = 'claim_handle') and exists (select 1 from pg_trigger where tgname = 'profiles_handle_guard')),
+  (54, '54_total_count.sql',        'join page counts all musicians, not one city',
+       exists (select 1 from pg_proc where proname = 'prelaunch_stats'
+                 and pg_get_functiondef(oid) not ilike '%in_city%'))
 )
 select lpad(ord::text, 2) || '  ' ||
        case when present then 'ok       ' else 'MISSING  ' end ||

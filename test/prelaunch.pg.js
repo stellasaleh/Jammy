@@ -25,6 +25,7 @@ function session(db, text) {
 
 const db = startFull(52);
 const SQL53 = fs.readFileSync(path.join(BACKEND, "53_prelaunch.sql"), "utf8");
+const SQL54 = fs.readFileSync(path.join(BACKEND, "54_total_count.sql"), "utf8");
 (async () => {
 try {
   const early = db.user("early");   // here before 53
@@ -161,9 +162,13 @@ try {
   ok(!!r.err || r.out === "", "who invited whom isn't readable straight from the table");
 
   console.log("\nCOUNTS FOR THE JOIN PAGE");
+  r = tries(() => { db.sql(SQL54); db.sql(SQL54); });
+  ok(!r.err, "54_total_count.sql installs, twice", r.err);
+  db.sql(`update profiles set city = 'Chicago' where id = '${hal}'`);
   const st = J(db.anon(`select prelaunch_stats('Boston')`));
-  ok(st.members === 7 && st.in_city === 7 && st.founding === 6, "anyone can see how many have joined, in total and in Boston", JSON.stringify(st));
-  ok(Object.keys(st).sort().join(",") === "founding,in_city,launch_at,members", "and nothing but the numbers");
+  ok(st.members === 7 && st.founding === 6, "anyone can see how many musicians have joined, everywhere (Chicago counts too)", JSON.stringify(st));
+  ok(Object.keys(st).sort().join(",") === "founding,launch_at,members", "and nothing but the totals: no count by city", JSON.stringify(st));
+  ok(JSON.stringify(J(db.anon(`select prelaunch_stats()`))) === JSON.stringify(st), "asking with a city or without gives the same total");
   db.sql(`update profiles set is_banned = true where id = '${jon}'`);
   ok(J(db.anon(`select prelaunch_stats()`)).members === st.members - 1, "banned accounts aren't counted");
 

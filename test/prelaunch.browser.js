@@ -151,7 +151,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
           : { handle: h, available: true, reason: null, message: "@" + h + " is free.", suggestions: [] }) });
       }
       if (/rpc\/prelaunch_stats/.test(url))
-        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ members, founding: members, in_city: null, launch_at: null }) });
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ members, founding: members, launch_at: null }) });
       return route.fulfill({ status: 404, body: "{}" });
     });
     const p = await ctx.newPage();
@@ -192,7 +192,8 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
   ok(/@ann_fiddle invited you/.test(await p.textContent("#invited")), "an invite link says who invited you");
   await p.waitForTimeout(500);
   ok((await p.inputValue("#h")) === "cellist" && /from=ann_fiddle/.test(await p.getAttribute("#go", "href")), "a name in the link is filled in, and the invite is passed on");
-  ok(/240 musicians have joined/.test(await p.textContent("#count")), "past 50 members, the count shows");
+  ok(/240 musicians have joined Jammy so far/.test(await p.textContent("#count")), "past 50 members, the count of ALL musicians shows");
+  ok(rpcs.filter(r => /^prelaunch_stats/.test(r)).every(r => !/Boston|p_city":"/.test(r)), "and it never asks for one city", JSON.stringify(rpcs.filter(r => /^prelaunch_stats/.test(r))));
 
   p = await joinPage("", { down: true });
   await p.type("#h", "bassline");

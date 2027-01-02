@@ -188,7 +188,7 @@ footer{border-top:1px solid var(--line);padding:34px 0 48px;color:var(--dim);fon
       <h3 id="card-name">You</h3>
       <div class="h" id="card-h">@yourname</div>
       <span class="fm"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.6 6.1 6.6.5-5 4.3 1.6 6.4L12 16.4l-5.8 3.4 1.6-6.4-5-4.3 6.6-.5z"/></svg>Founding member</span>
-      <p class="meta">Trumpet · Keys · Boston</p>
+      <p class="meta">Trumpet · Keys</p>
     </div>
   </div>
 </main>
@@ -336,10 +336,12 @@ if (pre) { input.value = pre; onInput(); }
 (async function counts() {
   if (!LIVE) return;
   try {
-    var r = await sb.rpc("prelaunch_stats", { p_city: null });
+    //  Everyone on Jammy, wherever they are (Stella, 1 Jan: "just
+    //  total musicians, not local to just Boston").
+    var r = await sb.rpc("prelaunch_stats", {});
     if (r.error || !r.data || r.data.members < SHOW_COUNT_FROM) return;
     $("count").hidden = false;
-    $("count").innerHTML = "<b></b> musicians have joined so far.";
+    $("count").innerHTML = "<b></b> musicians have joined Jammy so far.";
     $("count").querySelector("b").textContent = r.data.members.toLocaleString();
   } catch (e) {}
 })();
